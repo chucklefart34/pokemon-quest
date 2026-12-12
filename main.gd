@@ -15,6 +15,7 @@ var picker: OptionButton
 var slot_picker: OptionButton
 var roster: Dictionary = {845:true}
 var notice = ""
+var stones = 0
 
 func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
 	var mesh = MeshInstance3D.new()
@@ -56,7 +57,7 @@ func _ready():
 	light.shadow_enabled = true
 	cube(self,Vector3(0,-0.3,0),Vector3(22,0.6,18),Color.SEA_GREEN)
 	for i in range(3):
-		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1})
+		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -75,7 +76,7 @@ func _ready():
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
-	for pair in [["Equip selected (developer)",equip_selected],["Cook and recruit (5 food)",recruit]]:
+	for pair in [["Equip selected (developer)",equip_selected],["Cook and recruit (5 food)",recruit],["Equip Power Stone",equip_stone],["Evolve selected slot",evolve]]:
 		var b = Button.new()
 		b.text = pair[0]
 		b.pressed.connect(pair[1])
@@ -106,14 +107,60 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
 	return n
 
-func equip(id: int, slot: int, is_shiny: bool):
+func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, stone: int = 0):
 	var stats = dex.battle_stats(id)
 	if stats.is_empty():
 		return
 	var old = team[slot].node
 	var pos = old.position
 	old.queue_free()
-	team[slot] = {"node":make_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny}
+	team[slot] = {"node":make_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny,"level":level,"xp":xp,"stone":stone}
+	apply_stats(team[slot])
+
+func apply_stats(p: Dictionary):
+	var base = dex.battle_stats(p.id)
+	p.max_hp = base.hp + (p.level-1)*35 + p.stone*100
+	p.attack = base.attack + (p.level-1)*5 + p.stone*25
+	p.hp = p.max_hp
+
+func equip_stone():
+	if active or stones <= 0:
+		return
+	var p = team[slot_picker.get_selected_id()]
+	stones -= 1
+	p.stone += 1
+	apply_stats(p)
+	save_game()
+	refresh()
+
+func evolve():
+	if active:
+		return
+	var slot = slot_picker.get_selected_id()
+	var p = team[slot]
+	if p.level < 16:
+		notice = "Evolution requires level 16 in this prototype."
+		refresh()
+		return
+	var target = picker.get_selected_id()
+	var candidate = dex.get_species(target)
+	if int(candidate.get("evolves_from",0)) != p.id:
+		notice = "Select a valid evolution in the species picker."
+		refresh()
+		return
+	roster[target] = true
+	equip(target,slot,p.shiny,p.level,p.xp,p.stone)
+	notice = "Evolved into " + str(candidate.name)
+	save_game()
+	refresh()
+
+func award_xp():
+	for p in team:
+		p.xp += 50 + wave*15
+		while p.level < 100 and p.xp >= p.level*30:
+			p.xp -= p.level*30
+			p.level += 1
+		apply_stats(p)
 
 func equip_selected():
 	if active or picker.selected < 0:
@@ -143,11 +190,12 @@ func load_game():
 		return
 	wave = maxi(0,int(d.get("wave",0)))
 	food = maxi(0,int(d.get("food",0)))
+	stones = maxi(0,int(d.get("stones",0)))
 	for id in d.get("roster",[]):
 		roster[int(id)] = true
 	var saved = d.get("team",[])
 	for i in range(mini(saved.size(),3)):
-		equip(int(saved[i].id),i,bool(saved[i].shiny))
+		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 
 func refresh():
 	var hp = 0
@@ -156,8 +204,8 @@ func refresh():
 	status.text = "QUEST ULTIMATE | Wave %d | Food %d | Team HP %d | Enemies %d" % [wave,food,hp,enemies.size()]
 	var names: Array[String] = []
 	for p in team:
-		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else ""))
-	status.text += "\n" + " / ".join(names) + "\n" + notice
+		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else "") + " Lv.%d" % p.level)
+	status.text += "\n" + " / ".join(names) + "\nPower Stones: %d | " % stones + notice
 
 func start_wave():
 	if active:
@@ -177,7 +225,7 @@ func blast():
 		return
 	cooldown = 3.0
 	for e in enemies:
-		e.hp -= 2500
+		e.hp -= team[0].attack * 5.0
 	cleanup()
 
 func cleanup():
@@ -188,21 +236,26 @@ func cleanup():
 			food += 1
 	if enemies.is_empty() and active:
 		active = false
+		stones += 1
+		award_xp()
+		notice = "Expedition cleared! XP and Power Stone earned."
 		save_game()
 	refresh()
 
 func cook():
-	if food < 3:
+	if active or food < 3:
 		return
 	food -= 3
 	for p in team:
 		p.hp = p.max_hp
+	save_game()
 	refresh()
 
 func toggle_shiny():
 	if active:
 		return
-	equip(team[0].id,0,not team[0].shiny)
+	var p = team[0]
+	equip(p.id,0,not p.shiny,p.level,p.xp,p.stone)
 	save_game()
 	refresh()
 
@@ -211,8 +264,8 @@ func save_game():
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny})
-		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys()}))
+			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone})
+		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones}))
 
 func _process(delta):
 	cooldown = maxf(0,cooldown-delta)
