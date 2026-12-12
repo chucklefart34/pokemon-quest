@@ -23,6 +23,8 @@ var stat_details: Label
 var sound_player: AudioStreamPlayer
 var sounds: Dictionary = {}
 var wave = 0
+var book = preload("res://expedition_book.gd").new()
+var stage_label = Label.new()
 var food = 0
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
@@ -243,6 +245,12 @@ func _ready():
 	boss_caption.add_theme_color_override("font_outline_color",Color("#301e33"))
 	boss_caption.add_theme_constant_override("outline_size",4)
 	boss_meter.hide()
+	root.add_child(stage_label)
+	stage_label.position = Vector2(26,84)
+	stage_label.add_theme_color_override("font_color",Color("#fff5cb"))
+	stage_label.add_theme_color_override("font_outline_color",Color("#172e44"))
+	stage_label.add_theme_constant_override("outline_size",5)
+	stage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dash_hint)
 	dash_hint.add_theme_color_override("font_color",Color.WHITE)
 	dash_hint.position = Vector2(26,83)
@@ -579,6 +587,7 @@ func toggle_collection():
 	refresh_individuals()
 	collection_open = not collection_open
 	collection_panel.visible = collection_open
+	stage_label.visible = not collection_open
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
@@ -1813,7 +1822,8 @@ func load_game():
 	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not d is Dictionary:
 		return
-	wave = maxi(0,int(d.get("wave",0)))
+	book.restore(d)
+	wave = book.cleared
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
 	recipe_book = d.get("recipes",{})
@@ -1847,6 +1857,8 @@ func load_game():
 		apply_stats(team[i])
 
 func refresh():
+	stage_label.visible = not active and not plots.editing and not collection_open
+	stage_label.text = "[  ]   Dungeon %d   •   %s   •   %s" % [book.selected,biome_names[floori((book.selected-1)/5.0)%biome_names.size()],book.summary()]
 	if camp:
 		camp.visible = not active
 	for control in camp_controls:
@@ -1870,7 +1882,8 @@ func refresh():
 func start_wave():
 	if active or plots.editing:
 		return
-	wave += 1
+	wave = book.selected
+	book.elapsed = 0.0
 	run_food = 0
 	run_stones = 0
 	run_recruits = 0
@@ -1908,13 +1921,15 @@ func spawn_room():
 			if kind in habitats[biome]:
 				encounter_pool.append(int(species.id))
 				break
-	for i in range(mini(2+wave+room,12)):
+	book.roll(rng)
+	var count = mini(2+wave+room,12)
+	for i in range(count):
 		var boss = room == 3 and i == 0
 		var id = ordinary_species()
 		if boss and wave % 5 == 0 and not dex.species.is_empty():
 			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
 		var rare = rng.randf() < SHINY_ODDS
-		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
+		var n = make_model(id,book.spawn_point(i,count,room == 3),rare)
 		n.look_at(team[controlled].node.position,Vector3.UP)
 		if n.get_meta("model_source","") == "Placeholder" and not boss:
 			var tag = Label3D.new()
@@ -1934,12 +1949,24 @@ func spawn_room():
 		if boss:
 			n.scale = Vector3.ONE * 2.3
 		var role = BOSS_MOVES[biome][0] if boss else ["bite","rush","lob","bite"][i%4]
-		enemies.append({"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		var speed = 1.2 if boss else 2.0
+		var toughness = 6.0 if boss else 1.0
+		if not boss and wave >= 2 and i == count-1:
+			role = "slam"
+			speed = 1.45
+			toughness = 1.65
+			n.scale = Vector3.ONE*1.35
+		elif not boss and wave >= 2 and i == 1:
+			role = "flank"
+			speed = 3.35
+			toughness = 0.8
+			n.scale = Vector3.ONE*0.82
+		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*toughness,"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 		if boss:
 			enemies[0].step = 0
 			enemies[0].max_hp = enemies[0].hp
 			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
-	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
+	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else " | "+book.NAMES[book.formation])
 	if rng.randf() < treasure_chance:
 		# Promote an existing ordinary foe without changing the encounter count.
 		var carrier = enemies[rng.randi_range(1 if room == 3 else 0,enemies.size()-1)]
@@ -2039,6 +2066,12 @@ func strike():
 		damage_popup(e.node.position,damage)
 		impact(e,0.085 if finisher else 0.045)
 		pulse(e.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+		if finisher and e.windup > 0 and not e.boss and e.hp > 0:
+			e.zone.queue_free()
+			e.zone = null
+			e.windup = 0.0
+			e.attack_wait = 1.35
+			pulse(e.node.position+Vector3.UP,Color.WHITE)
 		if e.windup <= 0 and not e.boss:
 			var knockback = 0.9 if finisher else 0.22
 			e.node.position += p.node.position.direction_to(e.node.position)*knockback
@@ -2161,6 +2194,8 @@ func finish_room():
 			spawn_room()
 			return
 		active = false
+		if book.finish(wave):
+			reward_line("Dungeon %d best • %.2fs" % [wave,book.elapsed],Color("#fff1ad"))
 		award_xp()
 		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
 		save_game()
@@ -2194,7 +2229,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":3,"buildings":plots.records,"next_uid":next_uid,"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":4,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func build_key(key: int):
 	if not plots.editing:
@@ -2266,6 +2301,11 @@ func _input(event):
 			build_key(event.physical_keycode)
 			return
 		match event.physical_keycode:
+			KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+				if not active and not collection_open:
+					book.select(1 if event.physical_keycode == KEY_BRACKETRIGHT else -1)
+					notice = ""
+					refresh()
 			KEY_E: interact_camp()
 			KEY_SPACE:
 				if active:
@@ -2315,6 +2355,7 @@ func update_battle_hud():
 		if perfect_feedback > 0:
 			dash_hint.text = "Perfect dodge!   Q ready" if cooldown <= 0 else "Perfect dodge!"
 			dash_hint.modulate = Color("#85ffdf")
+		dash_hint.text += "   •   %.1fs" % book.elapsed
 	# The boss spawns first and enemy removals preserve array order.
 	boss_meter.visible = active and not enemies.is_empty() and enemies[0].boss
 	if boss_meter.visible:
@@ -2352,6 +2393,7 @@ func _process(delta):
 		if loot.pending.is_empty():
 			finish_room()
 		return
+	book.elapsed += delta
 	timer += delta
 	var focus: Vector3 = lead.node.position * 0.35
 	camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+focus,minf(1.0,delta*4.0))
@@ -2429,8 +2471,13 @@ func _process(delta):
 					e.role = BOSS_MOVES[biome][e.step]
 					if e.hp <= e.max_hp*0.5:
 						e.attack_wait = 0.65
-		elif distance > float({"bite":1.4,"rush":5.5,"lob":8.0,"slam":2.6,"ring":5.7,"cross":24.0}[e.role]):
-			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0)*(0.45 if e.ailment == "paralysis" else 1.0))
+		elif distance > float({"bite":1.4,"flank":1.4,"rush":5.5,"lob":8.0,"slam":2.6,"ring":5.7,"cross":24.0}[e.role]):
+			var goal: Vector3 = target.node.position
+			if e.role == "flank" and distance > 3.0:
+				var approach: Vector3 = e.node.position.direction_to(goal)
+				goal += Vector3(-approach.z,0,approach.x)*minf(3.5,distance*0.65)
+			e.node.position = e.node.position.move_toward(goal,delta*e.speed*(0.45 if e.ailment == "paralysis" else 1.0))
+			clamp_position(e.node)
 		elif e.attack_wait <= 0:
 			e.zone = preload("res://attack_zone.gd").new()
 			add_child(e.zone)
@@ -2447,7 +2494,7 @@ func _process(delta):
 			reset_chain()
 			credit_loot(loot.bank_all())
 			active = false
-			wave = maxi(0,wave-1)
+			wave = book.cleared
 			save_game()
 			notice = "Team defeated. Loot and recruits kept."
 			refresh()
