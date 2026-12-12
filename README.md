@@ -10,6 +10,10 @@ Dodge from inside an active warning in its final 0.18 seconds to instantly recha
 
 Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
 
+## Inspect the models
+
+Press V at camp with menus closed. The viewer opens on your leader when it has a dedicated model. Use left and right to browse all 41 dedicated models, S to compare shiny colors, Space to pause, A and D to rotate, and Escape to return. Browsing changes neither your party nor your collection. Other species still use a shared placeholder. Ordinary placeholder enemies show their names in combat.
+
 ## Dungeon rewards
 
 Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
