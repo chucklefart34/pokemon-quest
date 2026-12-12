@@ -8,7 +8,9 @@
 
 Dodge from inside an active warning in its final 0.18 seconds to instantly recharge your special and basic attack. Watch for the green Perfect dodge message.
 
-Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
+Use WASD to move, hold Space or the Attack button to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
+
+In manual combat, land three swings with no more than 1.1 seconds between hits. The third swing reaches 20% farther and deals 50% more damage. A swing hitting multiple foes counts once. Changing leaders or rooms resets the chain.
 
 ## Inspect the models
 
