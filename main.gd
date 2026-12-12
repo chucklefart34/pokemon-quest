@@ -538,6 +538,9 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	add_child(n)
 	n.position = pos
 	var c = Color.from_hsv(fmod(id*0.6180339 + (0.3 if is_shiny else 0.0),1.0),0.65,0.9)
+	if id in [6,9,39,52,94,129,130,143,150,132,54,81]:
+		classic_model(n,id,is_shiny)
+		return n
 	if id in [1,4,7,25,133]:
 		starter_model(n,id,is_shiny)
 		return n
@@ -547,6 +550,73 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 		cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
 		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
 	return n
+
+func classic_model(n: Node3D,id: int,rare: bool):
+	var palette = {6:["#e88b35","#292b32"],9:["#547eb5","#9475ae"],39:["#f5b5ce","#f5b5ce"],52:["#f5e2b0","#e8b2a5"],94:["#73539b","#63567c"],129:["#ec692f","#e9bf38"],130:["#3979ba","#c84939"],143:["#365e68","#354d87"],150:["#d7d5dc","#d7d5dc"],132:["#b28ac9","#75c9eb"],54:["#f2cf51","#75b8df"],81:["#aebbc4","#c7b58a"]}
+	var c = Color(palette[id][1 if rare else 0])
+	var cream = Color("#f5e5b8")
+	match id:
+		132:
+			toy(n,Vector3(0,0.48,0),Vector3(1.35,0.95,0.9),c)
+		39:
+			toy(n,Vector3(0,0.8,0),Vector3(1.3,1.4,1.15),c)
+			for side in [-1,1]:
+				toy(n,Vector3(side*0.45,1.45,0),Vector3(0.35,0.6,0.3),c)
+				toy(n,Vector3(side*0.48,0.15,-0.15),Vector3(0.5,0.3,0.55),c)
+			toy(n,Vector3(0,1.42,-0.35),Vector3(0.5,0.45,0.45),c)
+		81:
+			toy(n,Vector3(0,0.95,0),Vector3.ONE,c)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.7,0.95,0),Vector3(0.5,0.65,0.25),Color.SLATE_GRAY)
+				cube(n,Vector3(side*0.85,0.95,-0.2),Vector3(0.2,0.6,0.2),Color.RED if side == 1 else Color.BLUE)
+			toy(n,Vector3(0,0.95,-0.49),Vector3(0.5,0.5,0.12),Color.WHITE)
+			toy(n,Vector3(0,0.95,-0.56),Vector3(0.18,0.18,0.08),Color.BLACK)
+			return
+		129,130:
+			var count = 5 if id == 130 else 2
+			for i in range(count):
+				toy(n,Vector3(0,0.5+sin(i*0.8)*0.45,i*0.48),Vector3(0.85,0.85,0.85),c)
+			toy(n,Vector3(0,0.95,-0.35),Vector3(0.95,0.85,0.85),c)
+			toy(n,Vector3(0,0.75,-0.77),Vector3(0.45,0.32,0.15),Color.DARK_RED)
+			for side in [-1,1]:
+				toy(n,Vector3(side*0.6,0.65,0.2),Vector3(0.65,0.15,0.6),cream)
+			toy(n,Vector3(0,1.4,-0.1),Vector3(0.25,0.65,0.35),cream)
+		_:
+			var broad = 1.45 if id == 143 else 0.95
+			toy(n,Vector3(0,0.65,0.1),Vector3(broad,1.15,0.95),c)
+			toy(n,Vector3(0,1.35,-0.15),Vector3(0.85,0.8,0.8),c)
+			for side in [-1,1]:
+				toy(n,Vector3(side*0.55,0.65,0),Vector3(0.35,0.7,0.4),c)
+				toy(n,Vector3(side*0.32,0.16,0),Vector3(0.4,0.32,0.55),c)
+			match id:
+				6:
+					for side in [-1,1]:
+						var wing = toy(n,Vector3(side*0.8,1.1,0.45),Vector3(0.9,1.1,0.15),Color.TEAL)
+						wing.rotation.z = side*0.4
+					toy(n,Vector3(0,0.55,0.95),Vector3(0.3,0.4,1.2),c)
+					toy(n,Vector3(0,0.8,1.5),Vector3(0.35,0.6,0.35),Color.ORANGE_RED)
+				9:
+					toy(n,Vector3(0,0.8,0.55),Vector3(1.2,1.25,0.7),Color.SADDLE_BROWN)
+					for side in [-1,1]:
+						cube(n,Vector3(side*0.48,1.25,0.4),Vector3(0.25,0.25,0.95),Color.SILVER)
+				52:
+					for side in [-1,1]:
+						toy(n,Vector3(side*0.3,1.85,-0.1),Vector3(0.3,0.55,0.3),Color.SADDLE_BROWN)
+					toy(n,Vector3(0,1.62,-0.54),Vector3(0.22,0.35,0.08),Color.GOLD)
+				94:
+					for side in [-1,1]:
+						toy(n,Vector3(side*0.35,1.85,0),Vector3(0.35,0.65,0.4),c)
+					toy(n,Vector3(0,1.13,-0.56),Vector3(0.65,0.22,0.1),Color.WHITE)
+				143:
+					toy(n,Vector3(0,0.65,-0.43),Vector3(1.1,1.0,0.35),cream)
+				150:
+					toy(n,Vector3(0,0.55,0.95),Vector3(0.35,0.45,1.4),Color.GREEN if rare else Color.MEDIUM_PURPLE)
+				54:
+					toy(n,Vector3(0,1.15,-0.65),Vector3(0.7,0.35,0.55),cream)
+	var eye_y = 0.65 if id == 132 else (1.0 if id in [129,130] else 1.42)
+	var eye_z = -0.46 if id == 132 else -0.57
+	for side in [-1,1]:
+		toy(n,Vector3(side*0.23,eye_y,eye_z),Vector3(0.13,0.15,0.08),Color.BLACK)
 
 func starter_model(n: Node3D,id: int,rare: bool):
 	var colors = {1:Color.MEDIUM_AQUAMARINE,4:Color.CORAL,7:Color.SKY_BLUE,25:Color.GOLD,133:Color.SADDLE_BROWN}
