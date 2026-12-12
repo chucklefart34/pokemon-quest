@@ -538,6 +538,9 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	add_child(n)
 	n.position = pos
 	var c = Color.from_hsv(fmod(id*0.6180339 + (0.3 if is_shiny else 0.0),1.0),0.65,0.9)
+	if id in [2,3,5,8,10,11,12,13,14,15]:
+		kanto_family(n,id,is_shiny)
+		return n
 	if id in [6,9,39,52,94,129,130,143,150,132,54,81]:
 		classic_model(n,id,is_shiny)
 		return n
@@ -550,6 +553,122 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 		cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
 		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
 	return n
+
+func tapered(n: Node3D,pos: Vector3,top: float,bottom: float,height: float,c: Color,tilt: Vector3 = Vector3.ZERO):
+	var part = MeshInstance3D.new()
+	var mesh = CylinderMesh.new()
+	mesh.top_radius = top
+	mesh.bottom_radius = bottom
+	mesh.height = height
+	mesh.radial_segments = 12
+	part.mesh = mesh
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = 0.48
+	part.material_override = mat
+	n.add_child(part)
+	part.position = pos
+	part.rotation = tilt
+	return part
+
+func face_eye(n: Node3D,pos: Vector3,size: float,c: Color):
+	toy(n,pos,Vector3(size,size*1.25,size*0.35),c)
+	toy(n,pos+Vector3(0.025,0.035,-size*0.18),Vector3(size*0.28,size*0.28,size*0.15),Color.WHITE)
+
+func kanto_family(n: Node3D,id: int,rare: bool):
+	var cream = Color("#fff0bd")
+	var leaf = Color("#428c45") if not rare else Color("#a2a43b")
+	match id:
+		2,3:
+			var c = Color("#459c9b") if not rare else Color("#86ad48")
+			var scale_factor = 1.25 if id == 3 else 1.0
+			toy(n,Vector3(0,0.65,0.2),Vector3(1.35,1.0,1.5)*scale_factor,c)
+			toy(n,Vector3(0,0.85,-0.65),Vector3(1.2,0.95,0.9)*scale_factor,c)
+			for side in [-1,1]:
+				for z in [-0.45,0.55]:
+					toy(n,Vector3(side*0.48,0.24,z),Vector3(0.46,0.48,0.55),c)
+				tapered(n,Vector3(side*0.45,1.35,-0.55),0.0,0.19,0.45,c,Vector3(0,0,-side*0.3))
+				face_eye(n,Vector3(side*0.34,0.96,-1.08),0.24,Color.DARK_RED)
+				toy(n,Vector3(side*0.6,0.8,0.15),Vector3(0.08,0.22,0.3),c.darkened(0.3))
+			for i in range(6):
+				var angle = TAU*i/6.0
+				var l = toy(n,Vector3(sin(angle)*0.58,1.28,0.35+cos(angle)*0.58),Vector3(0.5,0.22,1.0),leaf)
+				l.rotation.y = angle
+			var pink = Color("#e85b87") if not rare else Color("#e9c34d")
+			if id == 2:
+				toy(n,Vector3(0,1.75,0.35),Vector3(0.85,1.0,0.85),pink)
+			else:
+				tapered(n,Vector3(0,1.6,0.35),0.14,0.23,0.8,Color.SADDLE_BROWN)
+				for i in range(6):
+					var angle = TAU*i/6.0
+					var petal = toy(n,Vector3(sin(angle)*0.57,2.0,0.35+cos(angle)*0.57),Vector3(0.65,0.28,1.0),pink)
+					petal.rotation.y = angle
+				toy(n,Vector3(0,2.12,0.35),Vector3(0.65,0.3,0.65),Color.GOLD)
+		5,8:
+			var c = (Color("#d64d35") if not rare else Color("#e6bc48")) if id == 5 else (Color("#779bd0") if not rare else Color("#9b8bc8"))
+			toy(n,Vector3(0,0.68,0),Vector3(0.85,1.1,0.8),c)
+			toy(n,Vector3(0,0.65,-0.34),Vector3(0.63,0.85,0.2),cream)
+			toy(n,Vector3(0,1.42,-0.15),Vector3(1.0,0.83,0.88),c)
+			for side in [-1,1]:
+				var arm = toy(n,Vector3(side*0.48,0.83,-0.05),Vector3(0.3,0.6,0.35),c)
+				arm.rotation.z = side*0.45
+				toy(n,Vector3(side*0.29,0.19,-0.08),Vector3(0.4,0.35,0.55),c)
+				face_eye(n,Vector3(side*0.28,1.48,-0.55),0.2,Color("#392c42"))
+				if id == 8:
+					var ear = toy(n,Vector3(side*0.42,1.93,0),Vector3(0.3,0.8,0.22),Color("#b8d6e9"))
+					ear.rotation.z = -side*0.45
+			if id == 5:
+				tapered(n,Vector3(0,1.94,0.1),0.0,0.24,0.5,c,Vector3(0.4,0,0))
+				toy(n,Vector3(0,0.55,0.7),Vector3(0.35,0.4,1.1),c)
+				toy(n,Vector3(0,0.83,1.2),Vector3(0.4,0.7,0.35),Color.ORANGE_RED)
+				toy(n,Vector3(0,0.78,1.03),Vector3(0.24,0.4,0.25),Color.GOLD)
+			else:
+				toy(n,Vector3(0,0.72,0.4),Vector3(1.0,1.1,0.65),Color("#78523a") if not rare else Color("#69854a"))
+				toy(n,Vector3(0,0.72,0.83),Vector3(0.7,0.8,0.22),cream)
+				toy(n,Vector3(0,0.65,1.0),Vector3(0.55,0.95,0.4),Color("#c5ddec"))
+		10,13:
+			var c = (Color("#78b844") if not rare else Color("#e8cb49")) if id == 10 else (Color("#b9894d") if not rare else Color("#e0b44e"))
+			for i in range(4):
+				var z = i*0.36-0.3
+				toy(n,Vector3(0,0.43,z),Vector3(0.66,0.7,0.65),c)
+				for side in [-1,1]:
+					toy(n,Vector3(side*0.25,0.13,z),Vector3(0.25,0.25,0.25),cream if id == 10 else Color("#cf7890"))
+			toy(n,Vector3(0,0.86,-0.55),Vector3(0.88,0.85,0.78),c)
+			for side in [-1,1]:
+				face_eye(n,Vector3(side*0.25,0.91,-0.9),0.25,Color.BLACK)
+			if id == 10:
+				for side in [-1,1]:
+					tapered(n,Vector3(side*0.13,1.43,-0.55),0.04,0.09,0.5,Color("#d94247"),Vector3(0,0,-side*0.45))
+			else:
+				tapered(n,Vector3(0,1.45,-0.55),0.0,0.18,0.6,cream)
+				toy(n,Vector3(0,0.72,-0.95),Vector3(0.35,0.24,0.15),Color("#d884a2"))
+		11,14:
+			var c = (Color("#79b748") if not rare else Color("#d77b39")) if id == 11 else (Color("#e6bf43") if not rare else Color("#89b65a"))
+			var shell = toy(n,Vector3(0,0.85,0),Vector3(0.8,1.65,0.75),c)
+			shell.rotation.x = -0.3
+			for i in range(3):
+				var ridge = toy(n,Vector3(0,0.5+i*0.38,-0.3),Vector3(0.76-i*0.08,0.28,0.25),c.darkened(0.12))
+				ridge.rotation.x = -0.35
+			tapered(n,Vector3(0,1.63,0.15),0.0,0.28,0.65,c,Vector3(0.4,0,0))
+			for side in [-1,1]:
+				face_eye(n,Vector3(side*0.22,1.18,-0.36),0.17,Color("#30322d"))
+		12,15:
+			var c = (Color("#7771a8") if not rare else Color("#c59bb5")) if id == 12 else (Color("#e6b43b") if not rare else Color("#92bb43"))
+			toy(n,Vector3(0,0.85,0),Vector3(0.58,1.0,0.65),c)
+			toy(n,Vector3(0,1.45,-0.15),Vector3(0.8,0.7,0.7),c)
+			for side in [-1,1]:
+				var wing = toy(n,Vector3(side*0.8,1.35,0.35),Vector3(1.25,1.35,0.14),Color("#e8e9f2"))
+				wing.rotation.z = side*0.3
+				toy(n,Vector3(side*0.67,0.75,0.37),Vector3(0.95,0.8,0.13),Color("#e8e9f2"))
+				face_eye(n,Vector3(side*0.23,1.48,-0.47),0.26,Color.RED if not rare else Color("#558c65"))
+				if id == 12:
+					tapered(n,Vector3(side*0.25,1.98,-0.1),0.035,0.055,0.6,Color("#343047"),Vector3(0,0,-side*0.5))
+				else:
+					tapered(n,Vector3(side*0.55,0.82,-0.25),0.19,0.0,0.85,cream,Vector3(-0.8,0,side*0.5))
+			if id == 15:
+				toy(n,Vector3(0,0.55,0.55),Vector3(0.65,0.65,0.9),c)
+				toy(n,Vector3(0,0.55,0.73),Vector3(0.67,0.66,0.22),Color("#34302c"))
+				tapered(n,Vector3(0,0.55,1.13),0.0,0.2,0.6,cream,Vector3(PI/2,0,0))
 
 func classic_model(n: Node3D,id: int,rare: bool):
 	var palette = {6:["#e88b35","#292b32"],9:["#547eb5","#9475ae"],39:["#f5b5ce","#f5b5ce"],52:["#f5e2b0","#e8b2a5"],94:["#73539b","#63567c"],129:["#ec692f","#e9bf38"],130:["#3979ba","#c84939"],143:["#365e68","#354d87"],150:["#d7d5dc","#d7d5dc"],132:["#b28ac9","#75c9eb"],54:["#f2cf51","#75b8df"],81:["#aebbc4","#c7b58a"]}
