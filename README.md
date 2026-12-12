@@ -1,5 +1,13 @@
 # Quest Ultimate • Alpha 0.2 preview
 
+## Interface
+
+Use the arrows at camp to choose a dungeon. The gold Expedition button starts it. During combat the three room markers show progress, the team cards show health, and the two thin action bars show attack and special readiness. Click a teammate to change leaders. Hold Attack or Space for a combo.
+
+Open **Team & kitchen** with C. The selected slot on the left determines who receives a recruit, move style, training or stone. The Recruits page shows the selected individual in 3D. Use Evolution to search species or set a stew target and Kitchen to cook. Escape closes the panel.
+
+Click Build or press B to reveal construction controls. Models or V opens the gallery. Mouse controls and keyboard shortcuts are available in both modes.
+
 ## Run the campaign
 
 1. From the repository root, run `python tools/import_dex.py` with Python 3.12 and internet access.
@@ -16,7 +24,7 @@ In manual combat, land three swings with no more than 1.1 seconds between hits. 
 
 A new recruit starts at level 1 plus 65% of your highest cleared dungeon number, rounded down. This reaches level 30 after dungeon 45. The same minimum applies to reserves and older saves, without reducing earned levels or XP. Regular clears still grant XP to the three active teammates. Replays give XP but do not raise the training floor.
 
-In the collection, choose a team slot and use Remove Power Stone to recover one stone for free. Equip it on another slot to transfer its bonus. Training with a duplicate returns its equipped stones. A teammate at level 100 cannot consume a duplicate. Scroll to reach all actions and press Escape to return to camp.
+In the collection, choose a team slot and use − Stone to recover one stone for free. Equip it on another slot to transfer its bonus. Training with a duplicate returns its equipped stones. A teammate at level 100 cannot consume a duplicate. Press Escape to return to camp.
 
 After taking a hit, the leader has 0.38 seconds of protection against overlapping enemy attacks. The dodge indicator shows the remaining protection time.
 
