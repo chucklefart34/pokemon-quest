@@ -8,6 +8,18 @@
 
 Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
 
+## Expedition trails
+
+After gathering the last drops in rooms one and two, choose a trail by clicking its card or pressing 1, 2 or 3. Combat pauses until you decide. The choice applies to the next room, including the boss room.
+
+| Key | Trail | Effect |
+| --- | --- | --- |
+| 1 | Spring | Restore 30% of each teammate's maximum HP, including fallen teammates. |
+| 2 | Scout | One extra enemy appears with a teal RECRUIT marker. Defeat it to recruit the species shown on the card. |
+| 3 | Elite | A regular foe becomes a guard with double HP, a slam attack and 50% more damage. Clearing the room earns an extra Power Stone. |
+
+Auto mode always chooses Spring and skips the picker. Switch Auto off before clearing the room to choose manually.
+
 ## Camp construction
 
 Press B in camp with the collection closed. Select 1 for the garden, 2 for the training yard or 3 for the windmill. Left and right cycle through six plots. R rotates the preview. Enter builds for 12 food or relocates an existing structure for free. U spends 24 food to upgrade an existing structure to level two at the preview location. Escape cancels.
