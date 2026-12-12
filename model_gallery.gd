@@ -19,7 +19,7 @@ var height = 1.0
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color("#12283b")
+	color = Color("#14283b")
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	stage.size = Vector2i(520,520)
 	stage.own_world_3d = true
@@ -58,6 +58,27 @@ func _ready():
 	image.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	stack.add_child(image)
 	stack.add_child(help)
+	var tools = HBoxContainer.new()
+	tools.alignment = BoxContainer.ALIGNMENT_CENTER
+	tools.add_theme_constant_override("separation",8)
+	stack.add_child(tools)
+	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
+		var item = Button.new()
+		item.text = pair[0]
+		item.focus_mode = Control.FOCUS_NONE
+		item.custom_minimum_size = Vector2(108,40)
+		item.pressed.connect(handle_key.bind(pair[1]))
+		var style = StyleBoxFlat.new()
+		style.set_corner_radius_all(10)
+		style.bg_color = Color("#ffd16b") if pair[1] == KEY_ESCAPE else Color("#33556c")
+		item.add_theme_stylebox_override("normal",style)
+		var hover = style.duplicate()
+		hover.bg_color = style.bg_color.lightened(0.12)
+		item.add_theme_stylebox_override("hover",hover)
+		item.add_theme_stylebox_override("pressed",style)
+		for state in ["font_color","font_hover_color","font_pressed_color"]:
+			item.add_theme_color_override(state,Color("#14283b") if pair[1] == KEY_ESCAPE else Color("#fff8e7"))
+		tools.add_child(item)
 	hide()
 
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
