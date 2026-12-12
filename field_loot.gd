@@ -24,7 +24,8 @@ func scatter(origin: Vector3, amount: int, stone: bool = false):
 	var angle = pending.size()*2.4 + (PI if stone else 0.0)
 	var landing = origin + Vector3(cos(angle),0,sin(angle))*0.9
 	landing.x = clampf(landing.x,-9,9)
-	landing.z = clampf(landing.z,-7,7)
+	var center = roundf(origin.z/26.0)*26.0
+	landing.z = clampf(landing.z,center-7,center+7)
 	item.position = origin
 	if stone:
 		var gem = piece(item,Vector3.ZERO,Vector3.ONE*0.52,Color("#71faff"))
