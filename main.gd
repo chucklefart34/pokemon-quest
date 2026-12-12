@@ -84,6 +84,10 @@ var pickup_audio = AudioStreamPlayer.new()
 var effects: Array[Dictionary] = []
 var biome = 0
 var animation_clock = 0.0
+const FRUIT_RECIPE = 5
+const BOSS_RECRUIT_RATE = 0.65
+var legendary_pool: Array[int] = []
+var cook_button: Button
 var recipe_picker: OptionButton
 var recipe_book: Dictionary = {}
 var move_picker: OptionButton
@@ -166,6 +170,9 @@ func _ready():
 	pickup_audio.volume_db = -19
 	setup_audio()
 	var has_data = dex.load_data()
+	for entry in dex.species:
+		if entry.get("legendary",int(entry.id) in LEGENDS):
+			legendary_pool.append(int(entry.id))
 	sandbox_mode = "--sandbox" in OS.get_cmdline_user_args() or not has_data
 	dex.testing = sandbox_mode
 	if sandbox_mode:
@@ -351,9 +358,10 @@ func _ready():
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
 	recipe_picker = OptionButton.new()
-	for recipe in ["Species stew","Water soup","Fire curry","Grass salad","Electric broth"]:
+	for recipe in ["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Legendary Fruit Feast"]:
 		recipe_picker.add_item(recipe)
 	panel.add_child(recipe_picker)
+	recipe_picker.item_selected.connect(func(_index): update_recipe_cost())
 	sort_picker = OptionButton.new()
 	for key in ["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"]:
 		sort_picker.add_item(key)
@@ -389,6 +397,8 @@ func _ready():
 		var button = Button.new()
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
+		if pair[0] == "Cook & recruit (5 food)":
+			cook_button = button
 		panel.add_child(button)
 	collection_panel.hide()
 	root.add_child(gallery)
@@ -1744,6 +1754,14 @@ func evolve():
 		return
 	var target = picker.get_selected_id()
 	var candidate = dex.get_species(target)
+	if not sandbox_mode and not candidate.is_empty() and restricted_species(candidate):
+		notice = "Special species cannot be acquired by ordinary evolution."
+		refresh()
+		return
+	if not sandbox_mode and int(candidate.get("generation",1)) > book.unlocked_generation():
+		notice = "Unlock that generation before evolving."
+		refresh()
+		return
 	if int(candidate.get("evolves_from",0)) != p.id:
 		notice = "Select a valid evolution in the species picker."
 		refresh()
@@ -1780,32 +1798,61 @@ func equip_selected():
 	save_game()
 	refresh()
 
+func restricted_species(species: Dictionary) -> bool:
+	return species.get("legendary",false) or species.get("mythical",false) or int(species.id) in LEGENDS
+
+func update_recipe_cost():
+	if not cook_button:
+		return
+	if recipe_picker.selected == FRUIT_RECIPE:
+		cook_button.text = "Summon legendary (%d/5 fruits)" % book.fruits
+	else:
+		cook_button.text = "Cook & recruit (5 food)"
+
 func recipe_target() -> int:
+	var recipe = recipe_picker.selected
+	if recipe == FRUIT_RECIPE:
+		if legendary_pool.is_empty() or book.cleared < book.FINAL_STAGE:
+			return 0
+		return legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
 	if dex.species.is_empty():
 		return 845
-	var recipe = recipe_picker.selected
-	if recipe <= 0:
-		if picker.selected >= 0 and not picker.get_selected_id() in LEGENDS and rng.randf() < 0.5:
-			return picker.get_selected_id()
-		var common: Array[int] = []
-		for species in dex.species:
-			if not int(species.id) in LEGENDS:
-				common.append(int(species.id))
-		return common[rng.randi_range(0,common.size()-1)]
+	if recipe < 0 or recipe >= FRUIT_RECIPE:
+		return 0
 	var kind = ["","water","fire","grass","electric"][recipe]
 	var candidates: Array[int] = []
 	for species in dex.species:
-		if kind in species.get("types",[]) and not int(species.id) in LEGENDS:
+		if restricted_species(species) or int(species.generation) > book.unlocked_generation():
+			continue
+		if recipe == 0 or kind in species.get("types",[]):
 			candidates.append(int(species.id))
 	if candidates.is_empty():
-		return rng.randi_range(1,1025)
+		return 0
+	if recipe == 0 and picker.get_selected_id() in candidates and rng.randf() < 0.5:
+		return picker.get_selected_id()
 	return candidates[rng.randi_range(0,candidates.size()-1)]
 
 func recruit():
-	if active or food < 5:
+	if active:
 		return
-	food -= 5
+	var feast = recipe_picker.selected == FRUIT_RECIPE
+	if feast and book.cleared < book.FINAL_STAGE:
+		notice = "Clear Gen 9 to unlock Legendary Raids and the feast."
+		refresh()
+		return
+	if (feast and book.fruits < book.FRUIT_COST) or (not feast and food < 5):
+		notice = "Need 5 Legendary Fruits." if feast else "Need 5 food."
+		refresh()
+		return
 	var id = recipe_target()
+	if id == 0:
+		notice = "No eligible species. Ingredients kept."
+		refresh()
+		return
+	if feast:
+		book.fruits -= book.FRUIT_COST
+	else:
+		food -= 5
 	var recipe = recipe_picker.get_item_text(recipe_picker.selected)
 	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
 	roster[id] = true
@@ -1857,8 +1904,9 @@ func load_game():
 		apply_stats(team[i])
 
 func refresh():
+	update_recipe_cost()
 	stage_label.visible = not active and not plots.editing and not collection_open
-	stage_label.text = "[  ]   Dungeon %d   •   %s   •   %s" % [book.selected,biome_names[floori((book.selected-1)/5.0)%biome_names.size()],book.summary()]
+	stage_label.text = "[  ]   %s   •   %s   •   Legendary Fruits %d/5" % [book.stage_name(book.selected),book.summary(),book.fruits]
 	if camp:
 		camp.visible = not active
 	for control in camp_controls:
@@ -1875,14 +1923,18 @@ func refresh():
 		var p = team[i]
 		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
 		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
-	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
+	status.text = ("%s  /  Room %d of 3  /  %d foes" % [book.stage_name(wave),room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
 	auto_button.text = "Auto: On" if auto_mode else "Auto: Off"
 	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
 	if active or plots.editing:
 		return
-	wave = book.selected
+	if book.selected == book.RAID and legendary_pool.is_empty():
+		notice = "Raid unavailable: species database missing."
+		refresh()
+		return
+	wave = clampi(book.selected,1,book.limit())
 	book.elapsed = 0.0
 	run_food = 0
 	run_stones = 0
@@ -1894,7 +1946,7 @@ func start_wave():
 	perfect_feedback = 0.0
 	invulnerable = 0.0
 	room = 1
-	biome = int((wave-1)/5) % biome_names.size()
+	biome = rng.randi_range(0,biome_names.size()-1) if wave == book.RAID else (wave-1)%biome_names.size()
 	build_terrain()
 	for i in range(team.size()):
 		team[i].node.position = Vector3(i*2-2,0,5)
@@ -1915,7 +1967,12 @@ func spawn_room():
 	encounter_pool.clear()
 	var habitats = [["grass","bug","water","normal","flying"],["ground","rock","fire","poison"],["ice","water","steel","flying"],["fire","rock","dragon","dark"]]
 	for species in dex.species:
-		if int(species.id) in LEGENDS:
+		if restricted_species(species):
+			continue
+		if wave != book.RAID and int(species.generation) != book.generation(wave):
+			continue
+		if wave == book.RAID or wave % book.PER_GENERATION == 0:
+			encounter_pool.append(int(species.id))
 			continue
 		for kind in species.get("types",[]):
 			if kind in habitats[biome]:
@@ -1926,8 +1983,9 @@ func spawn_room():
 	for i in range(count):
 		var boss = room == 3 and i == 0
 		var id = ordinary_species()
-		if boss and wave % 5 == 0 and not dex.species.is_empty():
-			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
+		if boss and not legendary_pool.is_empty() and book.legendary_boss(wave,rng.randf()):
+			id = legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
+			reward_line("Legendary boss appeared!",Color.GOLD)
 		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,book.spawn_point(i,count,room == 3),rare)
 		n.look_at(team[controlled].node.position,Vector3.UP)
@@ -2149,8 +2207,7 @@ func cleanup():
 		return
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
-			var legendary = enemies[i].boss and wave % 5 == 0 and room == 3
-			if enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
+			if enemies[i].shiny or rng.randf() < (BOSS_RECRUIT_RATE if enemies[i].boss else 0.35):
 				var id = enemies[i].id
 				roster[id] = true
 				run_recruits += 1
@@ -2194,10 +2251,16 @@ func finish_room():
 			spawn_room()
 			return
 		active = false
+		var newly_cleared = wave > book.cleared and wave != book.RAID
 		if book.finish(wave):
 			reward_line("Dungeon %d best • %.2fs" % [wave,book.elapsed],Color("#fff1ad"))
 		award_xp()
 		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
+		if wave == book.RAID:
+			notice = "Raid 100% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
+			reward_line("100% clear • +1 Legendary Fruit",Color.GOLD)
+		elif newly_cleared and wave % book.PER_GENERATION == 0:
+			reward_line("Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation(),Color.GOLD)
 		save_game()
 	refresh()
 
@@ -2229,7 +2292,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":4,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":5,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func build_key(key: int):
 	if not plots.editing:
