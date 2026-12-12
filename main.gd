@@ -804,10 +804,34 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 		cube(n,Vector3(0,1.1,-0.35),Vector3(0.9,0.8,0.8),c)
 		for side in [-1,1]:
 			cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
-			cube(n,Vector3(side*0.24,1.2,-0.76),Vector3(0.13,0.2,0.02),Color.BLACK)
+			dot_eye(n,Vector3(side*0.24,1.2,-0.76),0.135)
 	return n
 
-# Individually constructed silhouettes; facial pixels are baked into a plane texture.
+# Shared flat disks stay round on faces of different aspect ratios.
+var dot_mesh: CylinderMesh
+
+func dot_eye(parent: Node3D, center: Vector3, diameter: float, sideways: bool = false):
+	if dot_mesh == null:
+		dot_mesh = CylinderMesh.new()
+		dot_mesh.top_radius = 0.5
+		dot_mesh.bottom_radius = 0.5
+		dot_mesh.height = 1.0
+		dot_mesh.radial_segments = 16
+		dot_mesh.rings = 0
+		var black = StandardMaterial3D.new()
+		black.albedo_color = Color.BLACK
+		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dot_mesh.material = black
+	var dot = MeshInstance3D.new()
+	dot.mesh = dot_mesh
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dot.set_meta("dot_eye",true)
+	parent.add_child(dot)
+	dot.position = center
+	dot.rotation = Vector3(0,0,PI/2) if sideways else Vector3(PI/2,0,0)
+	dot.scale = Vector3(diameter,0.008,diameter)
+
+# Only the mouth, nose and cheek markings use the face texture.
 func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 	var q = QuadMesh.new()
 	q.size = size
@@ -817,35 +841,21 @@ func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 	n.add_child(m)
 	m.position = p+Vector3.FORWARD*0.004
 	m.rotation.y = PI
+	var diameter = clampf(size.y*0.16,0.105,0.15)
+	if kind == 132:
+		diameter = 0.085
+	var rise = size.y*(0.16 if kind == 54 else 0.1)
+	for side in [-1,1]:
+		dot_eye(n,p+Vector3(side*size.x*0.27,rise,-0.012),diameter)
+	if kind in [11,14]:
+		m.free()
+		return
 	if face_cache.has(kind):
 		m.material_override = face_cache[kind]
 		return
 	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
 	img.fill(Color(0,0,0,0))
 	var ink = Color("#28252b")
-	for x in [5,23]:
-		if kind == 14:
-			img.fill_rect(Rect2i(x-1,9,7,10),ink)
-			img.fill_rect(Rect2i(x+2,11,2,6),Color("#ffdf67"))
-		elif kind == 11:
-			img.fill_rect(Rect2i(x-1,10,7,8),Color("#fff8db"))
-			img.fill_rect(Rect2i(x+1,10,3,5),ink)
-			img.fill_rect(Rect2i(x-1,9,7,2),ink)
-		elif kind == 1:
-			img.fill_rect(Rect2i(x,9,5,9),Color("#d52e40"))
-			img.fill_rect(Rect2i(x+2,11,2,5),Color("#651923"))
-		elif kind == 132:
-			img.fill_rect(Rect2i(x+1,12,2,2),ink)
-		elif kind == 39:
-			img.fill_rect(Rect2i(x-1,7,7,10),Color("#fff9e5"))
-			img.fill_rect(Rect2i(x,8,5,8),Color("#298a95"))
-			img.fill_rect(Rect2i(x+1,9,3,6),ink)
-		elif kind in [4,7,133]:
-			var iris = {4:"#247f91",7:"#964938",133:"#854c35"}[kind]
-			img.fill_rect(Rect2i(x,8,5,8),Color(iris))
-			img.fill_rect(Rect2i(x+1,8,3,6),ink)
-		else:
-			img.fill_rect(Rect2i(x,9,4,6),ink)
 	if kind == 25:
 		for x in [2,24]:
 			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
@@ -921,13 +931,10 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.37,-0.87),Vector3(0.44,0.03,0.56),beak.darkened(0.38))
 			cube(n,Vector3(0,1.365,-1.15),Vector3(0.36,0.2,0.115),beak)
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.278,1.555,-0.651),Vector3(0.16,0.18,0.022),Color("#70bda1"))
-				cube(n,Vector3(side*0.264,1.555,-0.667),Vector3(0.078,0.094,0.018),Color("#202b31"))
+				dot_eye(n,Vector3(side*0.282,1.558,-0.654),0.125)
 			cube(n,Vector3(0,1.89,-0.12),Vector3(0.28,0.24,0.4),c)
 			cube(n,Vector3(0,0.55,0.94),Vector3(0.4,0.25,0.62),c.darkened(0.15))
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.385,1.53,-0.46),Vector3(0.012,0.21,0.21),Color("#70bda1"))
-				cube(n,Vector3(side*0.395,1.53,-0.49),Vector3(0.012,0.115,0.10),Color("#202b31"))
 				cube(n,Vector3(side*0.46,0.58,0.32),Vector3(0.23,0.62,0.89),c.darkened(0.1))
 				cube(n,Vector3(side*0.25,0.12,-0.06),Vector3(0.31,0.24,0.49),beak)
 
@@ -1041,15 +1048,13 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,1.34,side*0.19),Vector3(0.19,0.3,0.14),Color("#e7c04a")).rotation.x = side*0.32
 			cube(n,Vector3(0,0.61,-0.62),Vector3(0.36,0.29,0.15),Color("#e9b0a0"))
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.312,0.82,-0.31),Vector3(0.005,0.22,0.22),cream)
-				cube(n,Vector3(side*0.316,0.82,-0.34),Vector3(0.005,0.12,0.1),ink)
+				dot_eye(n,Vector3(side*0.318,0.82,-0.34),0.145,true)
 				cube(n,Vector3(side*0.48,0.55,0.1),Vector3(0.33,0.35,0.47),cream)
 			cube(n,Vector3(0,1.19,0.03),Vector3(0.28,0.32,0.54),Color("#e7c04a"))
 			cube(n,Vector3(0,0.64,0.79),Vector3(0.25,0.68,0.4),cream)
 		81:
 			cube(n,Vector3(0,0.83,0),Vector3(0.88,0.88,0.88),c)
-			cube(n,Vector3(0,0.83,-0.442),Vector3(0.48,0.48,0.004),Color.WHITE)
-			cube(n,Vector3(0,0.83,-0.446),Vector3(0.19,0.24,0.004),ink)
+			dot_eye(n,Vector3(0,0.83,-0.449),0.245)
 			cube(n,Vector3(0,1.38,0),Vector3(0.23,0.24,0.23),c.darkened(0.2))
 			cube(n,Vector3(0,1.53,0),Vector3(0.42,0.11,0.36),c.darkened(0.1))
 			cube(n,Vector3(0,1.59,0),Vector3(0.4,0.012,0.06),ink)
@@ -1166,13 +1171,11 @@ func quest_evolved(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,0.68,-0.427),Vector3(1.05,0.91,0.005),cream)
 				cube(n,Vector3(0,1.36,-0.502),Vector3(1.07,0.57,0.005),cream)
 				for side in [-1,1]:
-					cube(n,Vector3(side*0.28,1.45,-0.506),Vector3(0.22,0.045,0.005),dark)
+					dot_eye(n,Vector3(side*0.28,1.45,-0.513),0.132)
 				cube(n,Vector3(0,1.24,-0.506),Vector3(0.19,0.04,0.005),dark)
 			else:
 				for side in [-1,1]:
-					var eye = cube(n,Vector3(side*0.29,1.47,-0.502),Vector3(0.29,0.18,0.005),Color("#dc4855"))
-					eye.rotation.z = side*0.28
-					cube(n,Vector3(side*0.29,1.47,-0.506),Vector3(0.065,0.12,0.005),dark)
+					dot_eye(n,Vector3(side*0.29,1.47,-0.51),0.16)
 				cube(n,Vector3(0,1.18,-0.502),Vector3(0.78,0.2,0.005),cream)
 				for x in [-0.23,0.0,0.23]:
 					cube(n,Vector3(x,1.18,-0.506),Vector3(0.018,0.2,0.005),dark)
@@ -1188,8 +1191,7 @@ func quest_evolved(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.47,-0.87),Vector3(0.79,0.36,0.14),Color("#703744"))
 			cube(n,Vector3(0,1.25,-0.77),Vector3(0.83,0.18,0.42),cream)
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.32,1.78,-0.822),Vector3(0.22,0.17,0.005),cream)
-				cube(n,Vector3(side*0.32,1.78,-0.826),Vector3(0.09,0.14,0.005),dark)
+				dot_eye(n,Vector3(side*0.32,1.78,-0.83),0.135)
 				cube(n,Vector3(side*0.63,1.62,-0.2),Vector3(0.37,0.54,0.17),cream)
 				cube(n,Vector3(side*0.38,1.28,-0.75),Vector3(0.12,0.26,0.12),cream)
 			cube(n,Vector3(0,2.1,-0.3),Vector3(0.24,0.36,0.35),c)
@@ -1217,7 +1219,7 @@ func quest_kanto_next(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,h,-0.31),Vector3(w,0.68,0.7),c)
 			cube(n,Vector3(0,h-0.15,-0.78),Vector3(0.29,0.21,0.47 if id == 22 else 0.25),beak)
 			for side in [-1,1]:
-				cube(n,Vector3(side*w*0.28,h+0.06,-0.662),Vector3(0.14,0.18,0.006),ink)
+				dot_eye(n,Vector3(side*w*0.28,h+0.06,-0.669),0.123)
 				cube(n,Vector3(side*w*0.3,0.11,-0.04),Vector3(0.25,0.22,0.39),beak)
 				var wing = cube(n,Vector3(side*w*0.52,0.55,0.23),Vector3(0.25,0.51,0.79),Color("#765037") if id < 21 else Color("#a74e42"))
 				wing.rotation.x = -0.12
@@ -1392,8 +1394,7 @@ func rumble_fox(n: Node3D,id: int,rare: bool):
 			wedge(n,Vector3(side*0.33,0.22,z),Vector3(0.45,0.5,0.52),c,Vector3(PI,0,0))
 		var ear = wedge(n,Vector3(side*0.57,2.0,-0.24),Vector3(0.48,1.15,0.32),pink if id == 700 else c,Vector3(0,0,-side*0.48))
 		wedge(n,Vector3(side*0.57,2.0,-0.41),Vector3(0.28,0.83,0.08),Color("#315d8b") if id == 700 else Color("#16151a"),ear.rotation)
-		sculpt(n,Vector3(side*0.39,1.12,-0.88),Vector3(0.31,0.37,0.075),Color("#b82e3d") if id == 197 else (Color("#458ca8") if id == 700 else Color("#201e20")),Vector3(0,side*-0.25,side*0.12))
-		sculpt(n,Vector3(side*0.39-0.04,1.2,-0.92),Vector3(0.085,0.1,0.025),Color.WHITE)
+		dot_eye(n,Vector3(side*0.39,1.16,-0.99),0.18)
 		if id in [133,135]:
 			wedge(n,Vector3(side*0.38,0.65,-0.24),Vector3(0.55,0.55,0.5),accent,Vector3(PI,0,side*0.5))
 		if id == 197:
@@ -1657,7 +1658,7 @@ func classic_model(n: Node3D,id: int,rare: bool):
 	var eye_y = 0.65 if id == 132 else (1.0 if id in [129,130] else 1.42)
 	var eye_z = -0.46 if id == 132 else -0.57
 	for side in [-1,1]:
-		toy(n,Vector3(side*0.23,eye_y,eye_z),Vector3(0.13,0.15,0.08),Color.BLACK)
+		dot_eye(n,Vector3(side*0.23,eye_y,eye_z),0.125)
 
 func starter_model(n: Node3D,id: int,rare: bool):
 	var colors = {1:Color.MEDIUM_AQUAMARINE,4:Color.CORAL,7:Color.SKY_BLUE,25:Color.GOLD,133:Color.SADDLE_BROWN}
