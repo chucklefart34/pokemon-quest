@@ -84,6 +84,16 @@ func check_coast():
 	check_result(pack.bounds(test_root).size.is_equal_approx(Vector3(2,3,4)),"Transformed import bounds")
 	test_root.free()
 	check_result(game.team[0].node == party_node,"Preview preserves the equipped model")
+	var finish = preload("res://toy_finish.gd").new()
+	var shape = finish.bevel(Vector3(1,0.8,1.4),0.06)
+	check_result(shape.get_aabb().size.is_equal_approx(Vector3(1,0.8,1.4)),"Bevel keeps original bounds")
+	check_result(shape.get_faces().size() == 132,"Six faces, twelve edge strips and eight corners")
+	var fixture = Node3D.new()
+	var body = game.cube(fixture,Vector3.ZERO,Vector3.ONE,Color.WHITE)
+	var marking = game.cube(fixture,Vector3.ZERO,Vector3(0.6,0.5,0.01),Color.BLACK)
+	finish.apply(fixture)
+	check_result(body.mesh is ArrayMesh and marking.mesh is BoxMesh,"Only bevel solid parts")
+	fixture.free()
 	var original = game.team[0].uid
 	game.team[0].level = 9
 	game.team[0].stone = 2
