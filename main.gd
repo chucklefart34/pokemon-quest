@@ -577,6 +577,8 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 		quest_signature(n,id,is_shiny)
 	elif id in [4,7,133,10,11,13,14,39,54,129,132,81]:
 		quest_batch(n,id,is_shiny)
+	elif id in [2,3,5,6,8,9,12,15,94,143,130,150]:
+		quest_evolved(n,id,is_shiny)
 	elif id in [135,197,700]:
 		rumble_fox(n,id,is_shiny)
 	elif id in [2,3,5,8,10,11,12,13,14,15]:
@@ -770,6 +772,140 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(side*0.65,0.83,0.05),Vector3(0.43,0.18,0.18),c.darkened(0.25))
 				for z in [-0.19,0.29]:
 					cube(n,Vector3(side*0.83,0.83,z),Vector3(0.2,0.28,0.34),Color("#d84a49") if z < 0 else Color("#487ac4"))
+
+func quest_evolved(n: Node3D,id: int,rare: bool):
+	var colors = {2:["#66b49e","#a6bd53"],3:["#529b91","#8da84b"],5:["#d95c42","#eac34e"],6:["#e88b40","#42434a"],8:["#859cdb","#a7a0d8"],9:["#578bc6","#8980bc"],12:["#a4a4cf","#e6a4bd"],15:["#e9bc43","#a7c64a"],94:["#78629d","#695e83"],143:["#365c67","#304d86"],130:["#4788c4","#d94b42"],150:["#d7d4df","#d7d4df"]}
+	var c = Color(colors[id][1 if rare else 0])
+	var cream = Color("#f4e5bb")
+	var dark = Color("#302c39")
+	match id:
+		2,3:
+			var large = id == 3
+			var w = 1.5 if large else 1.12
+			cube(n,Vector3(0,0.53,0.22),Vector3(w,0.86,1.43),c)
+			cube(n,Vector3(0,0.72,-0.65),Vector3(w,0.84,0.93),c)
+			quest_face(n,Vector3(0,0.72,-1.117),Vector2(w,0.84),1)
+			for side in [-1,1]:
+				cube(n,Vector3(side*w*0.34,1.21,-0.57),Vector3(0.29,0.26,0.32),c)
+				for z in [-0.43,0.65]:
+					cube(n,Vector3(side*w*0.36,0.19,z),Vector3(0.44,0.38,0.48),c)
+			var leaf = Color("#398653") if not rare else Color("#8eab44")
+			for j in range(4):
+				var a = j*PI/2.0+PI/4
+				var l = cube(n,Vector3(sin(a)*0.55,1.12,0.35+cos(a)*0.55),Vector3(0.49,0.16,0.93),leaf)
+				l.rotation.y = a
+			var flower = Color("#d95d82") if not rare else Color("#e6c451")
+			if large:
+				cube(n,Vector3(0,1.46,0.35),Vector3(0.31,0.64,0.31),Color("#85613e"))
+				for j in range(5):
+					var a = j*TAU/5.0
+					var petal = cube(n,Vector3(sin(a)*0.54,1.83,0.35+cos(a)*0.54),Vector3(0.58,0.23,0.72),flower)
+					petal.rotation.y = a
+				cube(n,Vector3(0,1.99,0.35),Vector3(0.45,0.25,0.45),Color("#edcf63"))
+			else:
+				cube(n,Vector3(0,1.44,0.35),Vector3(0.72,0.63,0.72),flower)
+				cube(n,Vector3(0,1.85,0.35),Vector3(0.39,0.25,0.39),flower)
+		5,6,8,9,150:
+			var tall = id in [6,150]
+			var hy = 1.4 if tall else 1.15
+			cube(n,Vector3(0,0.55,0.12),Vector3(0.92,0.88,0.85),c)
+			cube(n,Vector3(0,hy,-0.15),Vector3(1.03,0.73,0.84),c)
+			quest_face(n,Vector3(0,hy,-0.572),Vector2(1.03,0.73),id)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.34,0.16,-0.1),Vector3(0.42,0.32,0.58),c)
+				cube(n,Vector3(side*0.56,0.68,-0.12),Vector3(0.29,0.55,0.35),c)
+			if id in [5,6]:
+				cube(n,Vector3(0,hy-0.18,-0.64),Vector3(0.7,0.3,0.28),c)
+				cube(n,Vector3(0,0.53,-0.308),Vector3(0.59,0.68,0.005),cream)
+				cube(n,Vector3(0,0.36,0.8),Vector3(0.35,0.32,0.76),c)
+				cube(n,Vector3(0,0.62,1.13),Vector3(0.28,0.49,0.29),c)
+				cube(n,Vector3(0,0.99,1.13),Vector3(0.38,0.39,0.35),Color("#ef572d"))
+				cube(n,Vector3(0,1.22,1.13),Vector3(0.2,0.22,0.2),Color("#ffd34b"))
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.32,hy+0.47,0.02),Vector3(0.2,0.31,0.25),c)
+					if id == 6:
+						var wing = cube(n,Vector3(side*0.94,1.23,0.48),Vector3(0.95,0.8,0.14),c)
+						wing.rotation.z = side*0.32
+						var membrane = cube(n,Vector3(side*0.94,1.23,0.395),Vector3(0.72,0.55,0.025),Color("#398b98") if not rare else Color("#b74543"))
+						membrane.rotation.z = side*0.32
+			elif id in [8,9]:
+				cube(n,Vector3(0,0.57,0.55),Vector3(1.13,1.02,0.55),cream)
+				cube(n,Vector3(0,0.57,0.86),Vector3(0.94,0.84,0.22),Color("#94603d") if not rare else Color("#71934e"))
+				cube(n,Vector3(0,0.54,-0.308),Vector3(0.64,0.67,0.005),cream)
+				for side in [-1,1]:
+					if id == 9:
+						cube(n,Vector3(side*0.4,1.08,0.55),Vector3(0.28,0.3,0.82),Color("#a7b5c1"))
+						cube(n,Vector3(side*0.4,1.08,0.137),Vector3(0.16,0.16,0.005),dark)
+					else:
+						var ear = cube(n,Vector3(side*0.54,hy+0.33,0),Vector3(0.26,0.58,0.28),Color("#c5c7ed"))
+						ear.rotation.z = -side*0.35
+				if id == 8:
+					cube(n,Vector3(0,0.66,1.15),Vector3(0.44,0.9,0.35),Color("#c5c7ed"))
+			else:
+				var purple = Color("#9569b3") if not rare else Color("#82b75d")
+				cube(n,Vector3(0,0.48,-0.308),Vector3(0.62,0.6,0.005),purple)
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.34,hy+0.44,0),Vector3(0.2,0.28,0.24),c)
+				cube(n,Vector3(0,0.37,0.79),Vector3(0.36,0.34,0.65),purple)
+				cube(n,Vector3(0.25,0.65,1.07),Vector3(0.7,0.31,0.31),purple)
+				cube(n,Vector3(0.55,1.03,1.07),Vector3(0.31,0.67,0.31),purple)
+		12,15:
+			cube(n,Vector3(0,0.85,0.1),Vector3(0.49,0.88,0.56),c)
+			cube(n,Vector3(0,1.38,-0.12),Vector3(0.73,0.58,0.62),c)
+			quest_face(n,Vector3(0,1.38,-0.432),Vector2(0.73,0.58),id)
+			for side in [-1,1]:
+				var wing = cube(n,Vector3(side*0.75,1.12,0.31),Vector3(1.05,0.92,0.12),Color("#eee8dc") if id == 12 else Color("#d4e5ed"))
+				wing.rotation.z = side*0.25
+				cube(n,Vector3(side*0.51,0.61,0.33),Vector3(0.7,0.49,0.12),Color("#eee8dc"))
+				cube(n,Vector3(side*0.23,1.78,0),Vector3(0.12,0.35,0.12),dark)
+				if id == 15:
+					cube(n,Vector3(side*0.59,0.79,-0.25),Vector3(0.24,0.24,0.91),cream)
+			if id == 15:
+				cube(n,Vector3(0,0.62,0.395),Vector3(0.49,0.22,0.005),dark)
+				cube(n,Vector3(0,0.53,0.63),Vector3(0.28,0.28,0.55),cream)
+			else:
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.18,1.4,-0.435),Vector3(0.19,0.24,0.005),Color("#c74e72"))
+		94,143:
+			var w = 1.48 if id == 143 else 1.15
+			cube(n,Vector3(0,0.65,0.05),Vector3(w,1.13,0.95),c)
+			cube(n,Vector3(0,1.37,-0.09),Vector3(w,0.76,0.82),c)
+			for side in [-1,1]:
+				cube(n,Vector3(side*w*0.35,0.17,-0.19),Vector3(0.45,0.34,0.55),c)
+				cube(n,Vector3(side*w*0.58,0.76,0),Vector3(0.35,0.53,0.44),c)
+				cube(n,Vector3(side*w*0.35,1.88,0),Vector3(0.28,0.3,0.3),c)
+			if id == 143:
+				cube(n,Vector3(0,0.68,-0.427),Vector3(1.05,0.91,0.005),cream)
+				cube(n,Vector3(0,1.36,-0.502),Vector3(1.07,0.57,0.005),cream)
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.28,1.45,-0.506),Vector3(0.22,0.045,0.005),dark)
+				cube(n,Vector3(0,1.24,-0.506),Vector3(0.19,0.04,0.005),dark)
+			else:
+				for side in [-1,1]:
+					var eye = cube(n,Vector3(side*0.29,1.47,-0.502),Vector3(0.29,0.18,0.005),Color("#dc4855"))
+					eye.rotation.z = side*0.28
+					cube(n,Vector3(side*0.29,1.47,-0.506),Vector3(0.065,0.12,0.005),dark)
+				cube(n,Vector3(0,1.18,-0.502),Vector3(0.78,0.2,0.005),cream)
+				for x in [-0.23,0.0,0.23]:
+					cube(n,Vector3(x,1.18,-0.506),Vector3(0.018,0.2,0.005),dark)
+				for j in range(3):
+					cube(n,Vector3(0,1.7-j*0.36,0.57),Vector3(0.28,0.28,0.38),c)
+		130:
+			for j in range(5):
+				var y = 0.36+sin(j*0.72)*0.43
+				cube(n,Vector3(0,y,0.1+j*0.43),Vector3(0.69,0.67,0.52),c)
+				cube(n,Vector3(0,y-0.18,0.1+j*0.43),Vector3(0.53,0.34,0.53),cream)
+			cube(n,Vector3(0,0.98,-0.13),Vector3(0.75,0.95,0.65),c)
+			cube(n,Vector3(0,1.62,-0.37),Vector3(1.05,0.73,0.9),c)
+			cube(n,Vector3(0,1.47,-0.87),Vector3(0.79,0.36,0.14),Color("#703744"))
+			cube(n,Vector3(0,1.25,-0.77),Vector3(0.83,0.18,0.42),cream)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.32,1.78,-0.822),Vector3(0.22,0.17,0.005),cream)
+				cube(n,Vector3(side*0.32,1.78,-0.826),Vector3(0.09,0.14,0.005),dark)
+				cube(n,Vector3(side*0.63,1.62,-0.2),Vector3(0.37,0.54,0.17),cream)
+				cube(n,Vector3(side*0.38,1.28,-0.75),Vector3(0.12,0.26,0.12),cream)
+			cube(n,Vector3(0,2.1,-0.3),Vector3(0.24,0.36,0.35),c)
+			cube(n,Vector3(0,0.61,2.22),Vector3(0.3,0.76,0.39),cream)
 
 func quest_voxel(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#64b5a2","#8fc15b"],4:["#ed8947","#f5ce56"],7:["#77c5df","#80c8ad"],25:["#f5d443","#e9a83b"],133:["#b87945","#c4c0b7"],845:["#477bb8","#e68b35"]}
