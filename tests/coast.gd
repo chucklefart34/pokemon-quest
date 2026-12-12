@@ -101,7 +101,7 @@ func check_coast():
 				check_result(dots.size() == (1 if number == 81 else 2),"Dot count %d" % number)
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
-					check_result(is_equal_approx(dot.scale.x,dot.scale.z),"Round eyes %d" % number)
+					check_result(dot.mesh is BoxMesh and is_equal_approx(dot.scale.x,dot.scale.z),"Square eyes %d" % number)
 					if number == 845:
 						check_result(absf(dot.position.x) > 0.38 and dot.position.z > -0.645,"Cramorant eyes sit on sides")
 						check_result(absf(dot.basis.y.normalized().x) > 0.99,"Side-facing eye plane")
@@ -154,6 +154,18 @@ func check_coast():
 	check_result(game.search_box.is_visible_in_tree() and not game.ui.portrait.visible,"Evolution controls")
 	game.ui.switch_page(2)
 	check_result(game.cook_button.is_visible_in_tree() and not game.search_box.is_visible_in_tree(),"Kitchen controls")
+	game.ui.switch_page(3)
+	check_result(game.ui.sockets.size() == 9 and game.stone_slots(game.team[0]) == 1,"Initial socket")
+	game.ui.switch_page(2)
+	game.ui.toggle_gen(1)
+	for dish in range(1,game.FRUIT_RECIPE):
+		game.recipe_picker.select(dish)
+		var cooked = game.recipe_target()
+		if cooked != 0:
+			var result_species = game.dex.get_species(cooked)
+			check_result(int(result_species.generation) == 1 and game.TYPES[dish] in result_species.types,"Typed Gen 1 recipe")
+	game.ui.toggle_gen(0)
+	game.recipe_picker.select(0)
 	game.start_wave()
 	check_result(not game.active,"No expedition behind menu")
 	game.toggle_collection()
@@ -241,7 +253,7 @@ func check_coast():
 	var start_food = second.food
 	var start_stones = second.stones
 	for stage in range(1,4):
-		check_result(second.room == stage,"Room progression")
+		check_result(second.room == stage and absf(p.node.position.z+26*(stage-1)) <= 7,"Connected clearing progression")
 		check_result(second.team[1].hp == 0,"No free revival between fights")
 		if stage == 3:
 			var boss = second.enemies[0]
@@ -266,7 +278,7 @@ func check_coast():
 		second.cleanup()
 		second.cleanup()
 		check_result(second.room == stage and second.active,"Room waits for drops")
-		for frame in range(90):
+		for frame in range(480):
 			second._process(1.0/60)
 			if not second.active or second.room != stage:
 				break
@@ -362,6 +374,10 @@ func check_coast():
 		replay.cleanup()
 		replay.credit_loot(replay.loot.bank_all())
 		replay.finish_room()
+		for step in range(400):
+			if not replay.traveling:
+				break
+			replay._process(0.02)
 	replay.finish_room()
 	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
 	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
