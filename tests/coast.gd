@@ -21,6 +21,18 @@ func check_coast():
 	check_result(not logbook.finish(3) and logbook.best["3"] == 24.5 and logbook.clears["3"] == 2,"Best time survives slower run")
 	logbook.select(999)
 	check_result(logbook.selected == 8,"Cannot skip forward")
+	var progress = preload("res://expedition_book.gd").new()
+	check_result(not progress.finish(progress.RAID) and progress.fruits == 0,"No early raid rewards")
+	for stage_id in range(1,46):
+		var expected_gen = 1+floori((stage_id-1)/5.0)
+		check_result(progress.unlocked_generation() == expected_gen and progress.selected == stage_id,"Sequential generation access")
+		check_result(not progress.legendary_boss(stage_id,0.0),"No campaign legendary bosses")
+		progress.finish(stage_id)
+	check_result(progress.selected == 46 and progress.fruits == 0,"Raid unlock after all nine generations")
+	check_result(progress.legendary_boss(46,0.09999) and not progress.legendary_boss(46,0.10),"Raid roll cutoff")
+	progress.finish(46)
+	progress.finish(46)
+	check_result(progress.fruits == 2 and progress.selected == 46 and progress.cleared == 45,"Repeatable raid")
 	for layout in range(4):
 		logbook.formation = layout
 		for boss_room in [false,true]:
@@ -156,6 +168,8 @@ func check_coast():
 	second.start_wave()
 	second.team[1].hp = 0
 	check_result(second.enemies.size() == 4,"First encounter")
+	for foe in second.enemies:
+		check_result(int(second.dex.get_species(foe.id).generation) == 1 and not second.restricted_species(second.dex.get_species(foe.id)),"Generation one encounters")
 	var dummy = second.enemies[0]
 	var old_hp = dummy.hp
 	var old_pos = dummy.node.position
@@ -289,6 +303,37 @@ func check_coast():
 	check_result(not replay.active and replay.book.cleared == 1,"Replay defeat protects unlock")
 	var saved_run = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
 	check_result(saved_run.wave == 1 and saved_run.selected_wave == 1 and saved_run.best_times.has("1"),"Defeat saves replay and prior record")
+	replay.recipe_picker.select(replay.FRUIT_RECIPE)
+	replay.book.fruits = 5
+	replay.recruit()
+	check_result(replay.book.fruits == 5,"No early feast")
+	replay.book.restore({"wave":45,"legendary_fruits":4})
+	replay.recruit()
+	check_result(replay.book.fruits == 4,"Insufficient fruit stays intact")
+	replay.start_wave()
+	for member in replay.team:
+		member.hp = 0
+	replay._process(0.02)
+	check_result(replay.book.fruits == 4 and not replay.active,"Raid loss gives no fruit")
+	replay.start_wave()
+	for raid_room in range(1,4):
+		check_result(replay.room == raid_room and replay.book.fruits == 4,"No partial fruit payout")
+		for foe in replay.enemies:
+			foe.hp = 0
+		replay.cleanup()
+		replay.credit_loot(replay.loot.bank_all())
+		replay.finish_room()
+	replay.finish_room()
+	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
+	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
+	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 45,"Raid saves fruit and campaign completion")
+	var count_before = replay.captures.size()
+	var food_before = replay.food
+	replay.recruit()
+	check_result(replay.captures.size() == count_before+1 and replay.captures.back().id in replay.legendary_pool,"Feast recruits a random legendary")
+	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
+	replay.recruit()
+	check_result(replay.captures.size() == count_before+1,"No second free summon")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
 	replay.free()
 	quit(1 if failed else 0)
