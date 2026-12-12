@@ -4,6 +4,11 @@ var team: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var rng = RandomNumberGenerator.new()
 var status: Label
+var team_cards: Array[Button] = []
+var resource_label: Label
+var move_button: Button
+var collection_panel: PanelContainer
+var collection_open = false
 var wave = 0
 var food = 0
 var cooldown = 0.0
@@ -94,67 +99,162 @@ func _ready():
 		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
-	var panel = VBoxContainer.new()
-	layer.add_child(panel)
-	panel.position = Vector2(20,20)
-	panel.add_theme_constant_override("separation",8)
-	var theme_ui = Theme.new()
-	theme_ui.default_font_size = 17
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color("#23465e")
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	theme_ui.set_stylebox("normal","Button",style)
-	var hover = style.duplicate()
-	hover.bg_color = Color("#39758b")
-	theme_ui.set_stylebox("hover","Button",hover)
-	panel.theme = theme_ui
+	var root = Control.new()
+	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = quest_theme()
+	var header = PanelContainer.new()
+	root.add_child(header)
+	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	header.offset_left = 16
+	header.offset_right = -16
+	header.offset_top = 12
+	header.offset_bottom = 70
+	var row = HBoxContainer.new()
+	header.add_child(row)
+	var title = Label.new()
+	title.text = "  QUEST  /  ISLAND ADVENTURE"
+	title.add_theme_font_size_override("font_size",22)
+	row.add_child(title)
+	resource_label = Label.new()
+	resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	resource_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(resource_label)
+	var menu = Button.new()
+	menu.text = "Pokemon"
+	menu.pressed.connect(toggle_collection)
+	row.add_child(menu)
+	var footer = PanelContainer.new()
+	root.add_child(footer)
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.offset_left = 16
+	footer.offset_right = -16
+	footer.offset_top = -155
+	footer.offset_bottom = -12
+	var bottom = VBoxContainer.new()
+	footer.add_child(bottom)
 	status = Label.new()
-	panel.add_child(status)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bottom.add_child(status)
+	var cards = HBoxContainer.new()
+	bottom.add_child(cards)
+	for i in range(3):
+		var card = Button.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size.y = 52
+		card.pressed.connect(select_fighter.bind(i))
+		cards.add_child(card)
+		team_cards.append(card)
+	var actions = HBoxContainer.new()
+	bottom.add_child(actions)
 	health_bar = ProgressBar.new()
-	health_bar.custom_minimum_size = Vector2(280,24)
-	panel.add_child(health_bar)
+	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	health_bar.custom_minimum_size = Vector2(100,24)
+	actions.add_child(health_bar)
 	special_bar = ProgressBar.new()
 	special_bar.max_value = 3
 	special_bar.show_percentage = false
-	special_bar.custom_minimum_size = Vector2(280,10)
-	panel.add_child(special_bar)
-	search_box = LineEdit.new()
-	search_box.placeholder_text = "Search Pokemon by name or number"
-	search_box.text_changed.connect(func(_value): populate_picker())
-	panel.add_child(search_box)
-	camp_controls.append(search_box)
-	var filter = CheckButton.new()
-	filter.text = "Collection only"
-	filter.toggled.connect(func(value): owned_only = value; populate_picker())
-	panel.add_child(filter)
-	camp_controls.append(filter)
-	for pair in [["Start expedition",start_wave],["Special move (Q)",blast],["Toggle auto combat",toggle_auto],["Switch fighter (Tab)",switch_fighter],["Cook / heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
+	special_bar.custom_minimum_size = Vector2(65,12)
+	actions.add_child(special_bar)
+	for pair in [["Expedition",start_wave],["Attack",strike],["Special",blast],["Auto",toggle_auto]]:
 		var button = Button.new()
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
-		panel.add_child(button)
+		actions.add_child(button)
+		if pair[0] == "Special":
+			move_button = button
+	collection_panel = PanelContainer.new()
+	root.add_child(collection_panel)
+	collection_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	collection_panel.offset_left = -330
+	collection_panel.offset_right = -16
+	collection_panel.offset_top = -170
+	collection_panel.offset_bottom = 170
+	var panel = VBoxContainer.new()
+	collection_panel.add_child(panel)
+	var heading = Label.new()
+	heading.text = "POKEMON BOX"
+	heading.add_theme_font_size_override("font_size",24)
+	panel.add_child(heading)
+	search_box = LineEdit.new()
+	search_box.placeholder_text = "Search name or number"
+	search_box.text_changed.connect(func(_value): populate_picker())
+	panel.add_child(search_box)
+	var filter = CheckButton.new()
+	filter.text = "Collection only"
+	filter.toggled.connect(func(value):
+		owned_only = value
+		populate_picker()
+	)
+	panel.add_child(filter)
 	picker = OptionButton.new()
+	picker.fit_to_longest_item = false
 	panel.add_child(picker)
-	camp_controls.append(picker)
 	slot_picker = OptionButton.new()
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
-	camp_controls.append(slot_picker)
-	for pair in [["Equip selected (developer)",equip_selected],["Cook and recruit (5 food)",recruit],["Equip Power Stone",equip_stone],["Evolve selected slot",evolve]]:
-		var b = Button.new()
-		b.text = pair[0]
-		b.pressed.connect(pair[1])
-		panel.add_child(b)
-		camp_controls.append(b)
+	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Power Stone",equip_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
+		var button = Button.new()
+		button.text = pair[0]
+		button.pressed.connect(pair[1])
+		panel.add_child(button)
+	collection_panel.hide()
 	load_game()
 	create_camp()
 	populate_picker()
 	refresh()
+
+func quest_theme() -> Theme:
+	var t = Theme.new()
+	t.default_font_size = 16
+	t.set_color("font_color","Label",Color("#284b56"))
+	t.set_color("font_color","Button",Color("#ffffff"))
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color("#fff5dc")
+	panel.border_color = Color("#e1c99b")
+	panel.set_border_width_all(3)
+	panel.set_corner_radius_all(12)
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
+	panel.content_margin_top = 8
+	panel.content_margin_bottom = 8
+	t.set_stylebox("panel","PanelContainer",panel)
+	var button = StyleBoxFlat.new()
+	button.bg_color = Color("#319e9a")
+	button.shadow_color = Color("#246c70")
+	button.shadow_size = 3
+	button.set_corner_radius_all(8)
+	button.content_margin_left = 12
+	button.content_margin_right = 12
+	button.content_margin_top = 6
+	button.content_margin_bottom = 6
+	t.set_stylebox("normal","Button",button)
+	var hover = button.duplicate()
+	hover.bg_color = Color("#e59b42")
+	t.set_stylebox("hover","Button",hover)
+	t.set_stylebox("pressed","Button",hover)
+	var fill = StyleBoxFlat.new()
+	fill.bg_color = Color("#70c85d")
+	fill.set_corner_radius_all(5)
+	t.set_stylebox("fill","ProgressBar",fill)
+	var track = StyleBoxFlat.new()
+	track.bg_color = Color("#36525b")
+	track.set_corner_radius_all(5)
+	t.set_stylebox("background","ProgressBar",track)
+	return t
+
+func toggle_collection():
+	if active:
+		return
+	collection_open = not collection_open
+	collection_panel.visible = collection_open
+
+func select_fighter(i: int):
+	if team[i].hp > 0:
+		controlled = i
+		refresh()
 
 func create_camp():
 	camp = Node3D.new()
@@ -394,16 +494,17 @@ func refresh():
 	if health_bar and not team.is_empty():
 		health_bar.max_value = team[controlled].max_hp
 		health_bar.value = team[controlled].hp
-	var hp = 0
-	for p in team:
-		hp += int(p.hp)
-	status.text = "QUEST ULTIMATE | Wave %d | Food %d | Team HP %d | Enemies %d" % [wave,food,hp,enemies.size()]
-	var names: Array[String] = []
-	for p in team:
-		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else "") + " Lv.%d" % p.level)
-	status.text += "\n" + " / ".join(names) + "\nPower Stones: %d | " % stones + notice
-	status.text += "\nSpecial: " + str(elemental_profile(team[controlled].id).name)
-	status.text += "\nWASD move | Space attack | Q special | Shift dash | Tab switch\nFighter: %d | Auto: %s | Captures: %d" % [controlled+1,str(auto_mode),captures.size()]
+	if active:
+		collection_open = false
+	if collection_panel:
+		collection_panel.visible = collection_open and not active
+	resource_label.text = "Food %d    Stones %d    Collection %d / 1025  " % [food,stones,roster.size()]
+	for i in range(team.size()):
+		var p = team[i]
+		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
+		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
+	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else "BASE CAMP") + "   |   " + notice
+	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
 	if active:
