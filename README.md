@@ -8,6 +8,12 @@
 
 Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
 
+## Camp construction
+
+Press B in camp with the collection closed. Select 1 for the garden, 2 for the training yard or 3 for the windmill. Left and right cycle through six plots. R rotates the preview. Enter builds for 12 food or relocates an existing structure for free. U spends 24 food to upgrade an existing structure to level two at the preview location. Escape cancels.
+
+Each garden level adds three food to the final room. Each training yard level adds 15 XP per team member on a clear. Each windmill level cuts 0.1 seconds from dodge recovery. Camp layout and ranks save with the current profile.
+
 ## Save profiles
 
 The campaign uses `user://coast_progress.json`. To use the old boosted test team and equipment shortcuts, launch `QuestUltimate.exe -- --sandbox` with the database installed. This uses the previous `user://progress.json` and upgrades recruit records on save. Back up that file before testing legacy progress. Without a database the game enters an isolated test profile.
