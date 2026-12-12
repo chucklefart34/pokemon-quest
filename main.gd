@@ -25,6 +25,9 @@ var sounds: Dictionary = {}
 var wave = 0
 var food = 0
 var cooldown = 0.0
+var gallery = preload("res://model_gallery.gd").new()
+var model_catalog = {}
+var face_cache = {}
 var active = false
 var timer = 0.0
 var shiny = false
@@ -166,6 +169,7 @@ func bird(pos: Vector3, gold: bool):
 
 func _ready():
 	rng.randomize()
+	register_models()
 	add_child(loot)
 	add_child(pickup_audio)
 	pickup_audio.volume_db = -19
@@ -384,6 +388,7 @@ func _ready():
 		button.pressed.connect(pair[1])
 		panel.add_child(button)
 	collection_panel.hide()
+	root.add_child(gallery)
 	if not sandbox_mode:
 		roster.clear()
 		for i in range(3):
@@ -633,7 +638,7 @@ func create_camp():
 		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
 		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
-	camp_hint.text = "WASD move   E interact   B build"
+	camp_hint.text = "E interact   B build   V models"
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
 	camp.add_child(camp_hint)
@@ -779,24 +784,28 @@ func populate_picker():
 				continue
 			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
 
-func make_model(id: int, pos: Vector3, is_shiny: bool):
+func register_models():
+	for group in [
+		[quest_signature,[1,25,845]],
+		[quest_batch,[4,7,133,10,11,13,14,39,54,129,132,81]],
+		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
+		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
+		[rumble_fox,[135,197,700]],
+		[classic_model,[52]]
+	]:
+		for key in group[1]:
+			assert(not model_catalog.has(key))
+			model_catalog[key] = group[0]
+
+func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	var n = Node3D.new()
-	add_child(n)
+	if parent == null:
+		add_child(n)
+	else:
+		parent.add_child(n)
 	n.position = pos
-	if id in [1,25,845]:
-		quest_signature(n,id,is_shiny)
-	elif id in [4,7,133,10,11,13,14,39,54,129,132,81]:
-		quest_batch(n,id,is_shiny)
-	elif id in [2,3,5,6,8,9,12,15,94,143,130,150]:
-		quest_evolved(n,id,is_shiny)
-	elif id in [16,17,18,19,20,21,22,23,24,26]:
-		quest_kanto_next(n,id,is_shiny)
-	elif id in [135,197,700]:
-		rumble_fox(n,id,is_shiny)
-	elif id in [2,3,5,8,10,11,12,13,14,15]:
-		kanto_family(n,id,is_shiny)
-	elif id in [6,9,39,52,94,129,130,143,150,132,54,81]:
-		classic_model(n,id,is_shiny)
+	if model_catalog.has(id):
+		model_catalog[id].call(n,id,is_shiny)
 	else:
 		var c = Color.from_hsv(fmod(id*0.6180339+(0.3 if is_shiny else 0.0),1.0),0.65,0.9)
 		cube(n,Vector3(0,0.55,0.2),Vector3(0.9,0.8,1.0),c)
@@ -808,6 +817,17 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 
 # Individually constructed silhouettes; facial pixels are baked into a plane texture.
 func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
+	var q = QuadMesh.new()
+	q.size = size
+	var m = MeshInstance3D.new()
+	m.mesh = q
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(m)
+	m.position = p+Vector3.FORWARD*0.004
+	m.rotation.y = PI
+	if face_cache.has(kind):
+		m.material_override = face_cache[kind]
+		return
 	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
 	img.fill(Color(0,0,0,0))
 	var ink = Color("#28252b")
@@ -815,25 +835,41 @@ func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 		if kind == 1:
 			img.fill_rect(Rect2i(x,9,5,9),Color("#d52e40"))
 			img.fill_rect(Rect2i(x+2,11,2,5),Color("#651923"))
+		elif kind == 132:
+			img.fill_rect(Rect2i(x+1,12,2,2),ink)
+		elif kind == 39:
+			img.fill_rect(Rect2i(x-1,7,7,10),Color("#fff9e5"))
+			img.fill_rect(Rect2i(x,8,5,8),Color("#298a95"))
+			img.fill_rect(Rect2i(x+1,9,3,6),ink)
+		elif kind in [4,7,133]:
+			var iris = {4:"#247f91",7:"#964938",133:"#854c35"}[kind]
+			img.fill_rect(Rect2i(x,8,5,8),Color(iris))
+			img.fill_rect(Rect2i(x+1,8,3,6),ink)
 		else:
 			img.fill_rect(Rect2i(x,9,4,6),ink)
 	if kind == 25:
 		for x in [2,24]:
 			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
-	img.fill_rect(Rect2i(14,21,4,1),ink)
-	var q = QuadMesh.new()
-	q.size = size
-	var m = MeshInstance3D.new()
-	m.mesh = q
+	if kind == 132:
+		img.fill_rect(Rect2i(7,18,18,1),ink)
+		for x in [6,25]:
+			img.fill_rect(Rect2i(x,17,1,1),ink)
+	elif kind in [25,133]:
+		img.fill_rect(Rect2i(15,16,2,1),ink)
+		for x in [12,17]:
+			img.fill_rect(Rect2i(x,20,3,1),ink)
+		img.fill_rect(Rect2i(15,19,2,1),ink)
+	else:
+		img.fill_rect(Rect2i(14,21,4,1),ink)
 	var mat = StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	face_cache[kind] = mat
 	m.material_override = mat
-	n.add_child(m)
-	m.position = p
-	m.rotation.y = PI
 
 func quest_signature(n: Node3D,id: int,rare: bool):
 	match id:
@@ -849,6 +885,11 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 					cube(n,Vector3(side*0.4,0.14,z),Vector3(0.38,0.28,0.42),c)
 				cube(n,Vector3(side*0.543,0.49,0.32),Vector3(0.005,0.19,0.25),c.darkened(0.3))
 			cube(n,Vector3(0,1.02,0.52),Vector3(1.04,0.58,1.04),leaf)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.47,1.02,-1.014),Vector3(0.17,0.1,0.012),c.darkened(0.29))
+				cube(n,Vector3(side*0.644,0.67,-0.41),Vector3(0.012,0.17,0.25),c.darkened(0.29))
+				var fold = cube(n,Vector3(side*0.34,1.31,0.52),Vector3(0.32,0.3,0.79),leaf.darkened(0.08))
+				fold.rotation.z = side*0.29
 			var top = cube(n,Vector3(0,1.43,0.52),Vector3(0.69,0.36,0.69),leaf.lightened(0.08))
 			top.rotation.y = PI/4
 		25:
@@ -869,7 +910,7 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,0.35,0.68),Vector3(0.24,0.2,0.4),brown)
 			cube(n,Vector3(0.14,0.62,0.86),Vector3(0.25,0.55,0.18),c)
 			cube(n,Vector3(0.36,0.87,0.86),Vector3(0.65,0.28,0.18),c)
-			cube(n,Vector3(0.52,1.18,0.86),Vector3(0.43,0.45,0.18),c)
+			cube(n,Vector3(0.6,1.18,0.86),Vector3(0.59,0.45,0.18),c)
 		845:
 			var c = Color("#4277b3") if not rare else Color("#e68a35")
 			var beak = Color("#e8b34b")
@@ -878,12 +919,16 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.04,-0.17),Vector3(0.45,0.62,0.46),c)
 			cube(n,Vector3(0,1.48,-0.28),Vector3(0.76,0.62,0.73),c)
 			cube(n,Vector3(0,1.42,-0.87),Vector3(0.43,0.24,0.55),beak)
-			cube(n,Vector3(0,1.37,-0.87),Vector3(0.435,0.025,0.55),beak.darkened(0.28))
+			cube(n,Vector3(0,1.37,-0.87),Vector3(0.44,0.03,0.56),beak.darkened(0.38))
+			cube(n,Vector3(0,1.365,-1.15),Vector3(0.36,0.2,0.115),beak)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.278,1.555,-0.651),Vector3(0.16,0.18,0.022),Color("#70bda1"))
+				cube(n,Vector3(side*0.264,1.555,-0.667),Vector3(0.078,0.094,0.018),Color("#202b31"))
 			cube(n,Vector3(0,1.89,-0.12),Vector3(0.28,0.24,0.4),c)
 			cube(n,Vector3(0,0.55,0.94),Vector3(0.4,0.25,0.62),c.darkened(0.15))
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.382,1.53,-0.46),Vector3(0.005,0.18,0.17),Color("#70bda1"))
-				cube(n,Vector3(side*0.386,1.53,-0.49),Vector3(0.005,0.1,0.08),Color("#202b31"))
+				cube(n,Vector3(side*0.385,1.53,-0.46),Vector3(0.012,0.21,0.21),Color("#70bda1"))
+				cube(n,Vector3(side*0.395,1.53,-0.49),Vector3(0.012,0.115,0.10),Color("#202b31"))
 				cube(n,Vector3(side*0.46,0.58,0.32),Vector3(0.23,0.62,0.89),c.darkened(0.1))
 				cube(n,Vector3(side*0.25,0.12,-0.06),Vector3(0.31,0.24,0.49),beak)
 
@@ -905,10 +950,16 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,0.35,0.69),Vector3(0.33,0.29,0.65),c)
 				cube(n,Vector3(0,0.58,0.98),Vector3(0.28,0.48,0.28),c)
 				cube(n,Vector3(0,0.91,0.98),Vector3(0.39,0.38,0.36),Color("#ef582c"))
+				cube(n,Vector3(0,0.94,1.166),Vector3(0.2,0.24,0.024),Color("#ffce48"))
+				cube(n,Vector3(0,1.2,1.03),Vector3(0.15,0.19,0.17),Color("#ff9539")).rotation.x = 0.35
 				cube(n,Vector3(0,1.12,0.98),Vector3(0.21,0.22,0.22),Color("#ffd34d"))
 			elif id == 7:
 				cube(n,Vector3(0,0.49,0.51),Vector3(0.94,0.83,0.48),cream)
 				cube(n,Vector3(0,0.49,0.77),Vector3(0.8,0.7,0.18),Color("#97663e") if not rare else Color("#72974c"))
+				var plate = Color("#af7a4c") if not rare else Color("#8faf65")
+				cube(n,Vector3(0,0.56,0.875),Vector3(0.37,0.34,0.045),plate)
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.303,0.55,0.868),Vector3(0.17,0.45,0.029),plate)
 				cube(n,Vector3(0,0.43,-0.263),Vector3(0.57,0.55,0.008),cream)
 				cube(n,Vector3(0,0.23,0.99),Vector3(0.37,0.35,0.42),c)
 				cube(n,Vector3(0,0.47,1.14),Vector3(0.4,0.45,0.34),c)
@@ -929,6 +980,9 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				var inner = cube(n,Vector3(side*0.42,1.61,-0.518),Vector3(0.16,0.46,0.006),Color("#674733"))
 				inner.rotation.z = -side*0.2
 			cube(n,Vector3(0,0.52,-0.19),Vector3(1.02,0.47,0.48),cream)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.46,0.52,-0.25),Vector3(0.32,0.31,0.55),cream).rotation.z = side*0.38
+			cube(n,Vector3(0,0.36,-0.47),Vector3(0.39,0.32,0.28),cream).rotation.z = PI/4
 			var tail = cube(n,Vector3(0,0.91,0.94),Vector3(0.49,0.8,0.49),c)
 			tail.rotation.x = 0.42
 			var tip = cube(n,Vector3(0,1.26,1.1),Vector3(0.49,0.27,0.49),cream)
@@ -1820,6 +1874,15 @@ func spawn_room():
 			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
 		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
+		n.look_at(team[controlled].node.position,Vector3.UP)
+		if not model_catalog.has(id) and not boss:
+			var tag = Label3D.new()
+			tag.text = str(dex.get_species(id).get("name","Visitor"))
+			tag.font_size = 29
+			tag.outline_size = 6
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.position.y = 1.85
+			n.add_child(tag)
 		if rare:
 			var sparkle = Label3D.new()
 			sparkle.text = "★"
@@ -1844,7 +1907,7 @@ func spawn_room():
 		carrier.chest.position.y = 2.85
 		if carrier.shiny:
 			for child in carrier.node.get_children():
-				if child is Label3D:
+				if child is Label3D and child.text == "★":
 					child.position.y = 3.65
 		reward_line("Treasure carrier spotted!",Color("#ffd672"))
 	for enemy in enemies:
@@ -2115,6 +2178,15 @@ func dodge(direction: Vector3):
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if gallery.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			gallery.handle_key(event.physical_keycode)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
+		gallery.open(model_catalog.keys(),team[controlled].id,team[controlled].shiny,make_model,dex)
+		get_viewport().set_input_as_handled()
+		return
 	if search_box and search_box.has_focus():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -2181,6 +2253,8 @@ func update_battle_hud():
 		boss_caption.text = phase + "   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
 
 func _process(delta):
+	if gallery.visible:
+		return
 	update_battle_hud()
 	animate_toys(delta)
 	update_effects(delta)
@@ -2247,6 +2321,9 @@ func _process(delta):
 		if e.hp <= 0 or e.ailment == "freeze":
 			continue
 		var distance = e.node.position.distance_to(target.node.position)
+		if distance > 0.05 and e.windup <= 0:
+			var offset: Vector3 = target.node.position-e.node.position
+			e.node.rotation.y = lerp_angle(e.node.rotation.y,atan2(-offset.x,-offset.z),minf(1.0,delta*12.0))
 		e.attack_wait = maxf(0,e.attack_wait-delta)
 		if e.windup > 0:
 			e.windup -= delta
