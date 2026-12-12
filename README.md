@@ -28,6 +28,14 @@ Use [ and ] at camp to select any cleared dungeon or the next unlocked one. The 
 
 Vanguard, pincer, crescent and column formations rotate without repeating back to back. From dungeon two, watch for small fast flankers that curve toward you and larger enemies that wind up a ground slam. Connect the third hit of a manual combo to cancel a regular enemy's pending attack. Boss attacks still require evasion.
 
+## Generations and Legendary Raids
+
+Each of the nine generations has five three-room dungeons. The first four draw from that generation's habitat pools. The fifth draws from the entire generation's ordinary species. Complete it to unlock the next generation. Ordinary cooking and evolution respect unlocked generations. Existing cleared stages carry over.
+
+Clear dungeon 45 to unlock a repeatable Legendary Raid at the gate. The final boss has a 10% chance of being legendary. Boss recruitment is 65% regardless of legendary status. Ordinary enemies retain 35% recruitment, and shinies always join.
+
+Defeat every enemy in all three rooms to receive one Legendary Fruit, even with an ordinary boss. Losing keeps regular drops but gives no fruit. At camp, select Legendary Fruit Feast in the recipe list and press Summon legendary or interact with the pot. Five fruits guarantee one random legendary recruit and cost no regular food. The feast can give duplicates. Refresh the species data with the import command above for the current legendary classification.
+
 ## Dungeon rewards
 
 Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
