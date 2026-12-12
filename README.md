@@ -4,7 +4,9 @@
 
 1. From the repository root, run `python tools/import_dex.py` with Python 3.12 and internet access.
 2. Open project.godot in Godot 4.4.1 and press F5.
-3. Walk to the expedition gate and press E. Move out of the red area before the orange fill reaches the edge. The first boss alternates slams and rushes.
+3. Walk to the expedition gate and press E. Move out of the red area before the orange fill reaches the edge. The first boss opens with a cross. Move diagonally to avoid it. For a ring attack, stay close to the boss or get beyond the outer edge. Each biome has its own attack order. At half health bosses recover faster between attacks, but the warnings last just as long.
+
+Dodge from inside an active warning in its final 0.18 seconds to instantly recharge your special and basic attack. Watch for the green Perfect dodge message.
 
 Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
 
