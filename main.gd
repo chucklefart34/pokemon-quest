@@ -17,6 +17,9 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var special_bar: ProgressBar
+var invulnerable = 0.0
+var camp_controls: Array[Control] = []
 var room = 1
 var search_box: LineEdit
 var owned_only = false
@@ -48,6 +51,8 @@ func bird(pos: Vector3, gold: bool):
 	add_child(n)
 	n.position = pos
 	var c = Color.ORANGE if gold else Color.STEEL_BLUE
+	cube(n,Vector3(0,0.75,0.65),Vector3(0.42,0.35,0.65),c.darkened(0.2))
+	cube(n,Vector3(0,0.72,-0.42),Vector3(0.56,0.65,0.2),Color.FLORAL_WHITE)
 	cube(n, Vector3(0,0.65,0), Vector3(0.85,0.85,1.0), c)
 	cube(n, Vector3(0,1.35,-0.25), Vector3(0.65,0.7,0.65), c)
 	cube(n, Vector3(0,1.2,-0.85), Vector3(0.32,0.28,0.7), Color.GOLD)
@@ -70,6 +75,15 @@ func _ready():
 	add_child(light)
 	light.rotation_degrees = Vector3(-55,-30,0)
 	light.shadow_enabled = true
+	var world = WorldEnvironment.new()
+	var env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#a9d8e8")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#e5efff")
+	env.ambient_light_energy = 0.65
+	world.environment = env
+	add_child(world)
 	terrain = Node3D.new()
 	add_child(terrain)
 	build_terrain()
@@ -80,19 +94,41 @@ func _ready():
 	var panel = VBoxContainer.new()
 	layer.add_child(panel)
 	panel.position = Vector2(20,20)
+	panel.add_theme_constant_override("separation",8)
+	var theme_ui = Theme.new()
+	theme_ui.default_font_size = 17
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color("#23465e")
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	theme_ui.set_stylebox("normal","Button",style)
+	var hover = style.duplicate()
+	hover.bg_color = Color("#39758b")
+	theme_ui.set_stylebox("hover","Button",hover)
+	panel.theme = theme_ui
 	status = Label.new()
 	panel.add_child(status)
 	health_bar = ProgressBar.new()
 	health_bar.custom_minimum_size = Vector2(280,24)
 	panel.add_child(health_bar)
+	special_bar = ProgressBar.new()
+	special_bar.max_value = 3
+	special_bar.show_percentage = false
+	special_bar.custom_minimum_size = Vector2(280,10)
+	panel.add_child(special_bar)
 	search_box = LineEdit.new()
 	search_box.placeholder_text = "Search Pokemon by name or number"
 	search_box.text_changed.connect(func(_value): populate_picker())
 	panel.add_child(search_box)
+	camp_controls.append(search_box)
 	var filter = CheckButton.new()
 	filter.text = "Collection only"
 	filter.toggled.connect(func(value): owned_only = value; populate_picker())
 	panel.add_child(filter)
+	camp_controls.append(filter)
 	for pair in [["Start expedition",start_wave],["Special move (Q)",blast],["Toggle auto combat",toggle_auto],["Switch fighter (Tab)",switch_fighter],["Cook / heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
 		var button = Button.new()
 		button.text = pair[0]
@@ -100,15 +136,18 @@ func _ready():
 		panel.add_child(button)
 	picker = OptionButton.new()
 	panel.add_child(picker)
+	camp_controls.append(picker)
 	slot_picker = OptionButton.new()
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
+	camp_controls.append(slot_picker)
 	for pair in [["Equip selected (developer)",equip_selected],["Cook and recruit (5 food)",recruit],["Equip Power Stone",equip_stone],["Evolve selected slot",evolve]]:
 		var b = Button.new()
 		b.text = pair[0]
 		b.pressed.connect(pair[1])
 		panel.add_child(b)
+		camp_controls.append(b)
 	load_game()
 	populate_picker()
 	refresh()
@@ -196,7 +235,7 @@ func equip_stone():
 	refresh()
 
 func evolve():
-	if active:
+	if active or picker.selected < 0:
 		return
 	var slot = slot_picker.get_selected_id()
 	var p = team[slot]
@@ -262,6 +301,8 @@ func load_game():
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 
 func refresh():
+	for control in camp_controls:
+		control.visible = not active
 	if health_bar and not team.is_empty():
 		health_bar.max_value = team[controlled].max_hp
 		health_bar.value = team[controlled].hp
@@ -273,6 +314,7 @@ func refresh():
 	for p in team:
 		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else "") + " Lv.%d" % p.level)
 	status.text += "\n" + " / ".join(names) + "\nPower Stones: %d | " % stones + notice
+	status.text += "\nSpecial: " + str(elemental_profile(team[controlled].id).name)
 	status.text += "\nWASD move | Space attack | Q special | Shift dash | Tab switch\nFighter: %d | Auto: %s | Captures: %d" % [controlled+1,str(auto_mode),captures.size()]
 
 func start_wave():
@@ -341,16 +383,35 @@ func strike():
 			pulse(e.node.position,Color.GOLD)
 	cleanup()
 
+func elemental_profile(id: int) -> Dictionary:
+	var types = dex.get_species(id).get("types",[])
+	var kind = str(types[0]).to_lower() if not types.is_empty() else "normal"
+	if id == 845:
+		kind = "water"
+	match kind:
+		"fire": return {"name":"Flame burst","color":Color.ORANGE_RED,"range":4.0,"mult":4.5}
+		"water": return {"name":"Water pulse","color":Color.DEEP_SKY_BLUE,"range":6.0,"mult":5.0}
+		"electric": return {"name":"Thunder shock","color":Color.YELLOW,"range":5.0,"mult":4.0}
+		"grass": return {"name":"Leaf storm","color":Color.LIME_GREEN,"range":5.0,"mult":4.0}
+		"psychic","ghost": return {"name":"Mind wave","color":Color.MEDIUM_PURPLE,"range":6.0,"mult":3.5}
+		_: return {"name":"Power burst","color":Color.WHITE,"range":4.5,"mult":4.0}
+
 func blast():
 	if cooldown > 0 or not active:
 		return
 	cooldown = 3.0
+	var profile = elemental_profile(team[controlled].id)
+	notice = profile.name
+	pulse(team[controlled].node.position,profile.color)
 	for e in enemies:
-		if team[controlled].node.position.distance_to(e.node.position) > 5.5:
+		if team[controlled].node.position.distance_to(e.node.position) > profile.range:
 			continue
-		e.hp -= team[controlled].attack * 5.0
-		damage_popup(e.node.position,team[controlled].attack*5.0)
-		pulse(e.node.position,Color.DEEP_SKY_BLUE)
+		e.hp -= team[controlled].attack * profile.mult
+		damage_popup(e.node.position,team[controlled].attack*profile.mult)
+		pulse(e.node.position,profile.color)
+		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
+		e.node.position += push*1.1
+		clamp_position(e.node)
 	cleanup()
 
 func cleanup():
@@ -403,7 +464,9 @@ func save_game():
 			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone})
 		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures}))
 
-func _unhandled_key_input(event):
+func _input(event):
+	if search_box and search_box.has_focus():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_SPACE: strike()
@@ -418,6 +481,8 @@ func _unhandled_key_input(event):
 					p.node.position += direction * 3.0
 					clamp_position(p.node)
 					dash_cd = 1.2
+					invulnerable = 0.35
+					pulse(p.node.position,Color.WHITE)
 
 func movement() -> Vector3:
 	return Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
@@ -431,6 +496,9 @@ func _process(delta):
 	cooldown = maxf(0,cooldown-delta)
 	attack_cd = maxf(0,attack_cd-delta)
 	dash_cd = maxf(0,dash_cd-delta)
+	invulnerable = maxf(0,invulnerable-delta)
+	if special_bar:
+		special_bar.value = 3.0-cooldown
 	if not active:
 		return
 	timer += delta
@@ -466,7 +534,7 @@ func _process(delta):
 		var distance = e.node.position.distance_to(target.node.position)
 		if distance > 1.4:
 			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0))
-		elif timer >= 0.7:
+		elif timer >= 0.7 and invulnerable <= 0 and e.hp > 0:
 			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1))
 			pulse(target.node.position,Color.RED)
 	if lead.hp <= 0:
