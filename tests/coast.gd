@@ -11,6 +11,27 @@ func check_result(ok: bool, detail: String):
 		push_error(detail)
 
 func check_coast():
+	var logbook = preload("res://expedition_book.gd").new()
+	logbook.restore({"wave":7})
+	check_result(logbook.selected == 8,"Legacy save unlocks next dungeon")
+	logbook.select(-5)
+	logbook.elapsed = 24.5
+	check_result(logbook.finish(3) and logbook.cleared == 7 and logbook.selected == 3,"Replay retains progress")
+	logbook.elapsed = 31.0
+	check_result(not logbook.finish(3) and logbook.best["3"] == 24.5 and logbook.clears["3"] == 2,"Best time survives slower run")
+	logbook.select(999)
+	check_result(logbook.selected == 8,"Cannot skip forward")
+	for layout in range(4):
+		logbook.formation = layout
+		for boss_room in [false,true]:
+			for count in range(4,13):
+				var points = []
+				for k in range(count):
+					var spawn = logbook.spawn_point(k,count,boss_room)
+					check_result(absf(spawn.x) <= 9 and absf(spawn.z) <= 7 and spawn.z <= 1.1,"Inside enemy zone")
+					for prior in points:
+						check_result(spawn.distance_to(prior) > 1.5,"Spawn spacing")
+					points.append(spawn)
 	var zone = preload("res://attack_zone.gd").new()
 	root.add_child(zone)
 	var end = zone.arm(Vector3.ZERO,Vector3(4,0,0),"rush")
@@ -149,8 +170,13 @@ func check_coast():
 	second.attack_cd = 0
 	second.update_attack(0.35,true)
 	dummy.node.position = p.node.position+Vector3.FORWARD*2.8
+	dummy.zone = preload("res://attack_zone.gd").new()
+	second.add_child(dummy.zone)
+	dummy.zone.arm(dummy.node.position,p.node.position,"rush")
+	dummy.windup = 0.35
 	second.attack_cd = 0
 	second.update_attack(0.35,true)
+	check_result(dummy.windup == 0 and dummy.zone == null and dummy.attack_wait > 1.0,"Finisher cancels windup")
 	check_result(second.chain_hits == 0 and absf(dummy.hp-(100000.0-3.5*first_hit)) < 0.001,"Third hit reach and bonus damage")
 	second.attack_cd = 0
 	dummy.node.position = p.node.position+Vector3.FORWARD
@@ -232,7 +258,9 @@ func check_coast():
 	check_result(restored.clear_xp() == 80 and restored.plots.level(2) == 1,"Camp bonuses restored")
 	restored.treasure_chance = 1.0
 	restored.stone_chance = 1.0
+	check_result(restored.book.cleared == 1 and restored.book.best.has("1"),"Saved record and unlock")
 	restored.start_wave()
+	check_result(restored.enemies[1].role == "flank" and restored.enemies.back().role == "slam","Second dungeon adds both roles")
 	var carriers = restored.enemies.filter(func(e): return e.has("chest"))
 	check_result(carriers.size() == 1 and restored.enemies.size() == 5,"Exactly one carrier without an extra enemy")
 	var carrier = carriers[0]
