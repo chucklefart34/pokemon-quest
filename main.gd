@@ -41,6 +41,13 @@ var camp: Node3D
 var camp_hint: Label3D
 var stations: Array[Dictionary] = []
 var special_bar: ProgressBar
+var perfect_feedback = 0.0
+const BOSS_MOVES = [
+	["cross","rush","ring","slam"],
+	["rush","cross","slam","ring"],
+	["ring","rush","slam","cross"],
+	["cross","slam","ring","rush"]
+]
 var invulnerable = 0.0
 var camp_controls: Array[Control] = []
 var room = 1
@@ -1748,6 +1755,7 @@ func start_wave():
 	cooldown = 0.0
 	attack_cd = 0.0
 	dash_cd = 0.0
+	perfect_feedback = 0.0
 	invulnerable = 0.0
 	room = 1
 	biome = int((wave-1)/5) % biome_names.size()
@@ -1792,9 +1800,10 @@ func spawn_room():
 			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		var role = "slam" if boss else ["bite","rush","lob","bite"][i%4]
+		var role = BOSS_MOVES[biome][0] if boss else ["bite","rush","lob","bite"][i%4]
 		enemies.append({"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 		if boss:
+			enemies[0].step = 0
 			enemies[0].max_hp = enemies[0].hp
 			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
@@ -2034,6 +2043,30 @@ func build_key(key: int):
 			notice = "Building preview   •   Plot %d of 6" % (plots.plot+1)
 	refresh()
 
+func dodge(direction: Vector3):
+	if not active or enemies.is_empty() or dash_cd > 0:
+		return
+	var p = team[controlled]
+	if p.hp <= 0:
+		return
+	for enemy in enemies:
+		if enemy.hp <= 0 or enemy.ailment == "freeze" or enemy.windup <= 0 or enemy.windup > 0.18:
+			continue
+		if enemy.zone.contains_point(p.node.position):
+			perfect_feedback = 0.95
+			cooldown = 0.0
+			attack_cd = 0.0
+			pulse(p.node.position,Color.AQUAMARINE)
+			play_sound("special")
+			break
+	if direction == Vector3.ZERO:
+		direction = -p.node.transform.basis.z
+	p.node.position += direction.normalized()*3.0
+	clamp_position(p.node)
+	dash_cd = 1.2-0.1*plots.level(2)
+	invulnerable = 0.35
+	pulse(p.node.position,Color.WHITE)
+
 func _input(event):
 	if search_box and search_box.has_focus():
 		return
@@ -2047,17 +2080,7 @@ func _input(event):
 			KEY_SPACE: strike()
 			KEY_Q: blast()
 			KEY_TAB: switch_fighter()
-			KEY_SHIFT:
-				if active and not enemies.is_empty() and dash_cd <= 0:
-					var p = team[controlled]
-					var direction = movement()
-					if direction == Vector3.ZERO:
-						direction = -p.node.transform.basis.z
-					p.node.position += direction * 3.0
-					clamp_position(p.node)
-					dash_cd = 1.2-0.1*plots.level(2)
-					invulnerable = 0.35
-					pulse(p.node.position,Color.WHITE)
+			KEY_SHIFT: dodge(movement())
 
 func movement() -> Vector3:
 	return Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
@@ -2096,15 +2119,19 @@ func update_battle_hud():
 	if dash_hint.visible:
 		dash_hint.text = "SHIFT   Dodge ready" if dash_cd <= 0 else "SHIFT   %.1fs" % dash_cd
 		dash_hint.modulate = Color("#9bffdb") if dash_cd <= 0 else Color.WHITE
+		if perfect_feedback > 0:
+			dash_hint.text = "Perfect dodge!   Q ready" if cooldown <= 0 else "Perfect dodge!"
+			dash_hint.modulate = Color("#85ffdf")
 	# The boss spawns first and enemy removals preserve array order.
 	boss_meter.visible = active and not enemies.is_empty() and enemies[0].boss
 	if boss_meter.visible:
 		var boss = enemies[0]
 		boss_meter.max_value = boss.max_hp
 		boss_meter.value = maxf(0,boss.hp)
-		var action = "SLAM" if boss.role == "slam" else "RUSH"
+		var action = str(boss.role).to_upper()
 		var warning = "   •   %s  %.1fs" % [action,boss.windup] if boss.windup > 0 else ""
-		boss_caption.text = "BOSS   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
+		var phase = "FURY" if boss.hp <= boss.max_hp*0.5 else "BOSS"
+		boss_caption.text = phase + "   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
 
 func _process(delta):
 	update_battle_hud()
@@ -2113,6 +2140,7 @@ func _process(delta):
 	cooldown = maxf(0,cooldown-delta)
 	attack_cd = maxf(0,attack_cd-delta)
 	dash_cd = maxf(0,dash_cd-delta)
+	perfect_feedback = maxf(0,perfect_feedback-delta)
 	invulnerable = maxf(0,invulnerable-delta)
 	if special_bar:
 		special_bar.max_value = [3.0,2.0,5.0][int(team[controlled].get("move_style",0))]
@@ -2196,8 +2224,11 @@ func _process(delta):
 					refresh()
 				e.attack_wait = 2.1 if e.role == "lob" else 1.2
 				if e.boss:
-					e.role = "rush" if e.role == "slam" else "slam"
-		elif distance > float({"bite":1.4,"rush":5.5,"lob":8.0,"slam":2.6}[e.role]):
+					e.step = (e.step+1)%BOSS_MOVES[biome].size()
+					e.role = BOSS_MOVES[biome][e.step]
+					if e.hp <= e.max_hp*0.5:
+						e.attack_wait = 0.65
+		elif distance > float({"bite":1.4,"rush":5.5,"lob":8.0,"slam":2.6,"ring":5.7,"cross":24.0}[e.role]):
 			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0)*(0.45 if e.ailment == "paralysis" else 1.0))
 		elif e.attack_wait <= 0:
 			e.zone = preload("res://attack_zone.gd").new()
