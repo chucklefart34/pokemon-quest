@@ -68,6 +68,7 @@ func check_coast():
 	second.equip_individual()
 	var p = second.team[0]
 	check_result(p.uid == original and p.level == 9 and p.stone == 2 and p.xp == 14 and p.move_style == 1,"Restore benched progress after reload")
+	second.treasure_chance = 0.0
 	second.stone_chance = 0.0
 	second.boss_stone_chance = 0.0
 	second.start_wave()
@@ -143,15 +144,24 @@ func check_coast():
 	check_result(restored.food == 0 and restored.plots.records.size() == 3,"Costs and saved structures")
 	check_result(restored.plots.level(0) == 2 and restored.plots.records["0"].turns == 1,"Rank and rotation persist")
 	check_result(restored.clear_xp() == 80 and restored.plots.level(2) == 1,"Camp bonuses restored")
+	restored.treasure_chance = 1.0
 	restored.stone_chance = 1.0
 	restored.start_wave()
-	restored.enemies[0].shiny = true
+	var carriers = restored.enemies.filter(func(e): return e.has("chest"))
+	check_result(carriers.size() == 1 and restored.enemies.size() == 5,"Exactly one carrier without an extra enemy")
+	var carrier = carriers[0]
+	carrier.shiny = true
+	restored.animate_toys(0.016)
+	check_result(carrier.chest.get_parent() == carrier.node,"Chest remains independent of wobble")
 	var prior_count = restored.captures.size()
 	restored.room = 3
 	for enemy in restored.enemies:
 		enemy.hp = 0
 	restored.cleanup()
-	check_result(restored.loot.bank_all() == Vector2i(11,6),"Five bonus stones plus clear reward")
+	restored.cleanup()
+	check_result(restored.loot.bank_all() == Vector2i(15,7),"Carrier stacks with five stone rolls, garden and clear bonus")
+	check_result(restored.loot.bank_all() == Vector2i.ZERO,"Treasure cannot pay twice")
+	check_result(restored.reward_feed.get_child_count() <= 4,"Reward feed stays bounded")
 	check_result(restored.captures.size() > prior_count,"Loot and recruitment can coincide")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(restored.save_path))
 	restored.free()
