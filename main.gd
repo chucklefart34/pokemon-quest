@@ -142,7 +142,11 @@ func bird(pos: Vector3, gold: bool):
 func _ready():
 	rng.randomize()
 	setup_audio()
-	dex.load_data()
+	var has_data = dex.load_data()
+	sandbox_mode = "--sandbox" in OS.get_cmdline_user_args() or not has_data
+	dex.testing = sandbox_mode
+	if sandbox_mode:
+		save_path = "user://progress.json" if has_data else "user://offline_test.json"
 	var camera = Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(0,11,13)
@@ -301,12 +305,26 @@ func _ready():
 	equip_capture.pressed.connect(equip_individual)
 	panel.add_child(equip_capture)
 	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Power Stone",equip_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
+		if not sandbox_mode and pair[0] in ["Equip (testing)","Toggle shiny lead"]:
+			continue
 		var button = Button.new()
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
 		panel.add_child(button)
 	collection_panel.hide()
+	if not sandbox_mode:
+		roster.clear()
+		for i in range(3):
+			var starter = [1,4,7][i]
+			roster[starter] = true
+			equip(starter,i,false)
 	load_game()
+	if not sandbox_mode and not FileAccess.file_exists(save_path):
+		for member in team:
+			member.uid = allocate_uid()
+			captures.append({"uid":member.uid,"id":member.id,"shiny":false,"locked":true})
+		save_game()
+	sync_party()
 	refresh_individuals()
 	create_camp()
 	populate_picker()
@@ -351,11 +369,37 @@ func quest_theme() -> Theme:
 	t.set_stylebox("background","ProgressBar",track)
 	return t
 
+var next_uid = 1
+var sandbox_mode = false
+var save_path = "user://coast_progress.json"
+
+func allocate_uid() -> int:
+	var value = next_uid
+	next_uid += 1
+	return value
+
+func in_party(uid: int) -> bool:
+	for member in team:
+		if int(member.get("uid",0)) == uid:
+			return true
+	return false
+
+func sync_party():
+	for member in team:
+		if not member.has("uid"):
+			continue
+		for record in captures:
+			if int(record.uid) == int(member.uid):
+				for key in ["id","shiny","level","xp","stone","iv","potential","move_style"]:
+					if member.has(key):
+						record[key] = member[key]
+				break
+
 func roll_individual(id: int, rare: bool) -> Dictionary:
 	var iv = {}
 	for key in ["hp","attack","defense","special_attack","special_defense","speed"]:
 		iv[key] = rng.randi_range(80,120)
-	return {"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
+	return {"uid":allocate_uid(),"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
 
 func individual_factor(p: Dictionary,key: String) -> float:
 	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
@@ -393,7 +437,7 @@ func refresh_individuals():
 		var p = captures[i]
 		if shiny_filter.button_pressed and not p.shiny:
 			continue
-		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
+		individual_picker.add_item("Lv.%d %s%s | Potential %d%%" % [int(p.get("level",1)),str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
 	show_individual()
 
 func set_move_style(index: int):
@@ -417,6 +461,10 @@ func train_recruit():
 	var index = individual_picker.get_selected_id()
 	var material = captures[index]
 	var p = team[slot_picker.get_selected_id()]
+	if in_party(int(material.uid)):
+		notice = "Switch this recruit out before training."
+		refresh()
+		return
 	if material.shiny or material.get("locked",false) or int(material.id) != p.id:
 		notice = "Training requires an unlocked, non-shiny duplicate."
 		refresh()
@@ -437,7 +485,16 @@ func equip_individual():
 		return
 	var p = captures[individual_picker.get_selected_id()]
 	var slot = slot_picker.get_selected_id()
-	equip(int(p.id),slot,bool(p.shiny))
+	if in_party(int(p.uid)):
+		notice = "Already on your team."
+		refresh()
+		return
+	if dex.battle_stats(int(p.id)).is_empty():
+		return
+	sync_party()
+	equip(int(p.id),slot,bool(p.shiny),int(p.get("level",1)),int(p.get("xp",0)),int(p.get("stone",0)))
+	team[slot].uid = int(p.uid)
+	team[slot].move_style = int(p.get("move_style",0))
 	team[slot].potential = int(p.get("potential",100))
 	team[slot].iv = p.get("iv",{}).duplicate()
 	apply_stats(team[slot])
@@ -530,6 +587,9 @@ func camp_walk(delta: float):
 func build_terrain():
 	for child in terrain.get_children():
 		child.queue_free()
+	if biome == 0:
+		terrain.add_child(preload("res://coast.gd").new())
+		return
 	var colors = [Color.SEA_GREEN,Color.SANDY_BROWN,Color.LIGHT_BLUE,Color.DARK_SLATE_GRAY]
 	var c = colors[biome]
 	cube(terrain,Vector3(0,-0.35,0),Vector3(22,0.7,18),c)
@@ -1437,6 +1497,8 @@ func evolve():
 		return
 	roster[target] = true
 	equip(target,slot,p.shiny,p.level,p.xp,p.stone)
+	if p.has("uid"):
+		team[slot].uid = p.uid
 	team[slot].iv = p.get("iv",{}).duplicate()
 	team[slot].potential = p.get("potential",100)
 	team[slot].move_style = p.get("move_style",0)
@@ -1499,22 +1561,38 @@ func recruit():
 	refresh()
 
 func load_game():
-	if not FileAccess.file_exists("user://progress.json"):
+	if not FileAccess.file_exists(save_path):
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string("user://progress.json"))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not d is Dictionary:
 		return
 	wave = maxi(0,int(d.get("wave",0)))
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
 	recipe_book = d.get("recipes",{})
+	next_uid = maxi(1,int(d.get("next_uid",1)))
 	for entry in d.get("captures",[]):
+		if not entry.has("uid"):
+			entry.uid = allocate_uid()
 		captures.append(entry)
 	for id in d.get("roster",[]):
 		roster[int(id)] = true
 	var saved = d.get("team",[])
 	for i in range(mini(saved.size(),3)):
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
+		if dex.battle_stats(int(saved[i].id)).is_empty():
+			continue
+		# Legacy parties had no ID. Only reconnect exact individual matches.
+		for record in captures:
+			var uid = int(record.uid)
+			if in_party(uid):
+				continue
+			var exact = int(saved[i].get("uid",0)) == uid
+			if not saved[i].has("uid") and not record.get("iv",{}).is_empty():
+				exact = record.iv == saved[i].get("iv",{}) and record.id == saved[i].id and record.shiny == saved[i].shiny
+			if exact:
+				team[i].uid = uid
+				break
 		team[i].potential = int(saved[i].get("potential",100))
 		team[i].iv = saved[i].get("iv",{})
 		team[i].move_style = int(saved[i].get("move_style",0))
@@ -1537,13 +1615,18 @@ func refresh():
 		var p = team[i]
 		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
 		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
-	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else "BASE CAMP") + "   |   " + notice
+	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
 	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
 	if active:
 		return
 	wave += 1
+	timer = 0.0
+	cooldown = 0.0
+	attack_cd = 0.0
+	dash_cd = 0.0
+	invulnerable = 0.0
 	room = 1
 	biome = int((wave-1)/5) % biome_names.size()
 	build_terrain()
@@ -1587,7 +1670,8 @@ func spawn_room():
 			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		var role = "slam" if boss else ["bite","rush","lob","bite"][i%4]
+		enemies.append({"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
 	for enemy in enemies:
 		if enemy.shiny:
@@ -1640,7 +1724,7 @@ func defense_factor(id: int) -> float:
 	return 100.0 / (50.0 + float(dex.get_species(id).get("defense",50)))
 
 func special_power(p: Dictionary) -> float:
-	if p.id == 845:
+	if sandbox_mode and p.id == 845:
 		return p.attack
 	var base = dex.get_species(p.id)
 	return float(base.get("special_attack",50))*2.0*individual_factor(p,"special_attack") + (p.level-1)*5 + p.stone*25
@@ -1660,6 +1744,9 @@ func strike():
 			e.hp -= damage
 			damage_popup(e.node.position,damage)
 			pulse(e.node.position,Color.GOLD)
+			if e.windup <= 0 and not e.boss:
+				e.node.position += p.node.position.direction_to(e.node.position)*0.55
+				clamp_position(e.node)
 	cleanup()
 
 func elemental_profile(id: int) -> Dictionary:
@@ -1708,7 +1795,8 @@ func blast():
 		damage_popup(e.node.position,damage)
 		pulse(e.node.position,profile.color)
 		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
-		e.node.position += push*1.1
+		if e.windup <= 0:
+			e.node.position += push*1.1
 		clamp_position(e.node)
 	cleanup()
 
@@ -1723,6 +1811,8 @@ func cleanup():
 				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
+			if is_instance_valid(enemies[i].zone):
+				enemies[i].zone.queue_free()
 			enemies[i].node.queue_free()
 			food += 5 if enemies[i].get("boss",false) else 1
 			enemies.remove_at(i)
@@ -1754,16 +1844,21 @@ func toggle_shiny():
 		return
 	var p = team[0]
 	equip(p.id,0,not p.shiny,p.level,p.xp,p.stone)
+	for key in ["uid","iv","potential","move_style"]:
+		if p.has(key):
+			team[0][key] = p[key]
+	apply_stats(team[0])
 	save_game()
 	refresh()
 
 func save_game():
-	var f = FileAccess.open("user://progress.json",FileAccess.WRITE)
+	sync_party()
+	var f = FileAccess.open(save_path,FileAccess.WRITE)
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
+		f.store_string(JSON.stringify({"version":2,"next_uid":next_uid,"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func _input(event):
 	if search_box and search_box.has_focus():
@@ -1865,14 +1960,21 @@ func _process(delta):
 			e.ailment = ""
 		if e.ailment in ["burn","poison"]:
 			e.hp -= (18+wave*3)*delta
-		if e.ailment == "freeze":
+		if e.hp <= 0 or e.ailment == "freeze":
 			continue
 		var distance = e.node.position.distance_to(target.node.position)
 		e.attack_wait = maxf(0,e.attack_wait-delta)
 		if e.windup > 0:
 			e.windup -= delta
+			e.zone.progress(e.windup)
 			if e.windup <= 0:
-				if distance < 2.5 and invulnerable <= 0:
+				if e.role == "rush":
+					e.node.position = e.endpoint
+				pulse(e.zone.position,Color.ORANGE_RED)
+				var hit = e.zone.contains_point(target.node.position)
+				e.zone.queue_free()
+				e.zone = null
+				if hit and invulnerable <= 0:
 					var damage: float = (35+wave*8)*(3 if e.boss else 1)
 					if e.boss:
 						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
@@ -1880,16 +1982,22 @@ func _process(delta):
 						damage *= defense_factor(target.id)/individual_factor(target,"defense")
 					target.hp = maxf(0,target.hp-damage)
 					pulse(target.node.position,Color.RED)
-				e.attack_wait = 1.2
-		elif distance > 1.4:
+				e.attack_wait = 2.1 if e.role == "lob" else 1.2
+				if e.boss:
+					e.role = "rush" if e.role == "slam" else "slam"
+		elif distance > float({"bite":1.4,"rush":5.5,"lob":8.0,"slam":2.6}[e.role]):
 			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0)*(0.45 if e.ailment == "paralysis" else 1.0))
 		elif e.attack_wait <= 0:
-			e.windup = 0.65 if e.boss else 0.4
-			pulse(e.node.position,Color.ORANGE_RED)
+			e.zone = preload("res://attack_zone.gd").new()
+			add_child(e.zone)
+			e.endpoint = e.zone.arm(e.node.position,target.node.position,e.role)
+			e.windup = e.zone.duration
 	if lead.hp <= 0:
 		switch_fighter()
 		if team[controlled].hp <= 0:
 			for e in enemies:
+				if is_instance_valid(e.zone):
+					e.zone.queue_free()
 				e.node.queue_free()
 			enemies.clear()
 			active = false
@@ -1897,6 +2005,7 @@ func _process(delta):
 			notice = "Team defeated. Retry expedition."
 			refresh()
 			return
-	if timer >= 0.7:
-		timer = 0
+	if timer >= 0.7 or enemies.any(func(enemy): return enemy.hp <= 0):
+		if timer >= 0.7:
+			timer = 0
 		cleanup()
