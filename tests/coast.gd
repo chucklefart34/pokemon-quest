@@ -54,12 +54,16 @@ func check_coast():
 	second.equip_individual()
 	var p = second.team[0]
 	check_result(p.uid == original and p.level == 9 and p.stone == 2 and p.xp == 14 and p.move_style == 1,"Restore benched progress after reload")
+	second.auto_mode = true
 	second.start_wave()
+	second.team[1].hp = 0
 	check_result(second.enemies.size() == 4,"First encounter")
 	var start_food = second.food
 	var start_stones = second.stones
 	for stage in range(1,4):
 		check_result(second.room == stage,"Room progression")
+		if stage == 2:
+			check_result(is_equal_approx(second.team[1].hp,second.team[1].max_hp*0.3),"Auto route revives ally")
 		for enemy in second.enemies:
 			enemy.hp = 0
 		second.cleanup()
@@ -108,11 +112,34 @@ func check_coast():
 	check_result(restored.plots.level(0) == 2 and restored.plots.records["0"].turns == 1,"Rank and rotation persist")
 	check_result(restored.clear_xp() == 80 and restored.plots.level(2) == 1,"Camp bonuses restored")
 	restored.start_wave()
-	restored.room = 3
 	for enemy in restored.enemies:
 		enemy.hp = 0
 	restored.cleanup()
-	check_result(restored.loot.bank_all() == Vector2i(11,1),"Five drops plus six garden food and clear stone")
+	restored.credit_loot(restored.loot.bank_all())
+	restored.finish_room()
+	check_result(restored.routes.visible and restored.room == 1,"Pause for trail")
+	var offered = restored.scout_id
+	restored.routes.choose(1)
+	restored.routes.choose(2)
+	check_result(restored.room == 2 and restored.enemies.size() == 7,"Scout adds one foe and ignores double input")
+	var scout = restored.enemies.back()
+	check_result(scout.scout and scout.id == offered,"Offer matches spawn")
+	var before = restored.captures.size()
+	scout.hp = 0
+	restored.cleanup()
+	check_result(restored.captures.size() == before+1 and restored.captures.back().id == offered,"Guaranteed recruit")
+	for enemy in restored.enemies:
+		enemy.hp = 0
+	restored.cleanup()
+	restored.credit_loot(restored.loot.bank_all())
+	restored.finish_room()
+	restored.routes.choose(2)
+	check_result(restored.enemies[0].boss and restored.enemies[1].elite,"Elite leaves boss intact")
+	check_result(restored.enemies[1].hp == 2*restored.enemies[2].hp,"Elite health")
+	for enemy in restored.enemies:
+		enemy.hp = 0
+	restored.cleanup()
+	check_result(restored.loot.bank_all() == Vector2i(17,2),"Six foes, boss, garden and two stones")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(restored.save_path))
 	restored.free()
 	quit(1 if failed else 0)
