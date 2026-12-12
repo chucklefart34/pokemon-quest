@@ -53,6 +53,7 @@ var biome = 0
 var animation_clock = 0.0
 var recipe_picker: OptionButton
 var recipe_book: Dictionary = {}
+var move_picker: OptionButton
 var encounter_pool: Array[int] = []
 const LEGENDS = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,716,717,718,719,720,721,772,773,785,786,787,788,789,790,791,792,800,801,802,807,808,809,888,889,890,891,892,893,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1014,1015,1016,1017,1024,1025]
 var biome_names = ["Verdant Coast","Amber Desert","Frost Peak","Volcanic Basin"]
@@ -264,6 +265,16 @@ func _ready():
 	panel.add_child(individual_picker)
 	stat_details = Label.new()
 	panel.add_child(stat_details)
+	move_picker = OptionButton.new()
+	for style in ["Balanced move","Quick move","Heavy move"]:
+		move_picker.add_item(style)
+	panel.add_child(move_picker)
+	move_picker.item_selected.connect(set_move_style)
+	for pair in [["Favorite / lock recruit",lock_recruit],["Train with recruit",train_recruit]]:
+		var action = Button.new()
+		action.text = pair[0]
+		action.pressed.connect(pair[1])
+		panel.add_child(action)
 	individual_picker.item_selected.connect(func(_i): show_individual())
 	sort_picker.item_selected.connect(func(_i): refresh_individuals())
 	shiny_filter.toggled.connect(func(_v): refresh_individuals())
@@ -364,8 +375,44 @@ func refresh_individuals():
 		var p = captures[i]
 		if shiny_filter.button_pressed and not p.shiny:
 			continue
-		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",int(p.get("potential",100))],i)
+		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
 	show_individual()
+
+func set_move_style(index: int):
+	if active:
+		return
+	team[slot_picker.get_selected_id()].move_style = index
+	save_game()
+	refresh()
+
+func lock_recruit():
+	if active or individual_picker.selected < 0:
+		return
+	var p = captures[individual_picker.get_selected_id()]
+	p.locked = not p.get("locked",false)
+	save_game()
+	refresh_individuals()
+
+func train_recruit():
+	if active or individual_picker.selected < 0:
+		return
+	var index = individual_picker.get_selected_id()
+	var material = captures[index]
+	var p = team[slot_picker.get_selected_id()]
+	if material.shiny or material.get("locked",false) or int(material.id) != p.id:
+		notice = "Training requires an unlocked, non-shiny duplicate."
+		refresh()
+		return
+	captures.remove_at(index)
+	p.xp += 150
+	while p.level < 100 and p.xp >= p.level*30:
+		p.xp -= p.level*30
+		p.level += 1
+	apply_stats(p)
+	notice = "Duplicate training: +150 XP"
+	refresh_individuals()
+	save_game()
+	refresh()
 
 func equip_individual():
 	if active or individual_picker.selected < 0:
@@ -572,6 +619,10 @@ func evolve():
 		return
 	roster[target] = true
 	equip(target,slot,p.shiny,p.level,p.xp,p.stone)
+	team[slot].iv = p.get("iv",{}).duplicate()
+	team[slot].potential = p.get("potential",100)
+	team[slot].move_style = p.get("move_style",0)
+	apply_stats(team[slot])
 	notice = "Evolved into " + str(candidate.name)
 	save_game()
 	refresh()
@@ -598,13 +649,17 @@ func recipe_target() -> int:
 		return 845
 	var recipe = recipe_picker.selected
 	if recipe <= 0:
-		if picker.selected >= 0 and rng.randf() < 0.5:
+		if picker.selected >= 0 and not picker.get_selected_id() in LEGENDS and rng.randf() < 0.5:
 			return picker.get_selected_id()
-		return rng.randi_range(1,1025)
+		var common: Array[int] = []
+		for species in dex.species:
+			if not int(species.id) in LEGENDS:
+				common.append(int(species.id))
+		return common[rng.randi_range(0,common.size()-1)]
 	var kind = ["","water","fire","grass","electric"][recipe]
 	var candidates: Array[int] = []
 	for species in dex.species:
-		if kind in species.get("types",[]):
+		if kind in species.get("types",[]) and not int(species.id) in LEGENDS:
 			candidates.append(int(species.id))
 	if candidates.is_empty():
 		return rng.randi_range(1,1025)
@@ -644,6 +699,7 @@ func load_game():
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 		team[i].potential = int(saved[i].get("potential",100))
 		team[i].iv = saved[i].get("iv",{})
+		team[i].move_style = int(saved[i].get("move_style",0))
 		apply_stats(team[i])
 
 func refresh():
@@ -804,7 +860,8 @@ func elemental_profile(id: int) -> Dictionary:
 func blast():
 	if cooldown > 0 or not active:
 		return
-	cooldown = 3.0
+	var style = int(team[controlled].get("move_style",0))
+	cooldown = [3.0,2.0,5.0][style]
 	play_sound("special")
 	var profile = elemental_profile(team[controlled].id)
 	notice = profile.name
@@ -814,7 +871,7 @@ func blast():
 			continue
 		var resistance = 100.0 / (50.0 + float(dex.get_species(e.id).get("special_defense",50)))
 		var effectiveness = type_multiplier(primary_type(team[controlled].id),e.id)
-		var damage = special_power(team[controlled]) * profile.mult * resistance * effectiveness
+		var damage = special_power(team[controlled]) * profile.mult * resistance * effectiveness * [1.0,0.65,1.65][style]
 		if effectiveness > 1.0:
 			notice = "Super effective!"
 		elif effectiveness == 0.0:
@@ -887,7 +944,7 @@ func save_game():
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{})})
+			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
 		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func _input(event):
@@ -944,7 +1001,8 @@ func _process(delta):
 	dash_cd = maxf(0,dash_cd-delta)
 	invulnerable = maxf(0,invulnerable-delta)
 	if special_bar:
-		special_bar.value = 3.0-cooldown
+		special_bar.max_value = [3.0,2.0,5.0][int(team[controlled].get("move_style",0))]
+		special_bar.value = special_bar.max_value-cooldown
 	if not active:
 		camp_walk(delta)
 		return
