@@ -27,6 +27,7 @@ var food = 0
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
 var model_catalog = {}
+var model_pack = preload("res://model_pack.gd").new()
 var face_cache = {}
 var active = false
 var timer = 0.0
@@ -133,24 +134,6 @@ func play_sound(key: String):
 	sound_player.stream = sounds[key]
 	sound_player.play()
 
-func load_local_model(id: int, rare: bool, pos: Vector3):
-	var folder = OS.get_executable_path().get_base_dir().path_join("models")
-	var path = folder.path_join("%04d%s.glb" % [id,"_shiny" if rare else ""])
-	if not FileAccess.file_exists(path):
-		return null
-	var doc = GLTFDocument.new()
-	var state = GLTFState.new()
-	if doc.append_from_file(path,state) != OK:
-		return null
-	var visual = doc.generate_scene(state)
-	if visual == null:
-		return null
-	var root = Node3D.new()
-	add_child(root)
-	root.position = pos
-	root.add_child(visual)
-	return root
-
 func bird(pos: Vector3, gold: bool):
 	var n = Node3D.new()
 	add_child(n)
@@ -170,6 +153,8 @@ func bird(pos: Vector3, gold: bool):
 func _ready():
 	rng.randomize()
 	register_models()
+	var base_folder = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
+	model_pack.scan(base_folder.path_join("models"))
 	add_child(loot)
 	add_child(pickup_audio)
 	pickup_audio.volume_db = -19
@@ -804,9 +789,13 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	else:
 		parent.add_child(n)
 	n.position = pos
+	if model_pack.attach(n,id,is_shiny):
+		return n
 	if model_catalog.has(id):
+		n.set_meta("model_source","Built-in")
 		model_catalog[id].call(n,id,is_shiny)
 	else:
+		n.set_meta("model_source","Placeholder")
 		var c = Color.from_hsv(fmod(id*0.6180339+(0.3 if is_shiny else 0.0),1.0),0.65,0.9)
 		cube(n,Vector3(0,0.55,0.2),Vector3(0.9,0.8,1.0),c)
 		cube(n,Vector3(0,1.1,-0.35),Vector3(0.9,0.8,0.8),c)
@@ -1875,7 +1864,7 @@ func spawn_room():
 		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		n.look_at(team[controlled].node.position,Vector3.UP)
-		if not model_catalog.has(id) and not boss:
+		if n.get_meta("model_source","") == "Placeholder" and not boss:
 			var tag = Label3D.new()
 			tag.text = str(dex.get_species(id).get("name","Visitor"))
 			tag.font_size = 29
@@ -2184,7 +2173,7 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
-		gallery.open(model_catalog.keys(),team[controlled].id,team[controlled].shiny,make_model,dex)
+		gallery.open(model_pack.ids(model_catalog),team[controlled].id,team[controlled].shiny,make_model,dex)
 		get_viewport().set_input_as_handled()
 		return
 	if search_box and search_box.has_focus():
