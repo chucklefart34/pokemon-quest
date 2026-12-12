@@ -50,6 +50,7 @@ var health_bar: ProgressBar
 var camera_rig: Camera3D
 var dash_cd = 0.0
 var controlled = 0
+var auto_button: Button
 var auto_mode = false
 var captures: Array[Dictionary] = []
 var terrain: Node3D
@@ -294,6 +295,9 @@ func _ready():
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
 		actions.add_child(button)
+		if pair[0] == "Auto":
+			auto_button = button
+			button.tooltip_text = "Auto battles choose Spring trail after each room."
 		if pair[0] == "Special":
 			move_button = button
 	collection_panel = PanelContainer.new()
@@ -1735,6 +1739,7 @@ func refresh():
 		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
 		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
 	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
+	auto_button.text = "Auto: Spring" if auto_mode else "Auto: Off"
 	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
@@ -1808,7 +1813,7 @@ func spawn_room():
 			badge.position.y = 3.1 if rare else 2.35
 			if elite:
 				n.scale = Vector3.ONE*1.4
-		var role = "slam" if boss or elite else ["bite","rush","lob","bite"][i%4]
+		var role = "slam" if (boss or elite) else ["bite","rush","lob","bite"][i%4]
 		enemies.append({"scout":scout,"elite":elite,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 		if elite:
 			enemies[i].hp *= 2
@@ -2083,7 +2088,7 @@ func _input(event):
 			KEY_Q: blast()
 			KEY_TAB: switch_fighter()
 			KEY_SHIFT:
-				if active and dash_cd <= 0:
+				if active and not enemies.is_empty() and dash_cd <= 0:
 					var p = team[controlled]
 					var direction = movement()
 					if direction == Vector3.ZERO:
