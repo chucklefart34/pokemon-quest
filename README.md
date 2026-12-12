@@ -78,3 +78,7 @@ godot --headless --path . --script res://tests/coast.gd
 ```
 
 The Windows prototype workflow exports an embedded executable. Branch builds produce an artifact. Only main publishes a prerelease.
+
+## iOS (unsigned IPA)
+
+The **iOS unsigned IPA** workflow runs on every push to `alpha-02-coast` (or manually from the Actions tab). It exports the Godot Xcode project with the `iOS` preset, builds it with `xcodebuild` with code signing disabled, and uploads `QuestUltimate-unsigned.ipa` as a workflow artifact. Sign it yourself (e.g. AltStore, Sideloadly or your own certificate) before installing on a device.

@@ -1,0 +1,59 @@
+name: iOS unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpha-02-coast]
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      GODOT_VERSION: '4.4.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/import_dex.py
+      - name: Install Godot and iOS export template
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip
+          unzip -q godot.zip
+          echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV
+          curl -sSL -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q templates.tpz 'templates/ios.zip' 'templates/version.txt'
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          mv templates/* "$dest/"
+      - name: Import and smoke test
+        run: |
+          set -o pipefail
+          "$GODOT" --headless --editor --path . --import
+          "$GODOT" --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          if grep -E 'ERROR:|SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
+      - name: Export Xcode project
+        run: |
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --export-release "iOS" build/ios/QuestUltimate.ipa 2>&1 | tee export.log
+          test -d build/ios/QuestUltimate.xcodeproj
+      - name: Build without code signing
+        run: |
+          set -o pipefail
+          xcodebuild -project build/ios/QuestUltimate.xcodeproj \
+            -scheme QuestUltimate -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" DEVELOPMENT_TEAM="" \
+            build | tail -40
+      - name: Package unsigned IPA
+        run: |
+          app=$(find build/dd/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app"
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../QuestUltimate-unsigned.ipa Payload)
+          ls -la build/QuestUltimate-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuestUltimate-iOS-unsigned
+          path: build/QuestUltimate-unsigned.ipa
