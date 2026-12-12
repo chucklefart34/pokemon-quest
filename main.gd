@@ -74,6 +74,7 @@ var walking = false
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
 var model_catalog = {}
+var rounded_edges = true
 var toy_finish = preload("res://toy_finish.gd").new()
 var model_pack = preload("res://model_pack.gd").new()
 var face_cache = {}
@@ -467,7 +468,8 @@ func toggle_collection():
 
 func open_gallery():
 	if not active and not plots.editing and not collection_open:
-		gallery.open(model_pack.ids(model_catalog),team[controlled].id,team[controlled].shiny,make_model,dex)
+		gallery.beveled = rounded_edges
+		gallery.open(range(1,1026),team[controlled].id,team[controlled].shiny,make_model,dex)
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
@@ -739,6 +741,20 @@ func register_models():
 			assert(not model_catalog.has(key))
 			model_catalog[key] = group[0]
 
+func set_edges(enabled: bool):
+	if active or enabled == rounded_edges:
+		return
+	rounded_edges = enabled
+	gallery.beveled = enabled
+	for member in team:
+		var old = member.node
+		var fresh = make_model(member.id,old.position,member.shiny)
+		fresh.transform = old.transform
+		member.node = fresh
+		old.queue_free()
+	save_game()
+	refresh()
+
 func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	var n = Node3D.new()
 	if parent == null:
@@ -751,11 +767,11 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	if model_catalog.has(id):
 		n.set_meta("model_source","Built-in")
 		model_catalog[id].call(n,id,is_shiny)
-		if parent == null or gallery.beveled:
-			toy_finish.apply(n)
 	else:
 		n.set_meta("model_source","Placeholder")
 		quest_basic(n,id,is_shiny)
+	if (rounded_edges if parent == null else gallery.beveled):
+		toy_finish.apply(n)
 	return n
 
 # Data-driven fallback for every species without a handcrafted model.
@@ -769,7 +785,7 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 	if rare:
 		h = fmod(h+0.19+float(id%5)*0.06,1.0)
 	c = Color.from_hsv(h,c.s,c.v)
-	var accent = c.lightened(0.32)
+	var accent = c.lerp(Color("#fff0c5"),0.64)
 	var dark = c.darkened(0.32)
 	var speed = float(species.get("speed",60))
 	var w = 1.0
@@ -779,7 +795,7 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 	var span = int(code/5)%5
 	var lift = int(code/25)%5
 	var reach = int(code/125)%9
-	w = 0.72+span*0.14
+	w = 0.74+span*0.095
 	var shape = (id+reach)%6
 	if primary in ["water","dragon"] and id%3 == 0:
 		shape = 3
@@ -787,8 +803,8 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 		shape = 4
 	elif "flying" in types:
 		shape = 5
-	var hy = 1.15
-	var hz = -0.35
+	var hy = 1.04
+	var hz = -0.24
 	match shape:
 		0,1:
 			hy = 0.75
@@ -800,8 +816,9 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,0.46,0.91),Vector3(0.26,0.25,0.55),c)
 		2:
 			cube(n,Vector3(0,0.48,0.1),Vector3(w,0.76,0.76),c)
+			cube(n,Vector3(0,0.4,-0.285),Vector3(w*0.65,0.48,0.012),accent)
 			for side in [-1,1]:
-				cube(n,Vector3(side*w*0.32,0.13,-0.12),Vector3(0.36,0.26,0.45),dark)
+				cube(n,Vector3(side*w*0.32,0.13,-0.12),Vector3(0.36,0.26,0.45),c)
 				cube(n,Vector3(side*w*0.6,0.53,-0.1),Vector3(0.25,0.43,0.3),c)
 		3:
 			hy = 0.92
@@ -820,9 +837,9 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 				var wing = cube(n,Vector3(side*w*0.76,0.75,0.28),Vector3(w*0.85,0.17,0.7),accent)
 				wing.rotation.z = side*0.22
 				cube(n,Vector3(side*0.24,0.13,0),Vector3(0.24,0.26,0.4),dark)
-	var head_w = w*1.12
-	var length_z = 0.35+reach*0.115
-	var ridge = 0.19+lift*0.11
+	var head_w = w*0.85+0.34
+	var length_z = 0.32+reach*0.085
+	var ridge = 0.23+lift*0.085
 	var base_y = 0.49 if shape != 4 else 0.4
 	for side in [-1,1]:
 		var fin = cube(n,Vector3(side*w*0.36,base_y,0.36+length_z*0.43),Vector3(0.21,0.25+lift*0.055,length_z),dark)
@@ -841,8 +858,8 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 		4:
 			for side in [-1,1]:
 				cube(n,Vector3(side*(head_w*0.5+ridge*0.28),hy+0.05,hz+0.1),Vector3(ridge,0.22,0.43),accent).rotation.z = side*0.38
-	cube(n,Vector3(0,hy,hz),Vector3(head_w,0.73,0.76),c)
-	quest_face(n,Vector3(0,hy,hz-0.382),Vector2(head_w,0.73),id)
+	cube(n,Vector3(0,hy,hz),Vector3(head_w,0.84,0.88),c)
+	quest_face(n,Vector3(0,hy,hz-0.442),Vector2(head_w,0.84),id)
 	if shape in [0,1,2]:
 		for side in [-1,1]:
 			var ear = cube(n,Vector3(side*head_w*0.35,hy+0.47,hz+0.08),Vector3(0.22,0.23+float(id%4)*0.07,0.24),c)
@@ -1924,6 +1941,8 @@ func load_game():
 	if not d is Dictionary:
 		return
 	book.restore(d)
+	rounded_edges = bool(d.get("rounded_edges",true))
+	gallery.beveled = rounded_edges
 	wave = book.cleared
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
@@ -2345,7 +2364,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":7,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":7,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func build_key(key: int):
 	if not plots.editing:
