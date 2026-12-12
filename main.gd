@@ -555,8 +555,12 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	var imported = load_local_model(id,is_shiny,pos)
 	if imported != null:
 		return imported
-	if id == 845:
-		return bird(pos,is_shiny)
+	if id in [1,4,7,25,845]:
+		var preview = Node3D.new()
+		add_child(preview)
+		preview.position = pos
+		preview_model(preview,id,is_shiny)
+		return preview
 	var n = Node3D.new()
 	add_child(n)
 	n.position = pos
@@ -576,6 +580,82 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 		cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
 		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
 	return n
+
+# Preview meshes use flattened, faceted surfaces and inset face patches.
+func sculpt(n: Node3D,p: Vector3,d: Vector3,c: Color,rot: Vector3 = Vector3.ZERO):
+	var m = MeshInstance3D.new()
+	var shape = SphereMesh.new()
+	shape.radial_segments = 10
+	shape.rings = 5
+	m.mesh = shape
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = 0.78
+	m.material_override = mat
+	n.add_child(m)
+	m.position = p
+	m.scale = d
+	m.rotation = rot
+	return m
+
+func preview_model(n: Node3D,id: int,rare: bool):
+	var colors = {1:["#69b6a1","#9ac76d"],4:["#ef9a49","#e9c94c"],7:["#83c4d7","#8dcac1"],25:["#f5d34e","#eab348"],845:["#397db3","#e58b36"]}
+	var c = Color(colors[id][1 if rare else 0])
+	var cream = Color("#f6e2a8")
+	var head_y = 1.05
+	var head_z = -0.48
+	if id == 1:
+		sculpt(n,Vector3(0,0.55,0.2),Vector3(1.25,0.95,1.5),c)
+		sculpt(n,Vector3(0,0.87,-0.5),Vector3(1.35,1.05,1.05),c)
+		head_y = 0.98
+		head_z = -0.98
+		for side in [-1,1]:
+			for z in [-0.45,0.5]:
+				sculpt(n,Vector3(side*0.46,0.23,z),Vector3(0.45,0.46,0.5),c)
+			tapered(n,Vector3(side*0.48,1.43,-0.45),0.02,0.22,0.48,c,Vector3(0,0,-side*0.3))
+			sculpt(n,Vector3(side*0.55,0.75,-0.72),Vector3(0.15,0.18,0.09),c.darkened(0.25))
+		var bulb = Color("#438b46") if not rare else Color("#a4b849")
+		for i in range(5):
+			var a = TAU*i/5.0
+			sculpt(n,Vector3(sin(a)*0.25,1.13,0.4+cos(a)*0.25),Vector3(0.65,1.05,0.65),bulb,Vector3(cos(a)*0.25,0,sin(a)*0.25))
+		tapered(n,Vector3(0,1.65,0.4),0.02,0.25,0.5,bulb)
+	else:
+		sculpt(n,Vector3(0,0.57,0.12),Vector3(0.95,1.02,0.9),c)
+		sculpt(n,Vector3(0,1.25,-0.2),Vector3(1.15,0.98,0.95),c)
+		head_y = 1.32
+		head_z = -0.64
+		for side in [-1,1]:
+			sculpt(n,Vector3(side*0.31,0.16,-0.12),Vector3(0.42,0.32,0.55),c)
+			sculpt(n,Vector3(side*0.48,0.67,-0.06),Vector3(0.28,0.58,0.34),c,Vector3(0,0,side*0.45))
+		if id in [4,7,845]:
+			sculpt(n,Vector3(0,0.57,-0.3),Vector3(0.7,0.82,0.16),Color.WHITE if id == 845 else cream)
+		match id:
+			4:
+				sculpt(n,Vector3(0,1.08,-0.57),Vector3(0.85,0.4,0.5),c)
+				tapered(n,Vector3(0,0.47,0.78),0.12,0.24,0.85,c,Vector3(1.1,0,0))
+				sculpt(n,Vector3(0,0.77,1.14),Vector3(0.35,0.65,0.35),Color.ORANGE_RED)
+				sculpt(n,Vector3(0,0.7,1.02),Vector3(0.2,0.38,0.22),Color.GOLD)
+			7:
+				sculpt(n,Vector3(0,0.65,0.45),Vector3(1.04,1.1,0.75),Color("#95633e") if not rare else Color("#6e9450"))
+				sculpt(n,Vector3(0,0.65,0.28),Vector3(1.08,1.12,0.42),cream)
+				sculpt(n,Vector3(0,0.42,0.98),Vector3(0.45,0.52,0.65),c)
+			25:
+				for side in [-1,1]:
+					tapered(n,Vector3(side*0.43,1.99,-0.12),0.06,0.17,0.85,c,Vector3(0,0,-side*0.5))
+					tapered(n,Vector3(side*0.59,2.29,-0.12),0.02,0.1,0.28,Color("#302b29"),Vector3(0,0,-side*0.5))
+					sculpt(n,Vector3(side*0.44,1.1,-0.59),Vector3(0.25,0.24,0.09),Color("#d84936"))
+				cube(n,Vector3(0.28,0.85,0.66),Vector3(0.23,0.7,0.14),c)
+				cube(n,Vector3(0.48,1.17,0.66),Vector3(0.65,0.32,0.14),c)
+				cube(n,Vector3(0.68,1.48,0.66),Vector3(0.35,0.65,0.14),c)
+			845:
+				sculpt(n,Vector3(0,1.13,-0.77),Vector3(0.38,0.28,0.85),Color("#e9b64d"))
+				for side in [-1,1]:
+					sculpt(n,Vector3(side*0.51,0.62,0.22),Vector3(0.22,0.78,0.8),c.darkened(0.12))
+				tapered(n,Vector3(0,0.52,0.76),0.06,0.25,0.75,c,Vector3(1.1,0,0))
+	for side in [-1,1]:
+		var eye = Color("#9b343a") if id == 1 else Color("#252b35")
+		sculpt(n,Vector3(side*0.32,head_y,head_z),Vector3(0.2,0.27,0.055),eye)
+		sculpt(n,Vector3(side*0.32-0.035,head_y+0.055,head_z-0.026),Vector3(0.065,0.08,0.025),Color.WHITE)
 
 func tapered(n: Node3D,pos: Vector3,top: float,bottom: float,height: float,c: Color,tilt: Vector3 = Vector3.ZERO):
 	var part = MeshInstance3D.new()
