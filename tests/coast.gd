@@ -56,6 +56,27 @@ func check_coast():
 	check_result(p.uid == original and p.level == 9 and p.stone == 2 and p.xp == 14 and p.move_style == 1,"Restore benched progress after reload")
 	second.start_wave()
 	check_result(second.enemies.size() == 4,"First encounter")
+	var start_food = second.food
+	var start_stones = second.stones
+	for stage in range(1,4):
+		check_result(second.room == stage,"Room progression")
+		for enemy in second.enemies:
+			enemy.hp = 0
+		second.cleanup()
+		second.cleanup()
+		check_result(second.room == stage and second.active,"Room waits for drops")
+		for frame in range(90):
+			second._process(1.0/60)
+			if not second.active or second.room != stage:
+				break
+	check_result(not second.active and second.loot.pending.is_empty(),"All rewards collected")
+	# Four enemies, then five, then five plus a boss worth five.
+	check_result(second.food == start_food+19,"Food total across three rooms")
+	check_result(second.stones == start_stones+1,"Exactly one clear stone")
+	check_result(second.loot.bank_all() == Vector2i.ZERO,"No duplicate payouts")
+	second.loot.scatter(Vector3(8,0,6),1)
+	check_result(second.loot.tick(0.4,Vector3.ZERO,false) == Vector2i.ZERO,"Distant loot waits")
+	check_result(second.loot.bank_all() == Vector2i(1,0),"Defeat preserves outstanding food")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(second.save_path))
 	second.free()
 	quit(1 if failed else 0)
