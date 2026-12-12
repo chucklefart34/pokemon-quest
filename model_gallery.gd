@@ -2,6 +2,7 @@ extends ColorRect
 
 var catalog: Array = []
 var current = 0
+var beveled = true
 var grid = false
 var samples: Array[Node3D] = []
 var rare = false
@@ -60,6 +61,7 @@ func _ready():
 	hide()
 
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
+	beveled = true
 	grid = false
 	catalog = ids.duplicate()
 	catalog.sort()
@@ -147,12 +149,15 @@ func build_grid():
 	refresh_help()
 
 func refresh_help():
-	help.text = "%d / %d     G Grid     ← → Browse     A D Turn     Space %s     S Color     Esc Close" % [current+1,catalog.size(),"Pause" if spin else "Spin"]
+	help.text = "%d / %d     H Edges    G Grid    ← → Browse     A D Turn     Space %s     S Color     Esc Close" % [current+1,catalog.size(),"Pause" if spin else "Spin"]
 
 func handle_key(key: int):
 	match key:
 		KEY_ESCAPE,KEY_V:
 			close()
+		KEY_H:
+			beveled = not beveled
+			rebuild()
 		KEY_G:
 			grid = not grid
 			rebuild()
