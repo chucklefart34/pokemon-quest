@@ -8,17 +8,9 @@
 
 Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to switch leaders. Open the collection at camp to change team slots. Each recruit keeps its own progression. Starters are locked against duplicate training by default.
 
-## Expedition trails
+## Dungeon rewards
 
-After gathering the last drops in rooms one and two, choose a trail by clicking its card or pressing 1, 2 or 3. Combat pauses until you decide. The choice applies to the next room, including the boss room.
-
-| Key | Trail | Effect |
-| --- | --- | --- |
-| 1 | Spring | Restore 30% of each teammate's maximum HP, including fallen teammates. |
-| 2 | Scout | One extra enemy appears with a teal RECRUIT marker. Defeat it to recruit the species shown on the card. |
-| 3 | Elite | A regular foe becomes a guard with double HP, a slam attack and 50% more damage. Clearing the room earns an extra Power Stone. |
-
-Auto mode always chooses Spring and skips the picker. Switch Auto off before clearing the room to choose manually.
+Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
 
 ## Camp construction
 
