@@ -27,6 +27,50 @@ var wave = 0
 var book = preload("res://expedition_book.gd").new()
 var stage_label = Label.new()
 var food = 0
+var pantry = [3,3,3,3,3]
+var pot = []
+const FLAVORS = ["Sweet","Spicy","Sour","Dry","Bitter"]
+const BLENDS = [
+	[18,6,15,8,13],
+	[7,2,16,11,17],
+	[9,12,4,14,10],
+	[5,1,8,15,13],
+	[18,7,9,16,3]
+]
+
+func blend():
+	if pot.size() != 5:
+		return 0
+	var order = [0,1,2,3,4]
+	order.sort_custom(func(a,b): return pot.count(a)>pot.count(b) if pot.count(a)!=pot.count(b) else a<b)
+	return BLENDS[order[0]][order[1] if pot.count(order[1]) else order[0]]
+
+func mix_fruit():
+	var dish = blend()
+	if not dish or active:
+		return
+	for i in range(5):
+		if pot.count(i)>pantry[i]:
+			return
+	var prior = recipe_picker.selected
+	recipe_picker.select(dish)
+	var target = recipe_target()
+	recipe_picker.select(prior)
+	if not target:
+		notice = "No matching recruit. Change generations in Kitchen. Fruit kept."
+	else:
+		var name_parts = []
+		for i in range(5):
+			if pot.count(i):
+				pantry[i] -= pot.count(i)
+				name_parts.append(str(pot.count(i))+" "+FLAVORS[i])
+		pot.clear()
+		welcome(target," + ".join(name_parts))
+	refresh()
+
+var walk_goal = Vector3.ZERO
+var walking = false
+
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
 var model_catalog = {}
@@ -490,7 +534,7 @@ func interact_camp():
 	for station in stations:
 		if team[controlled].node.position.distance_to(station.node.position) < 2.8:
 			match station.name:
-				"Cooking pot": open_station(2)
+				"Cooking pot": open_station(4)
 				"Training stone": open_station(3)
 				"Expedition gate": start_wave()
 			return
@@ -540,6 +584,7 @@ func trail_center():
 	return -(room-1)*SPAN
 
 func return_home():
+	walking = false
 	active = false
 	traveling = false
 	for i in range(team.size()):
@@ -650,6 +695,8 @@ func reward_line(message: String, tint: Color):
 func credit_loot(value: Vector2i):
 	if value == Vector2i.ZERO:
 		return
+	for i in range(value.x):
+		pantry[rng.randi_range(0,4)] += 1
 	food += value.x
 	run_food += value.x
 	for i in range(value.y):
@@ -725,9 +772,15 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 	var accent = c.lightened(0.32)
 	var dark = c.darkened(0.32)
 	var speed = float(species.get("speed",60))
-	var hp = float(species.get("hp",60))
-	var w = clampf(0.7+hp/250.0,0.75,1.35)
-	var shape = id%6
+	var w = 1.0
+	# A permutation of the dex index gives each generated mesh a stable profile.
+	var code = (id*727)%1025
+	var crown = code%5
+	var span = int(code/5)%5
+	var lift = int(code/25)%5
+	var reach = int(code/125)%9
+	w = 0.72+span*0.14
+	var shape = (id+reach)%6
 	if primary in ["water","dragon"] and id%3 == 0:
 		shape = 3
 	elif primary in ["ghost","psychic","steel"] and id%3 == 0:
@@ -768,6 +821,26 @@ func quest_basic(n: Node3D,id: int,rare: bool):
 				wing.rotation.z = side*0.22
 				cube(n,Vector3(side*0.24,0.13,0),Vector3(0.24,0.26,0.4),dark)
 	var head_w = w*1.12
+	var length_z = 0.35+reach*0.115
+	var ridge = 0.19+lift*0.11
+	var base_y = 0.49 if shape != 4 else 0.4
+	for side in [-1,1]:
+		var fin = cube(n,Vector3(side*w*0.36,base_y,0.36+length_z*0.43),Vector3(0.21,0.25+lift*0.055,length_z),dark)
+		fin.rotation.y = side*(0.1+span*0.09)
+	match crown:
+		0:
+			cube(n,Vector3(0,hy+0.32+ridge*0.5,hz+0.15),Vector3(0.16,ridge,0.47),accent)
+		1:
+			for side in [-1,1]:
+				cube(n,Vector3(side*head_w*0.44,hy+0.3+ridge*0.4,hz),Vector3(0.15,ridge,0.16),dark).rotation.z = -side*0.54
+		2:
+			for j in range(3):
+				cube(n,Vector3((j-1)*0.23,hy+0.35+ridge*0.28,hz+0.12),Vector3(0.15,ridge*(1.0 if j==1 else 0.72),0.24),accent)
+		3:
+			cube(n,Vector3(0,hy+0.32,hz+0.15),Vector3(head_w+ridge,0.17,0.59),dark)
+		4:
+			for side in [-1,1]:
+				cube(n,Vector3(side*(head_w*0.5+ridge*0.28),hy+0.05,hz+0.1),Vector3(ridge,0.22,0.43),accent).rotation.z = side*0.38
 	cube(n,Vector3(0,hy,hz),Vector3(head_w,0.73,0.76),c)
 	quest_face(n,Vector3(0,hy,hz-0.382),Vector2(head_w,0.73),id)
 	if shape in [0,1,2]:
@@ -1832,7 +1905,9 @@ func recruit():
 		book.fruits -= book.FRUIT_COST
 	else:
 		food -= 5
-	var recipe = recipe_picker.get_item_text(recipe_picker.selected)
+	welcome(id,recipe_picker.get_item_text(recipe_picker.selected))
+
+func welcome(id,recipe):
 	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
 	roster[id] = true
 	var individual = roll_individual(id,rng.randf()<SHINY_ODDS)
@@ -1852,6 +1927,7 @@ func load_game():
 	wave = book.cleared
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
+	pantry = d.get("pantry",pantry)
 	bag = d.get("bag",[])
 	while bag.size() < stones:
 		bag.append([100,25])
@@ -1898,6 +1974,7 @@ func refresh():
 	ui.redraw()
 
 func start_wave():
+	walking = false
 	if active or plots.editing or collection_open:
 		return
 	if book.selected == book.RAID and legendary_pool.is_empty():
@@ -2222,6 +2299,7 @@ func finish_room():
 	if active and enemies.is_empty() and loot.pending.is_empty():
 		if room < 3:
 			traveling = true
+			walking = false
 			notice = "Trail clear   •   Moving to the next clearing"
 			refresh()
 			return
@@ -2267,7 +2345,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":6,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":7,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func build_key(key: int):
 	if not plots.editing:
@@ -2364,8 +2442,51 @@ func _input(event):
 			KEY_TAB: switch_fighter()
 			KEY_SHIFT: dodge(movement())
 
+func _unhandled_input(event):
+	if collection_open or gallery.visible or plots.editing or traveling:
+		return
+	if event is InputEventScreenTouch:
+		if not event.pressed or event.index != 0:
+			return
+	elif event is InputEventMouseButton:
+		if event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+			return
+	else:
+		return
+	var point = event.position
+	if point.y < 94 or point.y >= 560:
+		return
+	if not active:
+		for station in stations:
+			var anchor = camera_rig.unproject_position(station.node.position+Vector3.UP)
+			if anchor.distance_to(point)<54:
+				walking = false
+				match station.name:
+					"Cooking pot": open_station(4)
+					"Training stone": open_station(3)
+					"Expedition gate": start_wave()
+				return
+	var ground = Plane(Vector3.UP,0).intersects_ray(camera_rig.project_ray_origin(point),camera_rig.project_ray_normal(point))
+	if ground == null:
+		return
+	var center = trail_center() if active else 0.0
+	walk_goal = Vector3(clampf(ground.x,-9,9),0,clampf(ground.z,center-7,center+7))
+	walking = true
+	if active and auto_mode:
+		toggle_auto()
+	get_viewport().set_input_as_handled()
+
 func movement() -> Vector3:
-	return Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
+	var keys = Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
+	if keys != Vector3.ZERO:
+		walking = false
+	if walking:
+		var dist = walk_goal-team[controlled].node.position
+		dist.y = 0
+		if dist.length() > 0.16:
+			return dist.normalized()*minf(1,dist.length()*2.5)
+		walking = false
+	return keys
 
 func clamp_position(n: Node3D):
 	n.position.x = clampf(n.position.x,-9,9)
