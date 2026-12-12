@@ -573,7 +573,9 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	var n = Node3D.new()
 	add_child(n)
 	n.position = pos
-	if id in [1,4,7,25,133,845]:
+	if id in [1,25,845]:
+		quest_signature(n,id,is_shiny)
+	elif id in [4,7,133]:
 		quest_voxel(n,id,is_shiny)
 	elif id in [135,197,700]:
 		rumble_fox(n,id,is_shiny)
@@ -589,6 +591,88 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 			cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
 			cube(n,Vector3(side*0.24,1.2,-0.76),Vector3(0.13,0.2,0.02),Color.BLACK)
 	return n
+
+# Individually constructed silhouettes; facial pixels are baked into a plane texture.
+func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
+	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
+	img.fill(Color(0,0,0,0))
+	var ink = Color("#28252b")
+	for x in [5,23]:
+		if kind == 1:
+			img.fill_rect(Rect2i(x,9,5,9),Color("#a43c50"))
+			img.fill_rect(Rect2i(x,9,5,3),ink)
+		else:
+			img.fill_rect(Rect2i(x,9,4,6),ink)
+		img.fill_rect(Rect2i(x,9,2,2),Color.WHITE)
+	if kind == 25:
+		for x in [2,24]:
+			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
+	img.fill_rect(Rect2i(14,21,4,1),ink)
+	var q = QuadMesh.new()
+	q.size = size
+	var m = MeshInstance3D.new()
+	m.mesh = q
+	var mat = StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = mat
+	n.add_child(m)
+	m.position = p
+	m.rotation.y = PI
+
+func quest_signature(n: Node3D,id: int,rare: bool):
+	match id:
+		1:
+			var c = Color("#79b9a3") if not rare else Color("#9cbd64")
+			var leaf = Color("#4b9252") if not rare else Color("#a2b34a")
+			cube(n,Vector3(0,0.43,0.29),Vector3(1.08,0.67,1.26),c)
+			cube(n,Vector3(0,0.66,-0.53),Vector3(1.28,0.91,0.96),c)
+			quest_face(n,Vector3(0,0.66,-1.012),Vector2(1.28,0.91),1)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.43,1.18,-0.43),Vector3(0.31,0.24,0.35),c)
+				for z in [-0.42,0.66]:
+					cube(n,Vector3(side*0.4,0.14,z),Vector3(0.38,0.28,0.42),c)
+				cube(n,Vector3(side*0.543,0.49,0.32),Vector3(0.005,0.19,0.25),c.darkened(0.3))
+			cube(n,Vector3(0,1.02,0.52),Vector3(1.04,0.58,1.04),leaf)
+			var top = cube(n,Vector3(0,1.43,0.52),Vector3(0.69,0.36,0.69),leaf.lightened(0.08))
+			top.rotation.y = PI/4
+		25:
+			var c = Color("#f8d34b") if not rare else Color("#eeb13c")
+			var brown = Color("#80512d")
+			cube(n,Vector3(0,0.42,0.13),Vector3(0.89,0.65,0.76),c)
+			cube(n,Vector3(0,1.04,-0.13),Vector3(1.16,0.86,0.88),c)
+			quest_face(n,Vector3(0,1.04,-0.572),Vector2(1.16,0.86),25)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.31,0.12,-0.11),Vector3(0.36,0.24,0.49),c)
+				cube(n,Vector3(side*0.49,0.47,-0.16),Vector3(0.23,0.36,0.33),c)
+				var ear = cube(n,Vector3(side*0.44,1.72,-0.09),Vector3(0.25,0.58,0.25),c)
+				ear.rotation.z = -side*0.24
+				var tip = cube(n,Vector3(side*0.53,2.02,-0.09),Vector3(0.25,0.18,0.25),Color("#40312a"))
+				tip.rotation.z = -side*0.24
+			for y in [0.36,0.56]:
+				cube(n,Vector3(0,y,0.513),Vector3(0.64,0.11,0.004),brown)
+			cube(n,Vector3(0,0.35,0.68),Vector3(0.24,0.2,0.4),brown)
+			cube(n,Vector3(0.14,0.62,0.86),Vector3(0.25,0.55,0.18),c)
+			cube(n,Vector3(0.36,0.87,0.86),Vector3(0.65,0.28,0.18),c)
+			cube(n,Vector3(0.52,1.18,0.86),Vector3(0.43,0.45,0.18),c)
+		845:
+			var c = Color("#4277b3") if not rare else Color("#e68a35")
+			var beak = Color("#e8b34b")
+			cube(n,Vector3(0,0.54,0.25),Vector3(0.77,0.78,1.0),c)
+			cube(n,Vector3(0,0.52,-0.253),Vector3(0.56,0.58,0.005),Color("#f2e9d4"))
+			cube(n,Vector3(0,1.04,-0.17),Vector3(0.45,0.62,0.46),c)
+			cube(n,Vector3(0,1.48,-0.28),Vector3(0.76,0.62,0.73),c)
+			cube(n,Vector3(0,1.42,-0.87),Vector3(0.43,0.24,0.55),beak)
+			cube(n,Vector3(0,1.37,-0.87),Vector3(0.435,0.025,0.55),beak.darkened(0.28))
+			cube(n,Vector3(0,1.89,-0.12),Vector3(0.28,0.24,0.4),c)
+			cube(n,Vector3(0,0.55,0.94),Vector3(0.4,0.25,0.62),c.darkened(0.15))
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.382,1.53,-0.46),Vector3(0.005,0.18,0.17),Color("#70bda1"))
+				cube(n,Vector3(side*0.386,1.53,-0.49),Vector3(0.005,0.1,0.08),Color("#202b31"))
+				cube(n,Vector3(side*0.46,0.58,0.32),Vector3(0.23,0.62,0.89),c.darkened(0.1))
+				cube(n,Vector3(side*0.25,0.12,-0.06),Vector3(0.31,0.24,0.49),beak)
 
 func quest_voxel(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#64b5a2","#8fc15b"],4:["#ed8947","#f5ce56"],7:["#77c5df","#80c8ad"],25:["#f5d443","#e9a83b"],133:["#b87945","#c4c0b7"],845:["#477bb8","#e68b35"]}
