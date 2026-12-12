@@ -1,6 +1,15 @@
 name: Windows prototype
 on:
   workflow_dispatch:
+    inputs:
+      model_pack_url:
+        description: 'Optional direct HTTPS URL to authorized converted model ZIP'
+        required: false
+        type: string
+      source_archive_url:
+        description: 'Optional direct HTTPS URL to ZIP containing numbered source ZIPs'
+        required: false
+        type: string
   push:
     branches: [main]
 permissions:
@@ -36,10 +45,32 @@ jobs:
           mkdir -p build
           ./godot --headless --path . --export-release "Windows Desktop" build/QuestUltimate.exe
           test -s build/QuestUltimate.exe
+      - name: Convert or import optional model pack
+        env:
+          MODEL_URL: ${{ inputs.model_pack_url }}
+          SOURCE_URL: ${{ inputs.source_archive_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SOURCE_URL" ]; then
+            curl --fail --location --proto '=https' --proto-redir '=https' "$SOURCE_URL" -o /tmp/source.zip
+            mkdir -p /tmp/rumble-source build/models
+            unzip -q /tmp/source.zip -d /tmp/rumble-source
+            sudo apt-get update
+            sudo apt-get install -y blender
+            blender -b -P tools/import_rumble.py -- /tmp/rumble-source build/models
+            test -n "$(find build/models -name '*.glb' -print -quit)"
+          fi
+          if [ -n "$MODEL_URL" ]; then
+            curl --fail --location --proto '=https' --proto-redir '=https' "$MODEL_URL" -o /tmp/models.zip
+            python -c 'import zipfile,pathlib; z=zipfile.ZipFile("/tmp/models.zip"); d=pathlib.Path("build/models"); d.mkdir(exist_ok=True); [(d/pathlib.Path(n).name).write_bytes(z.read(n)) for n in z.namelist() if n.endswith(".glb")]'
+            test -n "$(find build/models -name '*.glb' -print -quit)"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: QuestUltimate-Windows
-          path: build/QuestUltimate.exe
+          path: |
+            build/QuestUltimate.exe
+            build/models/
       - name: Publish Windows prerelease
         if: github.ref == 'refs/heads/main'
         env:
@@ -47,6 +78,10 @@ jobs:
         run: |
           tag="alpha-build-${GITHUB_RUN_NUMBER}"
           cd build
-          zip -q QuestUltimate-Windows.zip QuestUltimate.exe
+          if [ -d models ]; then
+            zip -qr QuestUltimate-Windows.zip QuestUltimate.exe models
+          else
+            zip -q QuestUltimate-Windows.zip QuestUltimate.exe
+          fi
           cd ..
           gh release create "$tag" build/QuestUltimate-Windows.zip --target "$GITHUB_SHA" --title "Quest Ultimate Alpha build ${GITHUB_RUN_NUMBER}" --prerelease --generate-notes
