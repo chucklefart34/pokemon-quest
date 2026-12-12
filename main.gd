@@ -2046,7 +2046,7 @@ func finish_room():
 		award_xp()
 		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
 		if wave == book.RAID:
-			notice = "Raid 100% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
+			notice = "Raid 100%% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
 			reward_line("100% clear • +1 Legendary Fruit",Color.GOLD)
 		elif newly_cleared and wave % book.PER_GENERATION == 0:
 			reward_line("Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation(),Color.GOLD)
