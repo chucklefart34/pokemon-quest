@@ -575,8 +575,8 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	n.position = pos
 	if id in [1,25,845]:
 		quest_signature(n,id,is_shiny)
-	elif id in [4,7,133]:
-		quest_voxel(n,id,is_shiny)
+	elif id in [4,7,133,10,11,13,14,39,54,129,132,81]:
+		quest_batch(n,id,is_shiny)
 	elif id in [135,197,700]:
 		rumble_fox(n,id,is_shiny)
 	elif id in [2,3,5,8,10,11,12,13,14,15]:
@@ -672,6 +672,104 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(side*0.386,1.53,-0.49),Vector3(0.005,0.1,0.08),Color("#202b31"))
 				cube(n,Vector3(side*0.46,0.58,0.32),Vector3(0.23,0.62,0.89),c.darkened(0.1))
 				cube(n,Vector3(side*0.25,0.12,-0.06),Vector3(0.31,0.24,0.49),beak)
+
+func quest_batch(n: Node3D,id: int,rare: bool):
+	var palette = {4:["#ee8848","#f3ce55"],7:["#80c6df","#83c9ae"],133:["#b77b46","#c8c5be"],10:["#83bd4b","#e7c54a"],11:["#83ad45","#db9841"],13:["#c99b62","#e1c64c"],14:["#e6c34c","#91ba54"],39:["#edb5ce","#e9b9cf"],54:["#f0cf56","#83c4e8"],129:["#e8753f","#e8c34c"],132:["#b995cb","#80bce1"],81:["#b9c5ca","#d6c8a4"]}
+	var c = Color(palette[id][1 if rare else 0])
+	var cream = Color("#fff0c5")
+	var ink = Color("#29262c")
+	match id:
+		4,7,54:
+			cube(n,Vector3(0,0.43,0.13),Vector3(0.79,0.68,0.78),c)
+			cube(n,Vector3(0,1.03,-0.19),Vector3(1.05,0.85,0.88),c)
+			quest_face(n,Vector3(0,1.03,-0.632),Vector2(1.05,0.85),id)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.29,0.13,-0.12),Vector3(0.36,0.26,0.48),c)
+				cube(n,Vector3(side*0.47,0.51,-0.1),Vector3(0.24,0.42,0.32),c)
+			if id == 4:
+				cube(n,Vector3(0,0.43,-0.263),Vector3(0.54,0.52,0.008),cream)
+				cube(n,Vector3(0,0.35,0.69),Vector3(0.33,0.29,0.65),c)
+				cube(n,Vector3(0,0.58,0.98),Vector3(0.28,0.48,0.28),c)
+				cube(n,Vector3(0,0.91,0.98),Vector3(0.39,0.38,0.36),Color("#ef582c"))
+				cube(n,Vector3(0,1.12,0.98),Vector3(0.21,0.22,0.22),Color("#ffd34d"))
+			elif id == 7:
+				cube(n,Vector3(0,0.49,0.51),Vector3(0.94,0.83,0.48),cream)
+				cube(n,Vector3(0,0.49,0.77),Vector3(0.8,0.7,0.18),Color("#97663e") if not rare else Color("#72974c"))
+				cube(n,Vector3(0,0.43,-0.263),Vector3(0.57,0.55,0.008),cream)
+				cube(n,Vector3(0,0.23,0.99),Vector3(0.37,0.35,0.42),c)
+				cube(n,Vector3(0,0.47,1.14),Vector3(0.4,0.45,0.34),c)
+			else:
+				cube(n,Vector3(0,0.84,-0.72),Vector3(0.66,0.25,0.33),cream)
+				for x in [-0.19,0.0,0.19]:
+					cube(n,Vector3(x,1.55,-0.12),Vector3(0.1,0.24,0.12),ink)
+				cube(n,Vector3(0,0.44,0.68),Vector3(0.28,0.3,0.4),c)
+		133:
+			cube(n,Vector3(0,0.48,0.24),Vector3(0.83,0.72,1.03),c)
+			cube(n,Vector3(0,0.86,-0.46),Vector3(1.12,0.87,0.87),c)
+			quest_face(n,Vector3(0,0.86,-0.897),Vector2(1.12,0.87),id)
+			for side in [-1,1]:
+				for z in [-0.32,0.57]:
+					cube(n,Vector3(side*0.3,0.14,z),Vector3(0.32,0.28,0.4),c)
+				var ear = cube(n,Vector3(side*0.42,1.61,-0.38),Vector3(0.3,0.68,0.27),c)
+				ear.rotation.z = -side*0.2
+				var inner = cube(n,Vector3(side*0.42,1.61,-0.518),Vector3(0.16,0.46,0.006),Color("#674733"))
+				inner.rotation.z = -side*0.2
+			cube(n,Vector3(0,0.52,-0.19),Vector3(1.02,0.47,0.48),cream)
+			var tail = cube(n,Vector3(0,0.91,0.94),Vector3(0.49,0.8,0.49),c)
+			tail.rotation.x = 0.42
+			var tip = cube(n,Vector3(0,1.26,1.1),Vector3(0.49,0.27,0.49),cream)
+			tip.rotation.x = 0.42
+		10,13:
+			for j in range(3):
+				cube(n,Vector3(0,0.32,0.1+j*0.39),Vector3(0.58-j*0.07,0.56-j*0.07,0.44),c)
+			cube(n,Vector3(0,0.65,-0.39),Vector3(0.84,0.8,0.74),c)
+			quest_face(n,Vector3(0,0.65,-0.762),Vector2(0.84,0.8),id)
+			for side in [-1,1]:
+				for j in range(3):
+					cube(n,Vector3(side*0.23,0.1,0.1+j*0.39),Vector3(0.22,0.2,0.22),cream)
+			if id == 10:
+				cube(n,Vector3(0,1.12,-0.39),Vector3(0.19,0.28,0.2),Color("#e65b48"))
+				cube(n,Vector3(0,1.28,-0.5),Vector3(0.44,0.15,0.18),Color("#e65b48"))
+			else:
+				cube(n,Vector3(0,1.14,-0.39),Vector3(0.23,0.35,0.23),cream)
+				cube(n,Vector3(0,0.48,-0.77),Vector3(0.28,0.23,0.17),Color("#df8b9c"))
+				cube(n,Vector3(0,0.35,1.24),Vector3(0.19,0.19,0.32),cream)
+		11,14:
+			cube(n,Vector3(0,0.54,0),Vector3(0.72,1.08,0.66),c)
+			cube(n,Vector3(0,1.16,-0.08),Vector3(0.49,0.36,0.5),c)
+			quest_face(n,Vector3(0,0.86,-0.333),Vector2(0.72,0.52),id)
+			for side in [-1,1]:
+				var fold = cube(n,Vector3(side*0.28,0.52,-0.24),Vector3(0.19,0.62,0.19),c.darkened(0.14))
+				fold.rotation.z = side*0.3
+		39,132:
+			cube(n,Vector3(0,0.57,0),Vector3(1.12,0.95,0.94),c)
+			quest_face(n,Vector3(0,0.57,-0.472),Vector2(1.12,0.95),id)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.36,0.12,-0.19),Vector3(0.35,0.24,0.46),c)
+				cube(n,Vector3(side*0.59,0.45,0.02),Vector3(0.23,0.32,0.4),c)
+				if id == 39:
+					cube(n,Vector3(side*0.4,1.16,0),Vector3(0.29,0.3,0.3),c)
+					cube(n,Vector3(side*0.4,1.16,-0.152),Vector3(0.16,0.16,0.004),ink)
+			if id == 39:
+				cube(n,Vector3(0,1.09,-0.33),Vector3(0.35,0.22,0.35),c)
+		129:
+			cube(n,Vector3(0,0.63,0),Vector3(0.62,0.85,1.12),c)
+			cube(n,Vector3(0,0.61,-0.62),Vector3(0.36,0.29,0.15),Color("#e9b0a0"))
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.312,0.82,-0.31),Vector3(0.005,0.22,0.22),cream)
+				cube(n,Vector3(side*0.316,0.82,-0.34),Vector3(0.005,0.12,0.1),ink)
+				cube(n,Vector3(side*0.48,0.55,0.1),Vector3(0.33,0.35,0.47),cream)
+			cube(n,Vector3(0,1.19,0.03),Vector3(0.28,0.32,0.54),Color("#e7c04a"))
+			cube(n,Vector3(0,0.64,0.79),Vector3(0.25,0.68,0.4),cream)
+		81:
+			cube(n,Vector3(0,0.83,0),Vector3(0.88,0.88,0.88),c)
+			cube(n,Vector3(0,0.83,-0.442),Vector3(0.48,0.48,0.004),Color.WHITE)
+			cube(n,Vector3(0,0.83,-0.446),Vector3(0.19,0.24,0.004),ink)
+			cube(n,Vector3(0,1.38,0),Vector3(0.23,0.24,0.23),c.darkened(0.2))
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.65,0.83,0.05),Vector3(0.43,0.18,0.18),c.darkened(0.25))
+				for z in [-0.19,0.29]:
+					cube(n,Vector3(side*0.83,0.83,z),Vector3(0.2,0.28,0.34),Color("#d84a49") if z < 0 else Color("#487ac4"))
 
 func quest_voxel(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#64b5a2","#8fc15b"],4:["#ed8947","#f5ce56"],7:["#77c5df","#80c8ad"],25:["#f5d443","#e9a83b"],133:["#b87945","#c4c0b7"],845:["#477bb8","#e68b35"]}
