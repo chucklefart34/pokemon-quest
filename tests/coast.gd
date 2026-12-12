@@ -1,0 +1,379 @@
+extends SceneTree
+
+var failed = false
+
+func _initialize():
+	call_deferred("check_coast")
+
+func check_result(ok: bool, detail: String):
+	if not ok:
+		failed = true
+		push_error(detail)
+
+func check_coast():
+	var training = preload("res://training.gd")
+	var reserve = {"level":4,"xp":25,"stone":2}
+	check_result(training.minimum_level(0) == 1 and training.minimum_level(45) == 30,"Training endpoints")
+	check_result(training.catch_up(reserve,30) and reserve.level == 30 and reserve.xp == 25 and reserve.stone == 2,"Bench catch-up preserves progress")
+	check_result(not training.catch_up(reserve,12) and reserve.level == 30,"No level loss on replay")
+	var veteran = {"level":99,"xp":2960}
+	check_result(training.grant(veteran,150) == 1 and veteran.level == 100 and veteran.xp == 0,"Max level cap")
+	var logbook = preload("res://expedition_book.gd").new()
+	logbook.restore({"wave":7})
+	check_result(logbook.selected == 8,"Legacy save unlocks next dungeon")
+	logbook.select(-5)
+	logbook.elapsed = 24.5
+	check_result(logbook.finish(3) and logbook.cleared == 7 and logbook.selected == 3,"Replay retains progress")
+	logbook.elapsed = 31.0
+	check_result(not logbook.finish(3) and logbook.best["3"] == 24.5 and logbook.clears["3"] == 2,"Best time survives slower run")
+	logbook.select(999)
+	check_result(logbook.selected == 8,"Cannot skip forward")
+	var progress = preload("res://expedition_book.gd").new()
+	check_result(not progress.finish(progress.RAID) and progress.fruits == 0,"No early raid rewards")
+	for stage_id in range(1,46):
+		var expected_gen = 1+floori((stage_id-1)/5.0)
+		check_result(progress.unlocked_generation() == expected_gen and progress.selected == stage_id,"Sequential generation access")
+		check_result(not progress.legendary_boss(stage_id,0.0),"No campaign legendary bosses")
+		progress.finish(stage_id)
+	check_result(progress.selected == 46 and progress.fruits == 0,"Raid unlock after all nine generations")
+	check_result(progress.legendary_boss(46,0.09999) and not progress.legendary_boss(46,0.10),"Raid roll cutoff")
+	progress.finish(46)
+	progress.finish(46)
+	check_result(progress.fruits == 2 and progress.selected == 46 and progress.cleared == 45,"Repeatable raid")
+	for layout in range(4):
+		logbook.formation = layout
+		for boss_room in [false,true]:
+			for count in range(4,13):
+				var points = []
+				for k in range(count):
+					var spawn = logbook.spawn_point(k,count,boss_room)
+					check_result(absf(spawn.x) <= 9 and absf(spawn.z) <= 7 and spawn.z <= 1.1,"Inside enemy zone")
+					for prior in points:
+						check_result(spawn.distance_to(prior) > 1.5,"Spawn spacing")
+					points.append(spawn)
+	var zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	var end = zone.arm(Vector3.ZERO,Vector3(4,0,0),"rush")
+	check_result(end.is_equal_approx(Vector3(6,0,0)), "Rush endpoint")
+	check_result(zone.contains_point(Vector3(3,0,1)), "Inside rush")
+	check_result(not zone.contains_point(Vector3(3,0,1.2)), "Outside rush")
+	zone.free()
+	zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	zone.arm(Vector3.ZERO,Vector3(4,0,0),"lob")
+	check_result(zone.contains_point(Vector3(4,0,0)), "Lob target")
+	check_result(not zone.contains_point(Vector3.ZERO), "Lob origin")
+	zone.free()
+	zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	zone.arm(Vector3.ZERO,Vector3.RIGHT,"ring")
+	check_result(not zone.contains_point(Vector3(2,0,0)), "Safe inside ring")
+	check_result(zone.contains_point(Vector3(0,0,4)), "Inside ring band")
+	check_result(not zone.contains_point(Vector3(7,0,0)), "Outside ring")
+	zone.free()
+	zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	zone.arm(Vector3.ZERO,Vector3(2,0,1),"cross")
+	check_result(zone.contains_point(Vector3(2,0,5)), "Vertical cross arm")
+	check_result(zone.contains_point(Vector3(-2,0,1)), "Horizontal cross arm")
+	check_result(not zone.contains_point(Vector3(4,0,3)), "Safe diagonal")
+	zone.free()
+	var game = preload("res://main.gd").new()
+	game.save_path = "user://coast-test-%d.json" % Time.get_ticks_usec()
+	root.add_child(game)
+	if game.sandbox_mode:
+		push_error("Generate dex.json before testing")
+		quit(1)
+		return
+	check_result(game.model_catalog.size() == 41,"All custom models registered")
+	var party_node = game.team[0].node
+	game.gallery.open(game.model_catalog.keys(),1,false,game.make_model,game.dex)
+	for i in range(game.gallery.catalog.size()):
+		var number = game.gallery.catalog[i]
+		for alternate in [false,true]:
+			game.gallery.current = i
+			game.gallery.rare = alternate
+			game.gallery.rebuild()
+			var preview = game.gallery.display
+			var field = game.make_model(number,Vector3.ZERO,alternate)
+			if field.get_meta("model_source","") == "Built-in":
+				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
+				check_result(dots.size() == (1 if number == 81 else 2),"Dot count %d" % number)
+				for dot in dots:
+					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
+					check_result(is_equal_approx(dot.scale.x,dot.scale.z),"Round eyes %d" % number)
+					if number == 845:
+						check_result(absf(dot.position.x) > 0.38 and dot.position.z > -0.645,"Cramorant eyes sit on sides")
+						check_result(absf(dot.basis.y.normalized().x) > 0.99,"Side-facing eye plane")
+				if number in [11,14]:
+					for piece in field.get_children():
+						check_result(not (piece is MeshInstance3D and piece.mesh is QuadMesh),"No old cocoon face overlay")
+			check_result(preview.get_child_count() > 0 and preview.get_child_count() == field.get_child_count(),"Model parts %d" % number)
+			check_result(is_finite(game.gallery.lens.size) and game.gallery.lens.size > 0,"Framing %d" % number)
+			for j in range(field.get_child_count()):
+				var part = field.get_child(j)
+				var copy = preview.get_child(j)
+				check_result(part.transform.is_equal_approx(copy.transform),"Gallery geometry %d" % number)
+			field.free()
+			preview.free()
+	game.gallery.current = 0
+	game.gallery.handle_key(KEY_G)
+	check_result(game.gallery.samples.size() == 9,"Nine models on first sheet")
+	game.gallery.handle_key(KEY_LEFT)
+	check_result(game.gallery.samples.size() == 5,"Final sheet wraps correctly")
+	game.gallery.handle_key(KEY_S)
+	check_result(game.gallery.samples.size() == 5,"Color switch preserves page")
+	game.gallery.close()
+	var pack = preload("res://model_pack.gd").new()
+	pack.paths = {"0001":"a","1025_shiny":"b","1025":"c"}
+	check_result(pack.ids({1:true,4:true}).size() == 3,"Pack variants merge by species")
+	var test_root = Node3D.new()
+	var sample = MeshInstance3D.new()
+	sample.mesh = BoxMesh.new()
+	test_root.add_child(sample)
+	sample.position = Vector3(1,2,3)
+	sample.scale = Vector3(2,3,4)
+	check_result(pack.bounds(test_root).size.is_equal_approx(Vector3(2,3,4)),"Transformed import bounds")
+	test_root.free()
+	check_result(game.team[0].node == party_node,"Preview preserves the equipped model")
+	var finish = preload("res://toy_finish.gd").new()
+	var shape = finish.bevel(Vector3(1,0.8,1.4),0.06)
+	check_result(shape.get_aabb().size.is_equal_approx(Vector3(1,0.8,1.4)),"Bevel keeps original bounds")
+	check_result(shape.get_faces().size() == 132,"Six faces, twelve edge strips and eight corners")
+	var fixture = Node3D.new()
+	var body = game.cube(fixture,Vector3.ZERO,Vector3.ONE,Color.WHITE)
+	var marking = game.cube(fixture,Vector3.ZERO,Vector3(0.6,0.5,0.01),Color.BLACK)
+	finish.apply(fixture)
+	check_result(body.mesh is ArrayMesh and marking.mesh is BoxMesh,"Only bevel solid parts")
+	fixture.free()
+	check_result(game.ui.home.visible and not game.ui.fight.visible,"Camp actions at startup")
+	game.toggle_collection()
+	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
+	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
+	game.ui.switch_page(1)
+	check_result(game.search_box.is_visible_in_tree() and not game.ui.portrait.visible,"Evolution controls")
+	game.ui.switch_page(2)
+	check_result(game.cook_button.is_visible_in_tree() and not game.search_box.is_visible_in_tree(),"Kitchen controls")
+	game.start_wave()
+	check_result(not game.active,"No expedition behind menu")
+	game.toggle_collection()
+	check_result(not game.ui.overlay.visible and not game.gallery.visible,"Dismiss modal")
+	var original = game.team[0].uid
+	game.team[0].level = 9
+	game.team[0].stone = 2
+	game.team[0].xp = 14
+	game.team[0].move_style = 1
+	game.captures.append(game.roll_individual(25,false))
+	game.refresh_individuals()
+	game.slot_picker.select(0)
+	game.individual_picker.select(game.individual_picker.get_item_index(3))
+	game.equip_individual()
+	check_result(game.team[0].id == 25,"Switch to new recruit")
+	game.slot_picker.select(1)
+	game.equip_individual()
+	check_result(game.team[1].id == 4,"Block duplicate equip")
+	var second = preload("res://main.gd").new()
+	second.save_path = game.save_path
+	game.free()
+	root.add_child(second)
+	second.slot_picker.select(0)
+	second.individual_picker.select(second.individual_picker.get_item_index(0))
+	second.equip_individual()
+	var p = second.team[0]
+	check_result(p.uid == original and p.level == 9 and p.stone == 2 and p.xp == 14 and p.move_style == 1,"Restore benched progress after reload")
+	second.treasure_chance = 0.0
+	var before_stones = second.stones
+	var before_attack = p.attack
+	second.remove_stone()
+	check_result(second.stones == before_stones+1 and p.stone == 1 and is_equal_approx(p.attack,before_attack-25),"Remove one stone")
+	second.equip_stone()
+	check_result(second.stones == before_stones and p.stone == 2 and is_equal_approx(p.attack,before_attack),"Stone round trip")
+	second.stone_chance = 0.0
+	second.boss_stone_chance = 0.0
+	second.start_wave()
+	check_result(second.ui.fight.visible and not second.ui.home.visible,"Battle controls replace camp actions")
+	check_result(second.ui.bars.size() == 3 and second.ui.bars[0].value == second.team[0].hp,"Team health readout")
+	second.team[1].hp = 0
+	check_result(second.enemies.size() == 4,"First encounter")
+	for foe in second.enemies:
+		check_result(int(second.dex.get_species(foe.id).generation) == 1 and not second.restricted_species(second.dex.get_species(foe.id)),"Generation one encounters")
+	var dummy = second.enemies[0]
+	var old_hp = dummy.hp
+	var old_pos = dummy.node.position
+	second.update_attack(0.01,true)
+	check_result(second.attack_cd == 0 and second.chain_hits == 0,"No cooldown out of reach")
+	dummy.node.position = p.node.position+Vector3.FORWARD
+	dummy.hp = 100000.0
+	second.update_attack(0.01,true)
+	var first_hit = 100000.0-dummy.hp
+	second.update_attack(0.01,true)
+	check_result(first_hit > 0 and second.chain_hits == 1 and is_equal_approx(dummy.hp,100000.0-first_hit),"Hold respects cooldown")
+	second.attack_cd = 0
+	second.update_attack(0.35,true)
+	dummy.node.position = p.node.position+Vector3.FORWARD*2.8
+	dummy.zone = preload("res://attack_zone.gd").new()
+	second.add_child(dummy.zone)
+	dummy.zone.arm(dummy.node.position,p.node.position,"rush")
+	dummy.windup = 0.35
+	second.attack_cd = 0
+	second.update_attack(0.35,true)
+	check_result(dummy.windup == 0 and dummy.zone == null and dummy.attack_wait > 1.0,"Finisher cancels windup")
+	check_result(second.chain_hits == 0 and absf(dummy.hp-(100000.0-3.5*first_hit)) < 0.001,"Third hit reach and bonus damage")
+	second.attack_cd = 0
+	dummy.node.position = p.node.position+Vector3.FORWARD
+	second.strike()
+	second.update_attack(1.2,false)
+	check_result(second.chain_hits == 0,"Expired combo")
+	dummy.hp = old_hp
+	dummy.node.position = old_pos
+	second.attack_cd = 0
+	var hp_prior = p.hp
+	for foe in [second.enemies[0],second.enemies[1]]:
+		foe.role = "lob"
+		foe.zone = preload("res://attack_zone.gd").new()
+		second.add_child(foe.zone)
+		foe.zone.arm(foe.node.position,p.node.position,"lob")
+		foe.windup = 0.01
+	second._process(0.02)
+	var expected_damage = 43.0*second.defense_factor(p.id)/second.individual_factor(p,"defense")
+	check_result(absf(hp_prior-p.hp-expected_damage) < 0.001,"Only one hit during overlapping attacks")
+	second.invulnerable = 0
+	var start_food = second.food
+	var start_stones = second.stones
+	for stage in range(1,4):
+		check_result(second.room == stage,"Room progression")
+		check_result(second.team[1].hp == 0,"No free revival between fights")
+		if stage == 3:
+			var boss = second.enemies[0]
+			boss.attack_wait = 0
+			boss.hp = boss.max_hp*0.5
+			second._process(0.02)
+			check_result(boss.role == "cross" and boss.windup > 0,"Coast boss opens with cross")
+			second.cooldown = 2.0
+			var position_before = p.node.position
+			second.dodge(Vector3.RIGHT)
+			check_result(second.cooldown > 0,"Early dash preserves cooldown")
+			p.node.position = position_before
+			second.dash_cd = 0
+			boss.windup = 0.15
+			second.dodge(Vector3(1,0,1))
+			check_result(second.cooldown == 0 and second.perfect_feedback > 0,"Perfect dodge refreshes special")
+			var hp_before = p.hp
+			second._process(0.16)
+			check_result(p.hp == hp_before and boss.role == "rush" and boss.attack_wait < 1,"Fury recovery and dodge")
+		for enemy in second.enemies:
+			enemy.hp = 0
+		second.cleanup()
+		second.cleanup()
+		check_result(second.room == stage and second.active,"Room waits for drops")
+		for frame in range(90):
+			second._process(1.0/60)
+			if not second.active or second.room != stage:
+				break
+	check_result(not second.active and second.loot.pending.is_empty(),"All rewards collected")
+	# Four enemies, then five, then five plus a boss worth five.
+	check_result(second.food == start_food+19,"Food total across three rooms")
+	check_result(second.stones == start_stones+1,"Exactly one clear stone")
+	check_result(second.loot.bank_all() == Vector2i.ZERO,"No duplicate payouts")
+	second.loot.scatter(Vector3(8,0,6),1)
+	check_result(second.loot.tick(0.4,Vector3.ZERO,false) == Vector2i.ZERO,"Distant loot waits")
+	check_result(second.loot.bank_all() == Vector2i(1,0),"Defeat preserves outstanding food")
+	second.build_key(KEY_B)
+	check_result(second.ui.construction.visible and not second.ui.dock.visible,"Build mode has dedicated controls")
+	second.build_key(KEY_R)
+	second.build_key(KEY_ENTER)
+	check_result(second.food == 7 and second.plots.level(0) == 1,"Build garden")
+	second.build_key(KEY_B)
+	second.build_key(KEY_U)
+	check_result(second.food == 7 and second.plots.level(0) == 1,"Unaffordable upgrade blocked")
+	second.build_key(KEY_RIGHT)
+	second.build_key(KEY_ENTER)
+	check_result(second.food == 7 and second.plots.records["0"].plot == 1,"Relocation is free")
+	second.food = 48
+	second.build_key(KEY_B)
+	second.build_key(KEY_2)
+	second.build_key(KEY_RIGHT)
+	second.build_key(KEY_ENTER)
+	check_result(second.food == 48 and second.plots.level(1) == 0,"Block overlap")
+	second.build_key(KEY_LEFT)
+	second.build_key(KEY_ENTER)
+	second.build_key(KEY_B)
+	second.build_key(KEY_U)
+	second.build_key(KEY_B)
+	second.build_key(KEY_3)
+	second.build_key(KEY_ENTER)
+	var restored = preload("res://main.gd").new()
+	restored.save_path = second.save_path
+	second.free()
+	root.add_child(restored)
+	check_result(restored.food == 0 and restored.plots.records.size() == 3,"Costs and saved structures")
+	check_result(restored.plots.level(0) == 2 and restored.plots.records["0"].turns == 1,"Rank and rotation persist")
+	check_result(restored.clear_xp() == 80 and restored.plots.level(2) == 1,"Camp bonuses restored")
+	restored.treasure_chance = 1.0
+	restored.stone_chance = 1.0
+	check_result(restored.book.cleared == 1 and restored.book.best.has("1"),"Saved record and unlock")
+	restored.start_wave()
+	check_result(restored.enemies[1].role == "flank" and restored.enemies.back().role == "slam","Second dungeon adds both roles")
+	var carriers = restored.enemies.filter(func(e): return e.has("chest"))
+	check_result(carriers.size() == 1 and restored.enemies.size() == 5,"Exactly one carrier without an extra enemy")
+	var carrier = carriers[0]
+	carrier.shiny = true
+	restored.animate_toys(0.016)
+	check_result(carrier.chest.get_parent() == carrier.node,"Chest remains independent of wobble")
+	var prior_count = restored.captures.size()
+	restored.room = 3
+	for enemy in restored.enemies:
+		enemy.hp = 0
+	restored.cleanup()
+	restored.cleanup()
+	check_result(restored.loot.bank_all() == Vector2i(15,7),"Carrier stacks with five stone rolls, garden and clear bonus")
+	check_result(restored.loot.bank_all() == Vector2i.ZERO,"Treasure cannot pay twice")
+	check_result(restored.reward_feed.get_child_count() <= 4,"Reward feed stays bounded")
+	check_result(restored.captures.size() > prior_count,"Loot and recruitment can coincide")
+	var replay = preload("res://main.gd").new()
+	replay.save_path = restored.save_path
+	restored.free()
+	root.add_child(replay)
+	replay.book.select(-1)
+	replay.start_wave()
+	for member in replay.team:
+		member.hp = 0
+	replay._process(0.02)
+	check_result(not replay.active and replay.book.cleared == 1,"Replay defeat protects unlock")
+	var saved_run = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
+	check_result(saved_run.wave == 1 and saved_run.selected_wave == 1 and saved_run.best_times.has("1"),"Defeat saves replay and prior record")
+	replay.recipe_picker.select(replay.FRUIT_RECIPE)
+	replay.book.fruits = 5
+	replay.recruit()
+	check_result(replay.book.fruits == 5,"No early feast")
+	replay.book.restore({"wave":45,"legendary_fruits":4})
+	replay.recruit()
+	check_result(replay.book.fruits == 4,"Insufficient fruit stays intact")
+	replay.start_wave()
+	for member in replay.team:
+		member.hp = 0
+	replay._process(0.02)
+	check_result(replay.book.fruits == 4 and not replay.active,"Raid loss gives no fruit")
+	replay.start_wave()
+	for raid_room in range(1,4):
+		check_result(replay.room == raid_room and replay.book.fruits == 4,"No partial fruit payout")
+		for foe in replay.enemies:
+			foe.hp = 0
+		replay.cleanup()
+		replay.credit_loot(replay.loot.bank_all())
+		replay.finish_room()
+	replay.finish_room()
+	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
+	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
+	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 45,"Raid saves fruit and campaign completion")
+	var count_before = replay.captures.size()
+	var food_before = replay.food
+	replay.recruit()
+	check_result(replay.captures.size() == count_before+1 and replay.captures.back().id in replay.legendary_pool,"Feast recruits a random legendary")
+	check_result(replay.captures.back().level == 30,"Raid feast recruit catches up")
+	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
+	replay.recruit()
+	check_result(replay.captures.size() == count_before+1,"No second free summon")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
+	replay.free()
+	quit(1 if failed else 0)

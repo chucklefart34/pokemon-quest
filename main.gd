@@ -6,9 +6,12 @@ const TYPE_CHART = {"normal":["", "rock steel", "ghost"], "fire":["grass ice bug
 var team: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var rng = RandomNumberGenerator.new()
+var boss_meter = ProgressBar.new()
+var boss_caption = Label.new()
+var dash_hint = Label.new()
 var status: Label
 var team_cards: Array[Button] = []
-var resource_label: Label
+var ui = preload("res://island_ui.gd").new()
 var move_button: Button
 var collection_panel: PanelContainer
 var collection_open = false
@@ -19,9 +22,17 @@ var shiny_filter: CheckButton
 var stat_details: Label
 var sound_player: AudioStreamPlayer
 var sounds: Dictionary = {}
+const Training = preload("res://training.gd")
 var wave = 0
+var book = preload("res://expedition_book.gd").new()
+var stage_label = Label.new()
 var food = 0
 var cooldown = 0.0
+var gallery = preload("res://model_gallery.gd").new()
+var model_catalog = {}
+var toy_finish = preload("res://toy_finish.gd").new()
+var model_pack = preload("res://model_pack.gd").new()
+var face_cache = {}
 var active = false
 var timer = 0.0
 var shiny = false
@@ -32,25 +43,50 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var attack_button: Button
+var chain_hits = 0
+var chain_left = 0.0
+var plots = preload("res://camp_plots.gd").new()
+var build_help = Label.new()
 var camp: Node3D
 var camp_hint: Label3D
 var stations: Array[Dictionary] = []
 var special_bar: ProgressBar
+var perfect_feedback = 0.0
+const BOSS_MOVES = [
+	["cross","rush","ring","slam"],
+	["rush","cross","slam","ring"],
+	["ring","rush","slam","cross"],
+	["cross","slam","ring","rush"]
+]
 var invulnerable = 0.0
-var camp_controls: Array[Control] = []
 var room = 1
 var search_box: LineEdit
 var owned_only = false
-var health_bar: ProgressBar
 var camera_rig: Camera3D
 var dash_cd = 0.0
 var controlled = 0
+var auto_button: Button
 var auto_mode = false
 var captures: Array[Dictionary] = []
 var terrain: Node3D
+var loot = preload("res://field_loot.gd").new()
+var treasure_chance = 0.08
+var reward_feed = VBoxContainer.new()
+var stone_chance = 0.02
+var boss_stone_chance = 0.10
+var run_stones = 0
+var run_food = 0
+var run_recruits = 0
+var shake = 0.0
+var pickup_audio = AudioStreamPlayer.new()
 var effects: Array[Dictionary] = []
 var biome = 0
 var animation_clock = 0.0
+const FRUIT_RECIPE = 5
+const BOSS_RECRUIT_RATE = 0.65
+var legendary_pool: Array[int] = []
+var cook_button: Button
 var recipe_picker: OptionButton
 var recipe_book: Dictionary = {}
 var move_picker: OptionButton
@@ -87,12 +123,14 @@ func setup_audio():
 	sound_player = AudioStreamPlayer.new()
 	add_child(sound_player)
 	sound_player.volume_db = -16
-	for key in ["hit","special","recruit","shiny"]:
+	for key in ["hit","special","recruit","shiny","pickup"]:
 		var samples = PackedByteArray()
 		var length = 0.32 if key == "shiny" else 0.12
 		var hz = 180.0 if key == "hit" else (440.0 if key == "special" else 660.0)
 		for i in range(int(22050*length)):
 			var t = float(i)/22050.0
+			if key == "pickup":
+				hz = 880.0 if t < 0.05 else 1320.0
 			var value = sin(TAU*(hz*t+400.0*t*t))*maxf(0,1.0-t/length)
 			samples.append(clampi(int(128+value*100),0,255))
 		var stream = AudioStreamWAV.new()
@@ -104,24 +142,6 @@ func setup_audio():
 func play_sound(key: String):
 	sound_player.stream = sounds[key]
 	sound_player.play()
-
-func load_local_model(id: int, rare: bool, pos: Vector3):
-	var folder = OS.get_executable_path().get_base_dir().path_join("models")
-	var path = folder.path_join("%04d%s.glb" % [id,"_shiny" if rare else ""])
-	if not FileAccess.file_exists(path):
-		return null
-	var doc = GLTFDocument.new()
-	var state = GLTFState.new()
-	if doc.append_from_file(path,state) != OK:
-		return null
-	var visual = doc.generate_scene(state)
-	if visual == null:
-		return null
-	var root = Node3D.new()
-	add_child(root)
-	root.position = pos
-	root.add_child(visual)
-	return root
 
 func bird(pos: Vector3, gold: bool):
 	var n = Node3D.new()
@@ -141,8 +161,21 @@ func bird(pos: Vector3, gold: bool):
 
 func _ready():
 	rng.randomize()
+	register_models()
+	var base_folder = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
+	model_pack.scan(base_folder.path_join("models"))
+	add_child(loot)
+	add_child(pickup_audio)
+	pickup_audio.volume_db = -19
 	setup_audio()
-	dex.load_data()
+	var has_data = dex.load_data()
+	for entry in dex.species:
+		if entry.get("legendary",int(entry.id) in LEGENDS):
+			legendary_pool.append(int(entry.id))
+	sandbox_mode = "--sandbox" in OS.get_cmdline_user_args() or not has_data
+	dex.testing = sandbox_mode
+	if sandbox_mode:
+		save_path = "user://progress.json" if has_data else "user://offline_test.json"
 	var camera = Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(0,11,13)
@@ -171,191 +204,66 @@ func _ready():
 		team.append({"node":make_model(845,Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
-	var root = Control.new()
-	layer.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = quest_theme()
-	var header = PanelContainer.new()
-	root.add_child(header)
-	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	header.offset_left = 16
-	header.offset_right = -16
-	header.offset_top = 12
-	header.offset_bottom = 70
-	var row = HBoxContainer.new()
-	header.add_child(row)
-	var title = Label.new()
-	title.text = "  QUEST  /  ISLAND ADVENTURE"
-	title.add_theme_font_size_override("font_size",22)
-	row.add_child(title)
-	resource_label = Label.new()
-	resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	resource_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(resource_label)
-	var menu = Button.new()
-	menu.text = "Pokemon"
-	menu.pressed.connect(toggle_collection)
-	row.add_child(menu)
-	var footer = PanelContainer.new()
-	root.add_child(footer)
-	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	footer.offset_left = 16
-	footer.offset_right = -16
-	footer.offset_top = -155
-	footer.offset_bottom = -12
-	var bottom = VBoxContainer.new()
-	footer.add_child(bottom)
-	status = Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bottom.add_child(status)
-	var cards = HBoxContainer.new()
-	bottom.add_child(cards)
-	for i in range(3):
-		var card = Button.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size.y = 52
-		card.pressed.connect(select_fighter.bind(i))
-		cards.add_child(card)
-		team_cards.append(card)
-	var actions = HBoxContainer.new()
-	bottom.add_child(actions)
-	health_bar = ProgressBar.new()
-	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	health_bar.custom_minimum_size = Vector2(100,24)
-	actions.add_child(health_bar)
-	special_bar = ProgressBar.new()
-	special_bar.max_value = 3
-	special_bar.show_percentage = false
-	special_bar.custom_minimum_size = Vector2(65,12)
-	actions.add_child(special_bar)
-	for pair in [["Expedition",start_wave],["Attack",strike],["Special",blast],["Auto",toggle_auto]]:
-		var button = Button.new()
-		button.text = pair[0]
-		button.pressed.connect(pair[1])
-		actions.add_child(button)
-		if pair[0] == "Special":
-			move_button = button
-	collection_panel = PanelContainer.new()
-	root.add_child(collection_panel)
-	collection_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	collection_panel.offset_left = -330
-	collection_panel.offset_right = -16
-	collection_panel.offset_top = -170
-	collection_panel.offset_bottom = 170
-	var panel = VBoxContainer.new()
-	collection_panel.add_child(panel)
-	var heading = Label.new()
-	heading.text = "POKEMON BOX"
-	heading.add_theme_font_size_override("font_size",24)
-	panel.add_child(heading)
-	search_box = LineEdit.new()
-	search_box.placeholder_text = "Search name or number"
-	search_box.text_changed.connect(func(_value): populate_picker())
-	panel.add_child(search_box)
-	var filter = CheckButton.new()
-	filter.text = "Collection only"
-	filter.toggled.connect(func(value):
-		owned_only = value
-		populate_picker()
-	)
-	panel.add_child(filter)
-	picker = OptionButton.new()
-	picker.fit_to_longest_item = false
-	panel.add_child(picker)
-	slot_picker = OptionButton.new()
-	for i in range(3):
-		slot_picker.add_item("Team slot %d" % (i+1),i)
-	panel.add_child(slot_picker)
-	recipe_picker = OptionButton.new()
-	for recipe in ["Species stew","Water soup","Fire curry","Grass salad","Electric broth"]:
-		recipe_picker.add_item(recipe)
-	panel.add_child(recipe_picker)
-	sort_picker = OptionButton.new()
-	for key in ["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"]:
-		sort_picker.add_item(key)
-	panel.add_child(sort_picker)
-	shiny_filter = CheckButton.new()
-	shiny_filter.text = "Shinies only"
-	panel.add_child(shiny_filter)
-	individual_picker = OptionButton.new()
-	individual_picker.fit_to_longest_item = false
-	panel.add_child(individual_picker)
-	stat_details = Label.new()
-	panel.add_child(stat_details)
-	move_picker = OptionButton.new()
-	for style in ["Balanced move","Quick move","Heavy move"]:
-		move_picker.add_item(style)
-	panel.add_child(move_picker)
-	move_picker.item_selected.connect(set_move_style)
-	for pair in [["Favorite / lock recruit",lock_recruit],["Train with recruit",train_recruit]]:
-		var action = Button.new()
-		action.text = pair[0]
-		action.pressed.connect(pair[1])
-		panel.add_child(action)
-	individual_picker.item_selected.connect(func(_i): show_individual())
-	sort_picker.item_selected.connect(func(_i): refresh_individuals())
-	shiny_filter.toggled.connect(func(_v): refresh_individuals())
-	var equip_capture = Button.new()
-	equip_capture.text = "Equip recruited individual"
-	equip_capture.pressed.connect(equip_individual)
-	panel.add_child(equip_capture)
-	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Power Stone",equip_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
-		var button = Button.new()
-		button.text = pair[0]
-		button.pressed.connect(pair[1])
-		panel.add_child(button)
-	collection_panel.hide()
-	load_game()
-	refresh_individuals()
+	layer.add_child(ui)
+	ui.mount(self)
+	if not sandbox_mode:
+		roster.clear()
+		for i in range(3):
+			var starter = [1,4,7][i]
+			roster[starter] = true
+			equip(starter,i,false)
 	create_camp()
+	load_game()
+	apply_training_floor()
+	if not sandbox_mode and not FileAccess.file_exists(save_path):
+		for member in team:
+			member.uid = allocate_uid()
+			captures.append({"uid":member.uid,"id":member.id,"shiny":false,"locked":true})
+		save_game()
+	sync_party()
+	refresh_individuals()
 	populate_picker()
 	refresh()
 
-func quest_theme() -> Theme:
-	var t = Theme.new()
-	t.default_font_size = 16
-	t.set_color("font_color","Label",Color("#284b56"))
-	t.set_color("font_color","Button",Color("#ffffff"))
-	var panel = StyleBoxFlat.new()
-	panel.bg_color = Color("#fff5dc")
-	panel.border_color = Color("#e1c99b")
-	panel.set_border_width_all(3)
-	panel.set_corner_radius_all(12)
-	panel.content_margin_left = 12
-	panel.content_margin_right = 12
-	panel.content_margin_top = 8
-	panel.content_margin_bottom = 8
-	t.set_stylebox("panel","PanelContainer",panel)
-	var button = StyleBoxFlat.new()
-	button.bg_color = Color("#319e9a")
-	button.shadow_color = Color("#246c70")
-	button.shadow_size = 3
-	button.set_corner_radius_all(8)
-	button.content_margin_left = 12
-	button.content_margin_right = 12
-	button.content_margin_top = 6
-	button.content_margin_bottom = 6
-	t.set_stylebox("normal","Button",button)
-	var hover = button.duplicate()
-	hover.bg_color = Color("#e59b42")
-	t.set_stylebox("hover","Button",hover)
-	t.set_stylebox("pressed","Button",hover)
-	var fill = StyleBoxFlat.new()
-	fill.bg_color = Color("#70c85d")
-	fill.set_corner_radius_all(5)
-	t.set_stylebox("fill","ProgressBar",fill)
-	var track = StyleBoxFlat.new()
-	track.bg_color = Color("#36525b")
-	track.set_corner_radius_all(5)
-	t.set_stylebox("background","ProgressBar",track)
-	return t
+var next_uid = 1
+var sandbox_mode = false
+var save_path = "user://coast_progress.json"
+
+func allocate_uid() -> int:
+	var value = next_uid
+	next_uid += 1
+	return value
+
+func in_party(uid: int) -> bool:
+	for member in team:
+		if int(member.get("uid",0)) == uid:
+			return true
+	return false
+
+func sync_party():
+	for member in team:
+		if not member.has("uid"):
+			continue
+		for record in captures:
+			if int(record.uid) == int(member.uid):
+				for key in ["id","shiny","level","xp","stone","iv","potential","move_style"]:
+					if member.has(key):
+						record[key] = member[key]
+				break
+
+func apply_training_floor():
+	var minimum = Training.minimum_level(book.cleared)
+	for member in team:
+		if Training.catch_up(member,minimum):
+			apply_stats(member)
+	for record in captures:
+		Training.catch_up(record,minimum)
 
 func roll_individual(id: int, rare: bool) -> Dictionary:
 	var iv = {}
 	for key in ["hp","attack","defense","special_attack","special_defense","speed"]:
 		iv[key] = rng.randi_range(80,120)
-	return {"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
+	return {"uid":allocate_uid(),"level":Training.minimum_level(book.cleared),"xp":0,"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
 
 func individual_factor(p: Dictionary,key: String) -> float:
 	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
@@ -370,11 +278,14 @@ func rating(p: Dictionary,key: String) -> float:
 	return float(base.get(key,50))*individual_factor(p,key)
 
 func show_individual():
+	if collection_open:
+		ui.show_preview()
 	if individual_picker.selected < 0:
 		stat_details.text = "No matching recruits"
 		return
 	var p = captures[individual_picker.get_selected_id()]
-	stat_details.text = "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
+	stat_details.text = "Lv.%d   %s   •   Stones %d\n" % [int(p.get("level",1)),Training.progress(p),int(p.get("stone",0))]
+	stat_details.text += "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
 
 func refresh_individuals():
 	individual_picker.clear()
@@ -393,7 +304,7 @@ func refresh_individuals():
 		var p = captures[i]
 		if shiny_filter.button_pressed and not p.shiny:
 			continue
-		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
+		individual_picker.add_item("Lv.%d %s%s | Potential %d%%" % [int(p.get("level",1)),str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
 	show_individual()
 
 func set_move_style(index: int):
@@ -417,19 +328,25 @@ func train_recruit():
 	var index = individual_picker.get_selected_id()
 	var material = captures[index]
 	var p = team[slot_picker.get_selected_id()]
+	if in_party(int(material.uid)):
+		notice = "Switch this recruit out before training."
+		refresh()
+		return
 	if material.shiny or material.get("locked",false) or int(material.id) != p.id:
 		notice = "Training requires an unlocked, non-shiny duplicate."
 		refresh()
 		return
+	if p.level >= Training.CAP:
+		notice = "Already at max level. Duplicate kept."
+		refresh()
+		return
+	stones += int(material.get("stone",0))
 	captures.remove_at(index)
-	p.xp += 150
-	while p.level < 100 and p.xp >= p.level*30:
-		p.xp -= p.level*30
-		p.level += 1
+	Training.grant(p,150)
 	apply_stats(p)
 	notice = "Duplicate training: +150 XP"
-	refresh_individuals()
 	save_game()
+	refresh_individuals()
 	refresh()
 
 func equip_individual():
@@ -437,7 +354,16 @@ func equip_individual():
 		return
 	var p = captures[individual_picker.get_selected_id()]
 	var slot = slot_picker.get_selected_id()
-	equip(int(p.id),slot,bool(p.shiny))
+	if in_party(int(p.uid)):
+		notice = "Already on your team."
+		refresh()
+		return
+	if dex.battle_stats(int(p.id)).is_empty():
+		return
+	sync_party()
+	equip(int(p.id),slot,bool(p.shiny),int(p.get("level",1)),int(p.get("xp",0)),int(p.get("stone",0)))
+	team[slot].uid = int(p.uid)
+	team[slot].move_style = int(p.get("move_style",0))
 	team[slot].potential = int(p.get("potential",100))
 	team[slot].iv = p.get("iv",{}).duplicate()
 	apply_stats(team[slot])
@@ -445,11 +371,20 @@ func equip_individual():
 	refresh()
 
 func toggle_collection():
-	if active:
+	if active or plots.editing:
 		return
-	refresh_individuals()
 	collection_open = not collection_open
-	collection_panel.visible = collection_open
+	if collection_open:
+		refresh_individuals()
+		notice = ""
+		ui.switch_page(0)
+	else:
+		search_box.release_focus()
+	refresh()
+
+func open_gallery():
+	if not active and not plots.editing and not collection_open:
+		gallery.open(model_pack.ids(model_catalog),team[controlled].id,team[controlled].shiny,make_model,dex)
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
@@ -459,21 +394,52 @@ func select_fighter(i: int):
 func create_camp():
 	camp = Node3D.new()
 	add_child(camp)
+	plots.host_game = self
+	camp.add_child(plots)
 	for entry in [["Cooking pot",Vector3(-5,0,1),Color.SADDLE_BROWN],["Training stone",Vector3(5,0,1),Color.SLATE_GRAY],["Expedition gate",Vector3(0,0,-5),Color.GOLD]]:
 		var station = Node3D.new()
 		camp.add_child(station)
 		station.position = entry[1]
-		cube(station,Vector3(0,0.55,0),Vector3(1.8,1.1,1.8),entry[2])
-		cube(station,Vector3(0,1.2,0),Vector3(1.4,0.3,1.4),entry[2].lightened(0.35))
+		var wood = Color("#935537")
+		match entry[0]:
+			"Cooking pot":
+				for side in [-1,1]:
+					var log_piece = cube(station,Vector3(0,0.16,0),Vector3(1.85,0.27,0.32),wood)
+					log_piece.rotation.y = side*0.72
+					cube(station,Vector3(side*0.76,1.04,0),Vector3(0.37,0.14,0.27),Color("#34445c"))
+				cube(station,Vector3(0,0.39,0),Vector3(1.03,0.32,1.03),Color("#ff9c32"))
+				cube(station,Vector3(0,0.85,0),Vector3(1.28,0.68,1.28),Color("#35485d"))
+				cube(station,Vector3(0,1.18,0),Vector3(1.43,0.16,1.43),Color("#61748a"))
+				cube(station,Vector3(0,1.27,0),Vector3(1.15,0.04,1.15),Color("#ff7742"))
+				for i in range(3):
+					cube(station,Vector3(0.3*i-0.3,1.31,0.18 if i%2 else -0.18),Vector3(0.2,0.09,0.22),Color("#afd844"))
+			"Training stone":
+				for i in range(3):
+					var width = 1.8-0.35*i
+					cube(station,Vector3(0,0.15+i*0.29,0),Vector3(width,0.3,width),Color("#63758a").lightened(i*0.12))
+				var gem = cube(station,Vector3(0,1.49,0),Vector3.ONE*0.65,Color("#5de4e8"))
+				gem.rotation_degrees = Vector3(45,0,45)
+				var bob = gem.create_tween().set_loops()
+				bob.tween_property(gem,"position:y",1.68,0.85).set_trans(Tween.TRANS_SINE)
+				bob.tween_property(gem,"position:y",1.49,0.85).set_trans(Tween.TRANS_SINE)
+			"Expedition gate":
+				for side in [-1,1]:
+					cube(station,Vector3(side*1.03,1.16,0),Vector3(0.34,2.32,0.42),wood)
+					cube(station,Vector3(side*1.03,0.25,0),Vector3(0.57,0.5,0.64),Color("#65758a"))
+					cube(station,Vector3(side*1.03,1.81,0.27),Vector3(0.38,0.32,0.2),Color("#ffd562"))
+				cube(station,Vector3(0,2.35,0),Vector3(2.95,0.33,0.65),Color("#cb4d36"))
+				cube(station,Vector3(0,2.56,0),Vector3(3.15,0.14,0.79),Color("#3c5462"))
+				for i in range(3):
+					cube(station,Vector3(0,0.04,i*0.53),Vector3(1.56,0.09,0.45),Color("#c68751"))
 		var label = Label3D.new()
 		label.text = entry[0]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 42
 		station.add_child(label)
-		label.position.y = 2.2
-		stations.append({"node":station,"name":entry[0]})
+		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
+		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
-	camp_hint.text = "WASD to explore | E to interact"
+	camp_hint.text = ""
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
 	camp.add_child(camp_hint)
@@ -502,6 +468,7 @@ func change_leader(index: int):
 	next.position = front
 	next.rotation.y = old.rotation.y
 	controlled = index
+	reset_chain()
 
 func follow_formation(delta: float):
 	var leader: Node3D = team[controlled].node
@@ -530,6 +497,9 @@ func camp_walk(delta: float):
 func build_terrain():
 	for child in terrain.get_children():
 		child.queue_free()
+	if biome == 0:
+		terrain.add_child(preload("res://coast.gd").new())
+		return
 	var colors = [Color.SEA_GREEN,Color.SANDY_BROWN,Color.LIGHT_BLUE,Color.DARK_SLATE_GRAY]
 	var c = colors[biome]
 	cube(terrain,Vector3(0,-0.35,0),Vector3(22,0.7,18),c)
@@ -544,17 +514,64 @@ func build_terrain():
 			cube(terrain,Vector3(x,1.0,z),Vector3(0.8,1.6,0.8),c.lightened(0.3))
 
 func pulse(pos: Vector3, color: Color):
-	var n = cube(self,pos+Vector3(0,0.5,0),Vector3(0.5,0.5,0.5),color)
-	effects.append({"node":n,"life":0.35})
+	# Small directional chips leave the ground warning visible.
+	for i in range(6):
+		var angle = TAU*i/6 + animation_clock
+		var n = cube(self,pos+Vector3.UP*0.55,Vector3(0.13,0.18,0.13),color)
+		n.rotation = Vector3(angle,angle,0.65)
+		effects.append({"node":n,"life":0.28,"velocity":Vector3(4*cos(angle),2+i%3,4*sin(angle))})
+
+func impact(actor: Dictionary, strength: float):
+	actor.recoil = 0.18
+	shake = maxf(shake,strength)
 
 func update_effects(delta: float):
+	shake = maxf(0.0,shake-delta*0.75)
+	camera_rig.h_offset = shake*sin(animation_clock*92)
+	camera_rig.v_offset = shake*cos(animation_clock*74)*0.6
 	for i in range(effects.size()-1,-1,-1):
 		var e = effects[i]
 		e.life -= delta
-		e.node.scale += Vector3.ONE * delta * 8.0
+		e.velocity.y -= 17.0*delta
+		e.node.position += e.velocity*delta
+		e.node.rotate_x(delta*9)
+		e.node.scale = Vector3.ONE*maxf(0.01,e.life/0.28)
 		if e.life <= 0:
 			e.node.queue_free()
 			effects.remove_at(i)
+
+func reward_line(message: String, tint: Color):
+	while reward_feed.get_child_count() >= 4:
+		var oldest = reward_feed.get_child(0)
+		reward_feed.remove_child(oldest)
+		oldest.queue_free()
+	var line = Label.new()
+	line.text = message
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_font_size_override("font_size",18)
+	line.add_theme_color_override("font_color",tint)
+	line.add_theme_color_override("font_outline_color",Color("#172e44"))
+	line.add_theme_constant_override("outline_size",6)
+	reward_feed.add_child(line)
+	var fade = line.create_tween()
+	fade.tween_interval(2.5)
+	fade.tween_property(line,"modulate:a",0.0,0.45)
+	fade.tween_callback(line.queue_free)
+
+func credit_loot(value: Vector2i):
+	if value == Vector2i.ZERO:
+		return
+	food += value.x
+	run_food += value.x
+	stones += value.y
+	run_stones += value.y
+	if value.y > 0:
+		reward_line("+%d Power Stone%s" % [value.y,"s" if value.y > 1 else ""],Color("#89faff"))
+	pickup_audio.stream = sounds.pickup
+	pickup_audio.pitch_scale = 1.35 if value.y > 0 else 1.0
+	pickup_audio.play()
+	refresh()
 
 func populate_picker():
 	picker.clear()
@@ -569,61 +586,115 @@ func populate_picker():
 				continue
 			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
 
-func make_model(id: int, pos: Vector3, is_shiny: bool):
+func register_models():
+	for group in [
+		[quest_signature,[1,25,845]],
+		[quest_batch,[4,7,133,10,11,13,14,39,54,129,132,81]],
+		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
+		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
+		[rumble_fox,[135,197,700]],
+		[classic_model,[52]]
+	]:
+		for key in group[1]:
+			assert(not model_catalog.has(key))
+			model_catalog[key] = group[0]
+
+func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	var n = Node3D.new()
-	add_child(n)
-	n.position = pos
-	if id in [1,25,845]:
-		quest_signature(n,id,is_shiny)
-	elif id in [4,7,133,10,11,13,14,39,54,129,132,81]:
-		quest_batch(n,id,is_shiny)
-	elif id in [2,3,5,6,8,9,12,15,94,143,130,150]:
-		quest_evolved(n,id,is_shiny)
-	elif id in [16,17,18,19,20,21,22,23,24,26]:
-		quest_kanto_next(n,id,is_shiny)
-	elif id in [135,197,700]:
-		rumble_fox(n,id,is_shiny)
-	elif id in [2,3,5,8,10,11,12,13,14,15]:
-		kanto_family(n,id,is_shiny)
-	elif id in [6,9,39,52,94,129,130,143,150,132,54,81]:
-		classic_model(n,id,is_shiny)
+	if parent == null:
+		add_child(n)
 	else:
+		parent.add_child(n)
+	n.position = pos
+	if model_pack.attach(n,id,is_shiny):
+		return n
+	if model_catalog.has(id):
+		n.set_meta("model_source","Built-in")
+		model_catalog[id].call(n,id,is_shiny)
+		if parent == null or gallery.beveled:
+			toy_finish.apply(n)
+	else:
+		n.set_meta("model_source","Placeholder")
 		var c = Color.from_hsv(fmod(id*0.6180339+(0.3 if is_shiny else 0.0),1.0),0.65,0.9)
 		cube(n,Vector3(0,0.55,0.2),Vector3(0.9,0.8,1.0),c)
 		cube(n,Vector3(0,1.1,-0.35),Vector3(0.9,0.8,0.8),c)
 		for side in [-1,1]:
 			cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
-			cube(n,Vector3(side*0.24,1.2,-0.76),Vector3(0.13,0.2,0.02),Color.BLACK)
+			dot_eye(n,Vector3(side*0.24,1.2,-0.76),0.135)
 	return n
 
-# Individually constructed silhouettes; facial pixels are baked into a plane texture.
+# Shared flat disks stay round on faces of different aspect ratios.
+var dot_mesh: CylinderMesh
+
+func dot_eye(parent: Node3D, center: Vector3, diameter: float, sideways: bool = false):
+	if dot_mesh == null:
+		dot_mesh = CylinderMesh.new()
+		dot_mesh.top_radius = 0.5
+		dot_mesh.bottom_radius = 0.5
+		dot_mesh.height = 1.0
+		dot_mesh.radial_segments = 16
+		dot_mesh.rings = 0
+		var black = StandardMaterial3D.new()
+		black.albedo_color = Color.BLACK
+		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dot_mesh.material = black
+	var dot = MeshInstance3D.new()
+	dot.mesh = dot_mesh
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dot.set_meta("dot_eye",true)
+	parent.add_child(dot)
+	dot.position = center
+	dot.rotation = Vector3(0,0,PI/2) if sideways else Vector3(PI/2,0,0)
+	dot.scale = Vector3(diameter,0.008,diameter)
+
+# Only the mouth, nose and cheek markings use the face texture.
 func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
-	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
-	img.fill(Color(0,0,0,0))
-	var ink = Color("#28252b")
-	for x in [5,23]:
-		if kind == 1:
-			img.fill_rect(Rect2i(x,9,5,9),Color("#d52e40"))
-			img.fill_rect(Rect2i(x+2,11,2,5),Color("#651923"))
-		else:
-			img.fill_rect(Rect2i(x,9,4,6),ink)
-	if kind == 25:
-		for x in [2,24]:
-			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
-	img.fill_rect(Rect2i(14,21,4,1),ink)
 	var q = QuadMesh.new()
 	q.size = size
 	var m = MeshInstance3D.new()
 	m.mesh = q
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(m)
+	m.position = p+Vector3.FORWARD*0.004
+	m.rotation.y = PI
+	var diameter = clampf(size.y*0.16,0.105,0.15)
+	if kind == 132:
+		diameter = 0.085
+	var rise = size.y*(0.16 if kind == 54 else 0.1)
+	for side in [-1,1]:
+		dot_eye(n,p+Vector3(side*size.x*0.27,rise,-0.012),diameter)
+	if kind in [11,14]:
+		m.free()
+		return
+	if face_cache.has(kind):
+		m.material_override = face_cache[kind]
+		return
+	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
+	img.fill(Color(0,0,0,0))
+	var ink = Color("#28252b")
+	if kind == 25:
+		for x in [2,24]:
+			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
+	if kind == 132:
+		img.fill_rect(Rect2i(7,18,18,1),ink)
+		for x in [6,25]:
+			img.fill_rect(Rect2i(x,17,1,1),ink)
+	elif kind in [25,133]:
+		img.fill_rect(Rect2i(15,16,2,1),ink)
+		for x in [12,17]:
+			img.fill_rect(Rect2i(x,20,3,1),ink)
+		img.fill_rect(Rect2i(15,19,2,1),ink)
+	else:
+		img.fill_rect(Rect2i(14,21,4,1),ink)
 	var mat = StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	face_cache[kind] = mat
 	m.material_override = mat
-	n.add_child(m)
-	m.position = p
-	m.rotation.y = PI
 
 func quest_signature(n: Node3D,id: int,rare: bool):
 	match id:
@@ -639,6 +710,11 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 					cube(n,Vector3(side*0.4,0.14,z),Vector3(0.38,0.28,0.42),c)
 				cube(n,Vector3(side*0.543,0.49,0.32),Vector3(0.005,0.19,0.25),c.darkened(0.3))
 			cube(n,Vector3(0,1.02,0.52),Vector3(1.04,0.58,1.04),leaf)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.47,1.02,-1.014),Vector3(0.17,0.1,0.012),c.darkened(0.29))
+				cube(n,Vector3(side*0.644,0.67,-0.41),Vector3(0.012,0.17,0.25),c.darkened(0.29))
+				var fold = cube(n,Vector3(side*0.34,1.31,0.52),Vector3(0.32,0.3,0.79),leaf.darkened(0.08))
+				fold.rotation.z = side*0.29
 			var top = cube(n,Vector3(0,1.43,0.52),Vector3(0.69,0.36,0.69),leaf.lightened(0.08))
 			top.rotation.y = PI/4
 		25:
@@ -659,7 +735,7 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,0.35,0.68),Vector3(0.24,0.2,0.4),brown)
 			cube(n,Vector3(0.14,0.62,0.86),Vector3(0.25,0.55,0.18),c)
 			cube(n,Vector3(0.36,0.87,0.86),Vector3(0.65,0.28,0.18),c)
-			cube(n,Vector3(0.52,1.18,0.86),Vector3(0.43,0.45,0.18),c)
+			cube(n,Vector3(0.6,1.18,0.86),Vector3(0.59,0.45,0.18),c)
 		845:
 			var c = Color("#4277b3") if not rare else Color("#e68a35")
 			var beak = Color("#e8b34b")
@@ -668,12 +744,13 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.04,-0.17),Vector3(0.45,0.62,0.46),c)
 			cube(n,Vector3(0,1.48,-0.28),Vector3(0.76,0.62,0.73),c)
 			cube(n,Vector3(0,1.42,-0.87),Vector3(0.43,0.24,0.55),beak)
-			cube(n,Vector3(0,1.37,-0.87),Vector3(0.435,0.025,0.55),beak.darkened(0.28))
+			cube(n,Vector3(0,1.37,-0.87),Vector3(0.44,0.03,0.56),beak.darkened(0.38))
+			cube(n,Vector3(0,1.365,-1.15),Vector3(0.36,0.2,0.115),beak)
+			for side in [-1,1]:
+				dot_eye(n,Vector3(side*0.387,1.535,-0.475),0.135,true)
 			cube(n,Vector3(0,1.89,-0.12),Vector3(0.28,0.24,0.4),c)
 			cube(n,Vector3(0,0.55,0.94),Vector3(0.4,0.25,0.62),c.darkened(0.15))
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.382,1.53,-0.46),Vector3(0.005,0.18,0.17),Color("#70bda1"))
-				cube(n,Vector3(side*0.386,1.53,-0.49),Vector3(0.005,0.1,0.08),Color("#202b31"))
 				cube(n,Vector3(side*0.46,0.58,0.32),Vector3(0.23,0.62,0.89),c.darkened(0.1))
 				cube(n,Vector3(side*0.25,0.12,-0.06),Vector3(0.31,0.24,0.49),beak)
 
@@ -695,10 +772,16 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,0.35,0.69),Vector3(0.33,0.29,0.65),c)
 				cube(n,Vector3(0,0.58,0.98),Vector3(0.28,0.48,0.28),c)
 				cube(n,Vector3(0,0.91,0.98),Vector3(0.39,0.38,0.36),Color("#ef582c"))
+				cube(n,Vector3(0,0.94,1.166),Vector3(0.2,0.24,0.024),Color("#ffce48"))
+				cube(n,Vector3(0,1.2,1.03),Vector3(0.15,0.19,0.17),Color("#ff9539")).rotation.x = 0.35
 				cube(n,Vector3(0,1.12,0.98),Vector3(0.21,0.22,0.22),Color("#ffd34d"))
 			elif id == 7:
 				cube(n,Vector3(0,0.49,0.51),Vector3(0.94,0.83,0.48),cream)
 				cube(n,Vector3(0,0.49,0.77),Vector3(0.8,0.7,0.18),Color("#97663e") if not rare else Color("#72974c"))
+				var plate = Color("#af7a4c") if not rare else Color("#8faf65")
+				cube(n,Vector3(0,0.56,0.875),Vector3(0.37,0.34,0.045),plate)
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.303,0.55,0.868),Vector3(0.17,0.45,0.029),plate)
 				cube(n,Vector3(0,0.43,-0.263),Vector3(0.57,0.55,0.008),cream)
 				cube(n,Vector3(0,0.23,0.99),Vector3(0.37,0.35,0.42),c)
 				cube(n,Vector3(0,0.47,1.14),Vector3(0.4,0.45,0.34),c)
@@ -719,6 +802,9 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				var inner = cube(n,Vector3(side*0.42,1.61,-0.518),Vector3(0.16,0.46,0.006),Color("#674733"))
 				inner.rotation.z = -side*0.2
 			cube(n,Vector3(0,0.52,-0.19),Vector3(1.02,0.47,0.48),cream)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.46,0.52,-0.25),Vector3(0.32,0.31,0.55),cream).rotation.z = side*0.38
+			cube(n,Vector3(0,0.36,-0.47),Vector3(0.39,0.32,0.28),cream).rotation.z = PI/4
 			var tail = cube(n,Vector3(0,0.91,0.94),Vector3(0.49,0.8,0.49),c)
 			tail.rotation.x = 0.42
 			var tip = cube(n,Vector3(0,1.26,1.1),Vector3(0.49,0.27,0.49),cream)
@@ -732,9 +818,14 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				for j in range(3):
 					cube(n,Vector3(side*0.23,0.1,0.1+j*0.39),Vector3(0.22,0.2,0.22),cream)
 			if id == 10:
+				for side in [-1,1]:
+					for j in range(2):
+						cube(n,Vector3(side*(0.293-j*0.035),0.35,0.1+j*0.39),Vector3(0.018,0.16,0.17),Color("#f4cf56"))
+					cube(n,Vector3(side*0.17,1.38,-0.53),Vector3(0.13,0.22,0.14),Color("#e65b48")).rotation.z = -side*0.32
 				cube(n,Vector3(0,1.12,-0.39),Vector3(0.19,0.28,0.2),Color("#e65b48"))
 				cube(n,Vector3(0,1.28,-0.5),Vector3(0.44,0.15,0.18),Color("#e65b48"))
 			else:
+				cube(n,Vector3(0,1.35,-0.39),Vector3(0.13,0.18,0.13),cream)
 				cube(n,Vector3(0,1.14,-0.39),Vector3(0.23,0.35,0.23),cream)
 				cube(n,Vector3(0,0.48,-0.77),Vector3(0.28,0.23,0.17),Color("#df8b9c"))
 				cube(n,Vector3(0,0.35,1.24),Vector3(0.19,0.19,0.32),cream)
@@ -745,6 +836,15 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 			for side in [-1,1]:
 				var fold = cube(n,Vector3(side*0.28,0.52,-0.24),Vector3(0.19,0.62,0.19),c.darkened(0.14))
 				fold.rotation.z = side*0.3
+			if id == 11:
+				cube(n,Vector3(0,1.23,0.18),Vector3(0.46,0.26,0.55),c).rotation.x = -0.35
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.39,0.62,0.08),Vector3(0.19,0.31,0.46),c.darkened(0.08)).rotation.x = 0.5
+			else:
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.21,1.33,0),Vector3(0.18,0.38,0.19),c).rotation.z = -side*0.24
+				for j in range(3):
+					cube(n,Vector3(0,0.22+j*0.17,0.33),Vector3(0.5,0.045,0.06),c.darkened(0.22))
 		39,132:
 			cube(n,Vector3(0,0.57,0),Vector3(1.12,0.95,0.94),c)
 			quest_face(n,Vector3(0,0.57,-0.472),Vector2(1.12,0.95),id)
@@ -758,18 +858,25 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,1.09,-0.33),Vector3(0.35,0.22,0.35),c)
 		129:
 			cube(n,Vector3(0,0.63,0),Vector3(0.62,0.85,1.12),c)
+			cube(n,Vector3(0,0.61,-0.702),Vector3(0.22,0.15,0.02),Color("#733c4e"))
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.28,0.53,-0.62),Vector3(0.42,0.055,0.07),Color("#e7c04a")).rotation.z = -side*0.4
+				cube(n,Vector3(0,1.34,side*0.19),Vector3(0.19,0.3,0.14),Color("#e7c04a")).rotation.x = side*0.32
 			cube(n,Vector3(0,0.61,-0.62),Vector3(0.36,0.29,0.15),Color("#e9b0a0"))
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.312,0.82,-0.31),Vector3(0.005,0.22,0.22),cream)
-				cube(n,Vector3(side*0.316,0.82,-0.34),Vector3(0.005,0.12,0.1),ink)
+				dot_eye(n,Vector3(side*0.318,0.82,-0.34),0.145,true)
 				cube(n,Vector3(side*0.48,0.55,0.1),Vector3(0.33,0.35,0.47),cream)
 			cube(n,Vector3(0,1.19,0.03),Vector3(0.28,0.32,0.54),Color("#e7c04a"))
 			cube(n,Vector3(0,0.64,0.79),Vector3(0.25,0.68,0.4),cream)
 		81:
 			cube(n,Vector3(0,0.83,0),Vector3(0.88,0.88,0.88),c)
-			cube(n,Vector3(0,0.83,-0.442),Vector3(0.48,0.48,0.004),Color.WHITE)
-			cube(n,Vector3(0,0.83,-0.446),Vector3(0.19,0.24,0.004),ink)
+			dot_eye(n,Vector3(0,0.83,-0.449),0.245)
 			cube(n,Vector3(0,1.38,0),Vector3(0.23,0.24,0.23),c.darkened(0.2))
+			cube(n,Vector3(0,1.53,0),Vector3(0.42,0.11,0.36),c.darkened(0.1))
+			cube(n,Vector3(0,1.59,0),Vector3(0.4,0.012,0.06),ink)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.31,0.52,-0.45),Vector3(0.14,0.14,0.1),c.darkened(0.18))
+				cube(n,Vector3(side*0.31,0.52,-0.506),Vector3(0.11,0.03,0.016),ink)
 			for side in [-1,1]:
 				cube(n,Vector3(side*0.65,0.83,0.05),Vector3(0.43,0.18,0.18),c.darkened(0.25))
 				for z in [-0.19,0.29]:
@@ -880,13 +987,11 @@ func quest_evolved(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,0.68,-0.427),Vector3(1.05,0.91,0.005),cream)
 				cube(n,Vector3(0,1.36,-0.502),Vector3(1.07,0.57,0.005),cream)
 				for side in [-1,1]:
-					cube(n,Vector3(side*0.28,1.45,-0.506),Vector3(0.22,0.045,0.005),dark)
+					dot_eye(n,Vector3(side*0.28,1.45,-0.513),0.132)
 				cube(n,Vector3(0,1.24,-0.506),Vector3(0.19,0.04,0.005),dark)
 			else:
 				for side in [-1,1]:
-					var eye = cube(n,Vector3(side*0.29,1.47,-0.502),Vector3(0.29,0.18,0.005),Color("#dc4855"))
-					eye.rotation.z = side*0.28
-					cube(n,Vector3(side*0.29,1.47,-0.506),Vector3(0.065,0.12,0.005),dark)
+					dot_eye(n,Vector3(side*0.29,1.47,-0.51),0.16)
 				cube(n,Vector3(0,1.18,-0.502),Vector3(0.78,0.2,0.005),cream)
 				for x in [-0.23,0.0,0.23]:
 					cube(n,Vector3(x,1.18,-0.506),Vector3(0.018,0.2,0.005),dark)
@@ -902,11 +1007,16 @@ func quest_evolved(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.47,-0.87),Vector3(0.79,0.36,0.14),Color("#703744"))
 			cube(n,Vector3(0,1.25,-0.77),Vector3(0.83,0.18,0.42),cream)
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.32,1.78,-0.822),Vector3(0.22,0.17,0.005),cream)
-				cube(n,Vector3(side*0.32,1.78,-0.826),Vector3(0.09,0.14,0.005),dark)
+				dot_eye(n,Vector3(side*0.32,1.78,-0.83),0.135)
 				cube(n,Vector3(side*0.63,1.62,-0.2),Vector3(0.37,0.54,0.17),cream)
 				cube(n,Vector3(side*0.38,1.28,-0.75),Vector3(0.12,0.26,0.12),cream)
 			cube(n,Vector3(0,2.1,-0.3),Vector3(0.24,0.36,0.35),c)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.22,2.09,-0.3),Vector3(0.18,0.53,0.25),c).rotation.z = -side*0.56
+				cube(n,Vector3(side*0.27,1.57,-0.957),Vector3(0.09,0.19,0.09),cream)
+			for j in range(1,5):
+				var ridge = 0.75+sin(j*0.72)*0.43
+				cube(n,Vector3(0,ridge,0.1+j*0.43),Vector3(0.15,0.3,0.24),cream).rotation.x = 0.42
 			cube(n,Vector3(0,0.61,2.22),Vector3(0.3,0.76,0.39),cream)
 
 func quest_kanto_next(n: Node3D,id: int,rare: bool):
@@ -925,7 +1035,7 @@ func quest_kanto_next(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,h,-0.31),Vector3(w,0.68,0.7),c)
 			cube(n,Vector3(0,h-0.15,-0.78),Vector3(0.29,0.21,0.47 if id == 22 else 0.25),beak)
 			for side in [-1,1]:
-				cube(n,Vector3(side*w*0.28,h+0.06,-0.662),Vector3(0.14,0.18,0.006),ink)
+				dot_eye(n,Vector3(side*w*0.28,h+0.06,-0.669),0.123)
 				cube(n,Vector3(side*w*0.3,0.11,-0.04),Vector3(0.25,0.22,0.39),beak)
 				var wing = cube(n,Vector3(side*w*0.52,0.55,0.23),Vector3(0.25,0.51,0.79),Color("#765037") if id < 21 else Color("#a74e42"))
 				wing.rotation.x = -0.12
@@ -984,10 +1094,11 @@ func quest_kanto_next(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(side*0.58,0.62,-0.1),Vector3(0.26,0.39,0.35),c)
 				var ear = cube(n,Vector3(side*0.59,1.76,0),Vector3(0.34,0.57,0.25),Color("#815638"))
 				ear.rotation.z = -side*0.55
-			cube(n,Vector3(0,0.38,0.87),Vector3(0.13,0.13,0.65),Color("#815638"))
+			cube(n,Vector3(0,0.38,0.86),Vector3(0.13,0.13,0.71),Color("#815638"))
+			cube(n,Vector3(0.15,0.38,1.15),Vector3(0.39,0.13,0.13),Color("#815638"))
 			cube(n,Vector3(0.3,0.71,1.15),Vector3(0.13,0.72,0.13),Color("#815638"))
 			cube(n,Vector3(0.57,1.04,1.15),Vector3(0.67,0.13,0.13),Color("#815638"))
-			cube(n,Vector3(0.83,1.32,1.15),Vector3(0.48,0.58,0.19),Color("#efc64a"))
+			cube(n,Vector3(0.83,1.32,1.15),Vector3(0.48,0.58,0.19),Color("#efc64a")).rotation.z = -0.34
 
 func quest_voxel(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#64b5a2","#8fc15b"],4:["#ed8947","#f5ce56"],7:["#77c5df","#80c8ad"],25:["#f5d443","#e9a83b"],133:["#b87945","#c4c0b7"],845:["#477bb8","#e68b35"]}
@@ -1099,8 +1210,7 @@ func rumble_fox(n: Node3D,id: int,rare: bool):
 			wedge(n,Vector3(side*0.33,0.22,z),Vector3(0.45,0.5,0.52),c,Vector3(PI,0,0))
 		var ear = wedge(n,Vector3(side*0.57,2.0,-0.24),Vector3(0.48,1.15,0.32),pink if id == 700 else c,Vector3(0,0,-side*0.48))
 		wedge(n,Vector3(side*0.57,2.0,-0.41),Vector3(0.28,0.83,0.08),Color("#315d8b") if id == 700 else Color("#16151a"),ear.rotation)
-		sculpt(n,Vector3(side*0.39,1.12,-0.88),Vector3(0.31,0.37,0.075),Color("#b82e3d") if id == 197 else (Color("#458ca8") if id == 700 else Color("#201e20")),Vector3(0,side*-0.25,side*0.12))
-		sculpt(n,Vector3(side*0.39-0.04,1.2,-0.92),Vector3(0.085,0.1,0.025),Color.WHITE)
+		dot_eye(n,Vector3(side*0.39,1.16,-0.99),0.18)
 		if id in [133,135]:
 			wedge(n,Vector3(side*0.38,0.65,-0.24),Vector3(0.55,0.55,0.5),accent,Vector3(PI,0,side*0.5))
 		if id == 197:
@@ -1364,7 +1474,7 @@ func classic_model(n: Node3D,id: int,rare: bool):
 	var eye_y = 0.65 if id == 132 else (1.0 if id in [129,130] else 1.42)
 	var eye_z = -0.46 if id == 132 else -0.57
 	for side in [-1,1]:
-		toy(n,Vector3(side*0.23,eye_y,eye_z),Vector3(0.13,0.15,0.08),Color.BLACK)
+		dot_eye(n,Vector3(side*0.23,eye_y,eye_z),0.125)
 
 func starter_model(n: Node3D,id: int,rare: bool):
 	var colors = {1:Color.MEDIUM_AQUAMARINE,4:Color.CORAL,7:Color.SKY_BLUE,25:Color.GOLD,133:Color.SADDLE_BROWN}
@@ -1410,6 +1520,22 @@ func apply_stats(p: Dictionary):
 	p.attack = base.attack * individual_factor(p,"attack") + (p.level-1)*5 + p.stone*25
 	p.hp = p.max_hp
 
+func remove_stone():
+	if active:
+		return
+	var member = team[slot_picker.get_selected_id()]
+	if member.stone <= 0:
+		notice = "No stones equipped on this teammate."
+		refresh()
+		return
+	member.stone -= 1
+	stones += 1
+	apply_stats(member)
+	notice = "Power Stone returned. %d still equipped." % member.stone
+	save_game()
+	show_individual()
+	refresh()
+
 func equip_stone():
 	if active or stones <= 0:
 		return
@@ -1417,7 +1543,9 @@ func equip_stone():
 	stones -= 1
 	p.stone += 1
 	apply_stats(p)
+	notice = "%d stones equipped   •   +100 HP and +25 attack per stone" % p.stone
 	save_game()
+	show_individual()
 	refresh()
 
 func evolve():
@@ -1431,12 +1559,22 @@ func evolve():
 		return
 	var target = picker.get_selected_id()
 	var candidate = dex.get_species(target)
+	if not sandbox_mode and not candidate.is_empty() and restricted_species(candidate):
+		notice = "Special species cannot be acquired by ordinary evolution."
+		refresh()
+		return
+	if not sandbox_mode and int(candidate.get("generation",1)) > book.unlocked_generation():
+		notice = "Unlock that generation before evolving."
+		refresh()
+		return
 	if int(candidate.get("evolves_from",0)) != p.id:
 		notice = "Select a valid evolution in the species picker."
 		refresh()
 		return
 	roster[target] = true
 	equip(target,slot,p.shiny,p.level,p.xp,p.stone)
+	if p.has("uid"):
+		team[slot].uid = p.uid
 	team[slot].iv = p.get("iv",{}).duplicate()
 	team[slot].potential = p.get("potential",100)
 	team[slot].move_style = p.get("move_style",0)
@@ -1445,13 +1583,16 @@ func evolve():
 	save_game()
 	refresh()
 
+func clear_xp() -> int:
+	return 50 + wave*15 + 15*plots.level(1)
+
 func award_xp():
 	for p in team:
-		p.xp += 50 + wave*15
-		while p.level < 100 and p.xp >= p.level*30:
-			p.xp -= p.level*30
-			p.level += 1
+		var gained = Training.grant(p,clear_xp())
+		if gained > 0:
+			reward_line("%s  →  Lv.%d" % [dex.get_species(p.id).get("name","Ally"),p.level],Color("#b4ffc8"))
 		apply_stats(p)
+	apply_training_floor()
 
 func equip_selected():
 	if active or picker.selected < 0:
@@ -1462,32 +1603,61 @@ func equip_selected():
 	save_game()
 	refresh()
 
+func restricted_species(species: Dictionary) -> bool:
+	return species.get("legendary",false) or species.get("mythical",false) or int(species.id) in LEGENDS
+
+func update_recipe_cost():
+	if not cook_button:
+		return
+	if recipe_picker.selected == FRUIT_RECIPE:
+		cook_button.text = "Summon legendary (%d/5 fruits)" % book.fruits
+	else:
+		cook_button.text = "Cook & recruit (5 food)"
+
 func recipe_target() -> int:
+	var recipe = recipe_picker.selected
+	if recipe == FRUIT_RECIPE:
+		if legendary_pool.is_empty() or book.cleared < book.FINAL_STAGE:
+			return 0
+		return legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
 	if dex.species.is_empty():
 		return 845
-	var recipe = recipe_picker.selected
-	if recipe <= 0:
-		if picker.selected >= 0 and not picker.get_selected_id() in LEGENDS and rng.randf() < 0.5:
-			return picker.get_selected_id()
-		var common: Array[int] = []
-		for species in dex.species:
-			if not int(species.id) in LEGENDS:
-				common.append(int(species.id))
-		return common[rng.randi_range(0,common.size()-1)]
+	if recipe < 0 or recipe >= FRUIT_RECIPE:
+		return 0
 	var kind = ["","water","fire","grass","electric"][recipe]
 	var candidates: Array[int] = []
 	for species in dex.species:
-		if kind in species.get("types",[]) and not int(species.id) in LEGENDS:
+		if restricted_species(species) or int(species.generation) > book.unlocked_generation():
+			continue
+		if recipe == 0 or kind in species.get("types",[]):
 			candidates.append(int(species.id))
 	if candidates.is_empty():
-		return rng.randi_range(1,1025)
+		return 0
+	if recipe == 0 and picker.get_selected_id() in candidates and rng.randf() < 0.5:
+		return picker.get_selected_id()
 	return candidates[rng.randi_range(0,candidates.size()-1)]
 
 func recruit():
-	if active or food < 5:
+	if active:
 		return
-	food -= 5
+	var feast = recipe_picker.selected == FRUIT_RECIPE
+	if feast and book.cleared < book.FINAL_STAGE:
+		notice = "Clear Gen 9 to unlock Legendary Raids and the feast."
+		refresh()
+		return
+	if (feast and book.fruits < book.FRUIT_COST) or (not feast and food < 5):
+		notice = "Need 5 Legendary Fruits." if feast else "Need 5 food."
+		refresh()
+		return
 	var id = recipe_target()
+	if id == 0:
+		notice = "No eligible species. Ingredients kept."
+		refresh()
+		return
+	if feast:
+		book.fruits -= book.FRUIT_COST
+	else:
+		food -= 5
 	var recipe = recipe_picker.get_item_text(recipe_picker.selected)
 	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
 	roster[id] = true
@@ -1499,53 +1669,73 @@ func recruit():
 	refresh()
 
 func load_game():
-	if not FileAccess.file_exists("user://progress.json"):
+	if not FileAccess.file_exists(save_path):
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string("user://progress.json"))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not d is Dictionary:
 		return
-	wave = maxi(0,int(d.get("wave",0)))
+	book.restore(d)
+	wave = book.cleared
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
 	recipe_book = d.get("recipes",{})
+	plots.restore(d.get("buildings",{}))
+	next_uid = maxi(1,int(d.get("next_uid",1)))
 	for entry in d.get("captures",[]):
+		if not entry.has("uid"):
+			entry.uid = allocate_uid()
 		captures.append(entry)
 	for id in d.get("roster",[]):
 		roster[int(id)] = true
 	var saved = d.get("team",[])
 	for i in range(mini(saved.size(),3)):
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
+		if dex.battle_stats(int(saved[i].id)).is_empty():
+			continue
+		# Legacy parties had no ID. Only reconnect exact individual matches.
+		for record in captures:
+			var uid = int(record.uid)
+			if in_party(uid):
+				continue
+			var exact = int(saved[i].get("uid",0)) == uid
+			if not saved[i].has("uid") and not record.get("iv",{}).is_empty():
+				exact = record.iv == saved[i].get("iv",{}) and record.id == saved[i].id and record.shiny == saved[i].shiny
+			if exact:
+				team[i].uid = uid
+				break
 		team[i].potential = int(saved[i].get("potential",100))
 		team[i].iv = saved[i].get("iv",{})
 		team[i].move_style = int(saved[i].get("move_style",0))
 		apply_stats(team[i])
 
 func refresh():
+	update_recipe_cost()
 	if camp:
 		camp.visible = not active
-	for control in camp_controls:
-		control.visible = not active
-	if health_bar and not team.is_empty():
-		health_bar.max_value = team[controlled].max_hp
-		health_bar.value = team[controlled].hp
 	if active:
 		collection_open = false
-	if collection_panel:
-		collection_panel.visible = collection_open and not active
-	resource_label.text = "Food %d    Stones %d    Collection %d / 1025   ★ %d  " % [food,stones,roster.size(),shiny_count]
-	for i in range(team.size()):
-		var p = team[i]
-		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
-		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
-	status.text = ("EXPEDITION %d  /  ROOM %d of 3  /  %d foes" % [wave,room,enemies.size()] if active else "BASE CAMP") + "   |   " + notice
-	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
+	ui.redraw()
 
 func start_wave():
-	if active:
+	if active or plots.editing or collection_open:
 		return
-	wave += 1
+	if book.selected == book.RAID and legendary_pool.is_empty():
+		notice = "Raid unavailable: species database missing."
+		refresh()
+		return
+	wave = clampi(book.selected,1,book.limit())
+	book.elapsed = 0.0
+	run_food = 0
+	run_stones = 0
+	run_recruits = 0
+	timer = 0.0
+	cooldown = 0.0
+	attack_cd = 0.0
+	dash_cd = 0.0
+	perfect_feedback = 0.0
+	invulnerable = 0.0
 	room = 1
-	biome = int((wave-1)/5) % biome_names.size()
+	biome = rng.randi_range(0,biome_names.size()-1) if wave == book.RAID else (wave-1)%biome_names.size()
 	build_terrain()
 	for i in range(team.size()):
 		team[i].node.position = Vector3(i*2-2,0,5)
@@ -1562,22 +1752,40 @@ func ordinary_species() -> int:
 	return encounter_pool[rng.randi_range(0,encounter_pool.size()-1)]
 
 func spawn_room():
+	reset_chain()
 	encounter_pool.clear()
 	var habitats = [["grass","bug","water","normal","flying"],["ground","rock","fire","poison"],["ice","water","steel","flying"],["fire","rock","dragon","dark"]]
 	for species in dex.species:
-		if int(species.id) in LEGENDS:
+		if restricted_species(species):
+			continue
+		if wave != book.RAID and int(species.generation) != book.generation(wave):
+			continue
+		if wave == book.RAID or wave % book.PER_GENERATION == 0:
+			encounter_pool.append(int(species.id))
 			continue
 		for kind in species.get("types",[]):
 			if kind in habitats[biome]:
 				encounter_pool.append(int(species.id))
 				break
-	for i in range(mini(2+wave+room,12)):
+	book.roll(rng)
+	var count = mini(2+wave+room,12)
+	for i in range(count):
 		var boss = room == 3 and i == 0
 		var id = ordinary_species()
-		if boss and wave % 5 == 0 and not dex.species.is_empty():
-			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
+		if boss and not legendary_pool.is_empty() and book.legendary_boss(wave,rng.randf()):
+			id = legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
+			reward_line("Legendary boss appeared!",Color.GOLD)
 		var rare = rng.randf() < SHINY_ODDS
-		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
+		var n = make_model(id,book.spawn_point(i,count,room == 3),rare)
+		n.look_at(team[controlled].node.position,Vector3.UP)
+		if n.get_meta("model_source","") == "Placeholder" and not boss:
+			var tag = Label3D.new()
+			tag.text = str(dex.get_species(id).get("name","Visitor"))
+			tag.font_size = 29
+			tag.outline_size = 6
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.position.y = 1.85
+			n.add_child(tag)
 		if rare:
 			var sparkle = Label3D.new()
 			sparkle.text = "★"
@@ -1587,8 +1795,36 @@ func spawn_room():
 			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
-	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
+		var role = BOSS_MOVES[biome][0] if boss else ["bite","rush","lob","bite"][i%4]
+		var speed = 1.2 if boss else 2.0
+		var toughness = 6.0 if boss else 1.0
+		if not boss and wave >= 2 and i == count-1:
+			role = "slam"
+			speed = 1.45
+			toughness = 1.65
+			n.scale = Vector3.ONE*1.35
+		elif not boss and wave >= 2 and i == 1:
+			role = "flank"
+			speed = 3.35
+			toughness = 0.8
+			n.scale = Vector3.ONE*0.82
+		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*toughness,"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		if boss:
+			enemies[0].step = 0
+			enemies[0].max_hp = enemies[0].hp
+			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
+	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else " | "+book.NAMES[book.formation])
+	if rng.randf() < treasure_chance:
+		# Promote an existing ordinary foe without changing the encounter count.
+		var carrier = enemies[rng.randi_range(1 if room == 3 else 0,enemies.size()-1)]
+		carrier.chest = preload("res://treasure_marker.gd").new()
+		carrier.node.add_child(carrier.chest)
+		carrier.chest.position.y = 2.85
+		if carrier.shiny:
+			for child in carrier.node.get_children():
+				if child is Label3D and child.text == "★":
+					child.position.y = 3.65
+		reward_line("Treasure carrier spotted!",Color("#ffd672"))
 	for enemy in enemies:
 		if enemy.shiny:
 			notice += " | SHINY ENCOUNTER!"
@@ -1597,6 +1833,7 @@ func spawn_room():
 	refresh()
 
 func toggle_auto():
+	reset_chain()
 	auto_mode = not auto_mode
 	refresh()
 
@@ -1640,26 +1877,65 @@ func defense_factor(id: int) -> float:
 	return 100.0 / (50.0 + float(dex.get_species(id).get("defense",50)))
 
 func special_power(p: Dictionary) -> float:
-	if p.id == 845:
+	if sandbox_mode and p.id == 845:
 		return p.attack
 	var base = dex.get_species(p.id)
 	return float(base.get("special_attack",50))*2.0*individual_factor(p,"special_attack") + (p.level-1)*5 + p.stone*25
 
+func reset_chain():
+	chain_hits = 0
+	chain_left = 0.0
+	attack_button.text = "Attack   Space"
+
+func update_attack(delta: float, held: bool):
+	if chain_left > 0:
+		chain_left = maxf(0,chain_left-delta)
+		if chain_left <= 0:
+			reset_chain()
+	if held and not auto_mode and attack_cd <= 0:
+		strike()
+
 func strike():
-	if attack_cd > 0 or not active:
+	if attack_cd > 0 or not active or enemies.is_empty():
 		return
 	var p = team[controlled]
 	if p.hp <= 0:
 		return
-	attack_cd = 0.35
-	play_sound("hit")
-	pulse(p.node.position,Color.GOLD)
+	var finisher = chain_hits == 2
+	var reach = 3.0 if finisher else 2.5
+	var connected = false
 	for e in enemies:
-		if p.node.position.distance_to(e.node.position) < 2.5:
-			var damage: float = p.attack * defense_factor(e.id)
-			e.hp -= damage
-			damage_popup(e.node.position,damage)
-			pulse(e.node.position,Color.GOLD)
+		if e.hp <= 0 or p.node.position.distance_to(e.node.position) >= reach:
+			continue
+		connected = true
+		var damage: float = p.attack * defense_factor(e.id) * (1.5 if finisher else 1.0)
+		e.hp -= damage
+		damage_popup(e.node.position,damage)
+		impact(e,0.085 if finisher else 0.045)
+		pulse(e.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+		if finisher and e.windup > 0 and not e.boss and e.hp > 0:
+			e.zone.queue_free()
+			e.zone = null
+			e.windup = 0.0
+			e.attack_wait = 1.35
+			pulse(e.node.position+Vector3.UP,Color.WHITE)
+		if e.windup <= 0 and not e.boss:
+			var knockback = 0.9 if finisher else 0.22
+			e.node.position += p.node.position.direction_to(e.node.position)*knockback
+			clamp_position(e.node)
+	# Holding attack while approaching should never waste the first hit.
+	if not connected:
+		return
+	attack_cd = 0.35
+	p.swing = 0.2
+	play_sound("hit")
+	pulse(p.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+	if finisher:
+		reset_chain()
+	else:
+		chain_hits += 1
+		chain_left = 1.1
+		attack_button.text = "Finisher!" if chain_hits == 2 else "Hit 1/3"
 	cleanup()
 
 func elemental_profile(id: int) -> Dictionary:
@@ -1676,7 +1952,7 @@ func elemental_profile(id: int) -> Dictionary:
 		_: return {"name":"Power burst","color":Color.WHITE,"range":4.5,"mult":4.0}
 
 func blast():
-	if cooldown > 0 or not active:
+	if cooldown > 0 or not active or enemies.is_empty():
 		return
 	var style = int(team[controlled].get("move_style",0))
 	cooldown = [3.0,2.0,5.0][style]
@@ -1706,37 +1982,74 @@ func blast():
 			if e.ailment != "":
 				e.ailment_time = 3.0
 		damage_popup(e.node.position,damage)
+		if damage > 0:
+			impact(e,0.07)
 		pulse(e.node.position,profile.color)
 		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
-		e.node.position += push*1.1
+		if e.windup <= 0:
+			e.node.position += push*1.1
 		clamp_position(e.node)
 	cleanup()
 
 func cleanup():
+	if enemies.is_empty():
+		return
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
-			var legendary = enemies[i].boss and wave % 5 == 0 and room == 3
-			if enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
+			if enemies[i].shiny or rng.randf() < (BOSS_RECRUIT_RATE if enemies[i].boss else 0.35):
 				var id = enemies[i].id
 				roster[id] = true
+				run_recruits += 1
 				captures.append(roll_individual(id,enemies[i].shiny))
 				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
+				reward_line(("★ " if enemies[i].shiny else "")+notice,Color.GOLD if enemies[i].shiny else Color("#9fffc0"))
+			if is_instance_valid(enemies[i].zone):
+				enemies[i].zone.queue_free()
+			var location = enemies[i].node.position
+			if enemies[i].has("chest"):
+				enemies[i].chest.burst(self)
+				pulse(location+Vector3.UP*2,Color.GOLD)
+				loot.scatter(location,4)
+				loot.scatter(location,1,true)
+				reward_line("Treasure! +4 bonus food",Color("#ffd672"))
+			loot.scatter(location,5 if enemies[i].boss else 1)
+			# A recruit and a rare drop can both come from the same enemy.
+			if rng.randf() < (boss_stone_chance if enemies[i].boss else stone_chance):
+				loot.scatter(location,1,true)
+				notice = "Rare drop! Power Stone"
 			enemies[i].node.queue_free()
-			food += 5 if enemies[i].get("boss",false) else 1
 			enemies.remove_at(i)
 	if enemies.is_empty() and active:
+		reset_chain()
+		if room == 3:
+			loot.scatter(Vector3(0,0,-1),1,true)
+			if plots.level(0) > 0:
+				loot.scatter(Vector3(1,0,-1),3*plots.level(0))
+		notice = "Gathering rewards…"
+	refresh()
+
+func finish_room():
+	if active and enemies.is_empty() and loot.pending.is_empty():
 		if room < 3:
 			room += 1
+			timer = 0.0
 			for i in range(team.size()):
 				team[i].node.position = Vector3(i*2-2,0,5)
 			spawn_room()
 			return
 		active = false
-		stones += 1
+		var newly_cleared = wave > book.cleared and wave != book.RAID
+		if book.finish(wave):
+			reward_line("Dungeon %d best • %.2fs" % [wave,book.elapsed],Color("#fff1ad"))
 		award_xp()
-		notice = "Expedition cleared! XP and Power Stone earned."
+		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
+		if wave == book.RAID:
+			notice = "Raid 100%% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
+			reward_line("100% clear • +1 Legendary Fruit",Color.GOLD)
+		elif newly_cleared and wave % book.PER_GENERATION == 0:
+			reward_line("Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation(),Color.GOLD)
 		save_game()
 	refresh()
 
@@ -1754,37 +2067,116 @@ func toggle_shiny():
 		return
 	var p = team[0]
 	equip(p.id,0,not p.shiny,p.level,p.xp,p.stone)
+	for key in ["uid","iv","potential","move_style"]:
+		if p.has(key):
+			team[0][key] = p[key]
+	apply_stats(team[0])
 	save_game()
 	refresh()
 
 func save_game():
-	var f = FileAccess.open("user://progress.json",FileAccess.WRITE)
+	sync_party()
+	var f = FileAccess.open(save_path,FileAccess.WRITE)
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
+		f.store_string(JSON.stringify({"version":5,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+
+func build_key(key: int):
+	if not plots.editing:
+		plots.editing = true
+		plots.choose(0)
+	elif key in [KEY_B,KEY_ESCAPE]:
+		plots.editing = false
+		plots.redraw()
+		notice = ""
+	elif key in [KEY_1,KEY_2,KEY_3]:
+		plots.choose([KEY_1,KEY_2,KEY_3].find(key))
+	elif key in [KEY_LEFT,KEY_RIGHT]:
+		plots.plot = posmod(plots.plot+(1 if key == KEY_RIGHT else -1),plots.PLOTS.size())
+		plots.redraw()
+	elif key == KEY_R:
+		plots.turns = (plots.turns+1)%4
+		plots.redraw()
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
+		notice = plots.commit(key == KEY_U)
+	build_help.visible = plots.editing
+	camp_hint.visible = not plots.editing
+	for station in stations:
+		station.label.visible = not plots.editing
+	if plots.editing:
+		build_help.text = "1 Garden    2 Training yard    3 Windmill     |     ← → Plot    R Rotate    Esc Cancel\n" + plots.prompt()
+		if key not in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
+			notice = "Building preview   •   Plot %d of 6" % (plots.plot+1)
+	refresh()
+
+func dodge(direction: Vector3):
+	if not active or enemies.is_empty() or dash_cd > 0:
+		return
+	var p = team[controlled]
+	if p.hp <= 0:
+		return
+	for enemy in enemies:
+		if enemy.hp <= 0 or enemy.ailment == "freeze" or enemy.windup <= 0 or enemy.windup > 0.18:
+			continue
+		if enemy.zone.contains_point(p.node.position):
+			perfect_feedback = 0.95
+			cooldown = 0.0
+			attack_cd = 0.0
+			pulse(p.node.position,Color.AQUAMARINE)
+			play_sound("special")
+			break
+	if direction == Vector3.ZERO:
+		direction = -p.node.transform.basis.z
+	p.node.position += direction.normalized()*3.0
+	clamp_position(p.node)
+	dash_cd = 1.2-0.1*plots.level(2)
+	invulnerable = maxf(invulnerable,0.35)
+	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if gallery.visible:
+		if not event is InputEventKey:
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			gallery.handle_key(event.physical_keycode)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
+		open_gallery()
+		get_viewport().set_input_as_handled()
+		return
 	if search_box and search_box.has_focus():
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			search_box.release_focus()
+			toggle_collection()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if collection_open:
+			if event.physical_keycode in [KEY_ESCAPE,KEY_C]:
+				toggle_collection()
+				get_viewport().set_input_as_handled()
+			return
+		if not active and not collection_open and (plots.editing or event.physical_keycode == KEY_B):
+			get_viewport().set_input_as_handled()
+			build_key(event.physical_keycode)
+			return
 		match event.physical_keycode:
+			KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+				if not active and not collection_open:
+					book.select(1 if event.physical_keycode == KEY_BRACKETRIGHT else -1)
+					notice = ""
+					refresh()
 			KEY_E: interact_camp()
-			KEY_SPACE: strike()
+			KEY_C: toggle_collection()
+			KEY_SPACE:
+				if active:
+					get_viewport().set_input_as_handled()
+					strike()
 			KEY_Q: blast()
 			KEY_TAB: switch_fighter()
-			KEY_SHIFT:
-				if active and dash_cd <= 0:
-					var p = team[controlled]
-					var direction = movement()
-					if direction == Vector3.ZERO:
-						direction = -p.node.transform.basis.z
-					p.node.position += direction * 3.0
-					clamp_position(p.node)
-					dash_cd = 1.2
-					invulnerable = 0.35
-					pulse(p.node.position,Color.WHITE)
+			KEY_SHIFT: dodge(movement())
 
 func movement() -> Vector3:
 	return Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
@@ -1806,28 +2198,69 @@ func animate_toys(delta: float):
 			visual.name = "WobbleVisual"
 			n.add_child(visual)
 			for child in n.get_children():
-				if child is Node3D and child != visual and not child is Label3D:
+				if child is Node3D and child != visual and child != p.get("chest") and not child is Label3D:
 					child.reparent(visual,false)
 		var phase = animation_clock*10.0+float(p.id)
 		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z,target,minf(1.0,delta*18.0))
+		p.recoil = maxf(0.0,p.get("recoil",0.0)-delta)
+		p.swing = maxf(0.0,p.get("swing",0.0)-delta)
+		var squash = sin(PI*p.recoil/0.18)
+		visual.scale = Vector3(1+0.12*squash,1-0.21*squash,1+0.12*squash)
+		visual.rotation.x = -0.32*sin(PI*p.swing/0.2)+0.16*squash
 		visual.position.y = absf(sin(visual.rotation.z))*0.32
 
+func update_battle_hud():
+	dash_hint.visible = active and not enemies.is_empty()
+	if dash_hint.visible:
+		dash_hint.text = "SHIFT   Dodge ready" if dash_cd <= 0 else "SHIFT   %.1fs" % dash_cd
+		dash_hint.modulate = Color("#9bffdb") if dash_cd <= 0 else Color.WHITE
+		if perfect_feedback > 0:
+			dash_hint.text = "Perfect dodge!   Q ready" if cooldown <= 0 else "Perfect dodge!"
+			dash_hint.modulate = Color("#85ffdf")
+		if invulnerable > 0 and perfect_feedback <= 0:
+			dash_hint.text = "Protected   %.1fs" % invulnerable
+		dash_hint.text += "   •   %.1fs" % book.elapsed
+	# The boss spawns first and enemy removals preserve array order.
+	boss_meter.visible = active and not enemies.is_empty() and enemies[0].boss
+	if boss_meter.visible:
+		var boss = enemies[0]
+		boss_meter.max_value = boss.max_hp
+		boss_meter.value = maxf(0,boss.hp)
+		var action = str(boss.role).to_upper()
+		var warning = "   •   %s  %.1fs" % [action,boss.windup] if boss.windup > 0 else ""
+		var phase = "FURY" if boss.hp <= boss.max_hp*0.5 else "BOSS"
+		boss_caption.text = phase + "   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
+
 func _process(delta):
+	if gallery.visible:
+		return
+	update_battle_hud()
 	animate_toys(delta)
 	update_effects(delta)
 	cooldown = maxf(0,cooldown-delta)
 	attack_cd = maxf(0,attack_cd-delta)
 	dash_cd = maxf(0,dash_cd-delta)
+	perfect_feedback = maxf(0,perfect_feedback-delta)
 	invulnerable = maxf(0,invulnerable-delta)
 	if special_bar:
 		special_bar.max_value = [3.0,2.0,5.0][int(team[controlled].get("move_style",0))]
 		special_bar.value = special_bar.max_value-cooldown
+	ui.tick()
 	if not active:
-		camp_walk(delta)
+		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
+		camera_rig.look_at(Vector3.ZERO)
+		if not plots.editing and not collection_open:
+			camp_walk(delta)
 		return
-	timer += delta
 	var lead = team[controlled]
+	credit_loot(loot.tick(delta,lead.node.position,enemies.is_empty()))
+	if enemies.is_empty():
+		if loot.pending.is_empty():
+			finish_room()
+		return
+	book.elapsed += delta
+	timer += delta
 	var focus: Vector3 = lead.node.position * 0.35
 	camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+focus,minf(1.0,delta*4.0))
 	camera_rig.look_at(focus)
@@ -1836,6 +2269,9 @@ func _process(delta):
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
 		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*individual_factor(lead,"speed")*0.035,4.0,9.0)
 		clamp_position(lead.node)
+	update_attack(delta,Input.is_physical_key_pressed(KEY_SPACE) or attack_button.button_pressed)
+	if enemies.is_empty():
+		return
 	for i in range(team.size()):
 		var p = team[i]
 		if p.hp <= 0 or enemies.is_empty() or (i == controlled and not auto_mode):
@@ -1852,6 +2288,8 @@ func _process(delta):
 			var damage: float = p.attack * defense_factor(target.id)
 			target.hp -= damage
 			damage_popup(destination,damage)
+			p.swing = 0.2
+			impact(target,0.0)
 			pulse(destination,Color.GOLD)
 	follow_formation(delta)
 	for e in enemies:
@@ -1865,38 +2303,70 @@ func _process(delta):
 			e.ailment = ""
 		if e.ailment in ["burn","poison"]:
 			e.hp -= (18+wave*3)*delta
-		if e.ailment == "freeze":
+		if e.hp <= 0 or e.ailment == "freeze":
 			continue
 		var distance = e.node.position.distance_to(target.node.position)
+		if distance > 0.05 and e.windup <= 0:
+			var offset: Vector3 = target.node.position-e.node.position
+			e.node.rotation.y = lerp_angle(e.node.rotation.y,atan2(-offset.x,-offset.z),minf(1.0,delta*12.0))
 		e.attack_wait = maxf(0,e.attack_wait-delta)
 		if e.windup > 0:
 			e.windup -= delta
+			e.zone.progress(e.windup)
 			if e.windup <= 0:
-				if distance < 2.5 and invulnerable <= 0:
+				if e.role == "rush":
+					e.node.position = e.endpoint
+				pulse(e.zone.position,Color.ORANGE_RED)
+				var hit = e.zone.contains_point(target.node.position)
+				e.zone.queue_free()
+				e.zone = null
+				if hit and invulnerable <= 0:
 					var damage: float = (35+wave*8)*(3 if e.boss else 1)
 					if e.boss:
 						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
 					else:
 						damage *= defense_factor(target.id)/individual_factor(target,"defense")
 					target.hp = maxf(0,target.hp-damage)
+					invulnerable = 0.38
+					impact(target,0.13 if e.boss else 0.075)
+					damage_popup(target.node.position,damage)
 					pulse(target.node.position,Color.RED)
-				e.attack_wait = 1.2
-		elif distance > 1.4:
-			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0)*(0.45 if e.ailment == "paralysis" else 1.0))
+					refresh()
+				e.attack_wait = 2.1 if e.role == "lob" else 1.2
+				if e.boss:
+					e.step = (e.step+1)%BOSS_MOVES[biome].size()
+					e.role = BOSS_MOVES[biome][e.step]
+					if e.hp <= e.max_hp*0.5:
+						e.attack_wait = 0.65
+		elif distance > float({"bite":1.4,"flank":1.4,"rush":5.5,"lob":8.0,"slam":2.6,"ring":5.7,"cross":24.0}[e.role]):
+			var goal: Vector3 = target.node.position
+			if e.role == "flank" and distance > 3.0:
+				var approach: Vector3 = e.node.position.direction_to(goal)
+				goal += Vector3(-approach.z,0,approach.x)*minf(3.5,distance*0.65)
+			e.node.position = e.node.position.move_toward(goal,delta*e.speed*(0.45 if e.ailment == "paralysis" else 1.0))
+			clamp_position(e.node)
 		elif e.attack_wait <= 0:
-			e.windup = 0.65 if e.boss else 0.4
-			pulse(e.node.position,Color.ORANGE_RED)
+			e.zone = preload("res://attack_zone.gd").new()
+			add_child(e.zone)
+			e.endpoint = e.zone.arm(e.node.position,target.node.position,e.role)
+			e.windup = e.zone.duration
 	if lead.hp <= 0:
 		switch_fighter()
 		if team[controlled].hp <= 0:
 			for e in enemies:
+				if is_instance_valid(e.zone):
+					e.zone.queue_free()
 				e.node.queue_free()
 			enemies.clear()
+			reset_chain()
+			credit_loot(loot.bank_all())
 			active = false
-			wave = maxi(0,wave-1)
-			notice = "Team defeated. Retry expedition."
+			wave = book.cleared
+			save_game()
+			notice = "Team defeated. Loot and recruits kept."
 			refresh()
 			return
-	if timer >= 0.7:
-		timer = 0
+	if timer >= 0.7 or enemies.any(func(enemy): return enemy.hp <= 0):
+		if timer >= 0.7:
+			timer = 0
 		cleanup()

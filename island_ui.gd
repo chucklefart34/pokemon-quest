@@ -1,0 +1,418 @@
+extends Control
+
+const INK = Color("#14283b")
+const NAVY = Color("#203d53")
+const SLATE = Color("#33556c")
+const CREAM = Color("#fff8e7")
+const MUTED = Color("#b9d3d9")
+const MINT = Color("#70e4bd")
+const GOLD = Color("#ffd16b")
+const CORAL = Color("#ff846e")
+const SKY = Color("#85cefa")
+var g
+var charge: ProgressBar
+var top = Control.new()
+var dock = Control.new()
+var home = Control.new()
+var fight = Control.new()
+var construction = Control.new()
+var overlay = ColorRect.new()
+var pages = []
+var tabs = []
+var card_names = []
+var card_info = []
+var bars = []
+var resources = []
+var step_marks = []
+var menu_note: Label
+var context: Label
+var summary: Label
+var detail: Label
+var roster_note: Label
+var room_info: Label
+var build_buttons = []
+var previous: Button
+var following: Button
+var dodge_button: Button
+var choice = 0
+var guide: Label
+var portrait: TextureRect
+var preview_key = ""
+var stew_target: Label
+
+func box(color: Color, radius = 12, border = Color.TRANSPARENT, depth = 0) -> StyleBoxFlat:
+	var style = StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	style.border_color = border
+	style.set_border_width_all(2 if border.a > 0 else 0)
+	style.shadow_size = depth
+	style.shadow_offset = Vector2(0,3)
+	style.shadow_color = Color(0.03,0.08,0.14,0.24)
+	return style
+
+func put(parent, item, x, y, w, h):
+	parent.add_child(item)
+	item.position = Vector2(x,y)
+	item.size = Vector2(w,h)
+	if item is Label or item is Panel or item is ProgressBar or item.get_class() == "Control":
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return item
+
+func plate(parent,x,y,w,h,color = INK):
+	var node = put(parent,Panel.new(),x,y,w,h)
+	node.add_theme_stylebox_override("panel",box(color,15,Color.TRANSPARENT,4))
+	return node
+
+func label(parent, value, x,y,w,h, font_size = 16, tint = CREAM, centered = false):
+	var node = put(parent,Label.new(),x,y,w,h)
+	node.add_theme_font_size_override("font_size",font_size)
+	node.add_theme_color_override("font_color",tint)
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT
+	node.clip_text = true
+	node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	node.text = value
+	return node
+
+func paint(button, tint):
+	var fg = INK if tint.get_luminance() > 0.38 else CREAM
+	for state in ["normal","pressed","hover","disabled","hover_pressed"]:
+		var shade = tint
+		if state == "hover":
+			shade = tint.lightened(0.11)
+		elif state in ["pressed","hover_pressed"]:
+			shade = tint.darkened(0.12)
+		elif state == "disabled":
+			shade = NAVY
+		button.add_theme_stylebox_override(state,box(shade,10))
+		button.add_theme_color_override("font_"+state+"_color",MUTED if state == "disabled" else fg)
+	button.add_theme_color_override("font_color",fg)
+	button.add_theme_color_override("font_focus_color",fg)
+
+func action(parent,value,x,y,w,h,fn,tint = SLATE):
+	var button = put(parent,Button.new(),x,y,w,h)
+	button.focus_mode = Control.FOCUS_NONE
+	button.clip_text = true
+	button.text = value
+	button.add_theme_font_size_override("font_size",16)
+	paint(button,tint)
+	if fn.is_valid():
+		button.pressed.connect(fn)
+	return button
+
+func meter(parent,x,y,w,h,tint):
+	var bar = ProgressBar.new()
+	bar.show_percentage = false
+	put(parent,bar,x,y,w,h)
+	bar.add_theme_stylebox_override("background",box(Color("#0c1d30"),5))
+	bar.add_theme_stylebox_override("fill",box(tint,5))
+	return bar
+
+func options(parent,x,y,w,items):
+	var field = OptionButton.new()
+	field.fit_to_longest_item = false
+	put(parent,field,x,y,w,38)
+	field.clip_text = true
+	paint(field,SLATE)
+	field.add_theme_constant_override("h_separation",9)
+	for item in items:
+		field.add_item(item)
+	return field
+
+func mount(game):
+	g = game
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = Theme.new()
+	theme.default_font_size = 16
+	theme.set_color("font_color","Label",CREAM)
+	theme.set_color("font_color","CheckButton",CREAM)
+	theme.set_color("font_color","LineEdit",CREAM)
+	theme.set_color("font_placeholder_color","LineEdit",MUTED)
+	var input = box(SLATE,10)
+	input.content_margin_left = 12
+	theme.set_stylebox("normal","LineEdit",input)
+	build_header()
+	build_dock()
+	build_editor()
+	build_box()
+	add_child(g.gallery)
+
+func build_header():
+	put(self,top,0,0,1152,720)
+	plate(top,18,16,474,76)
+	context = label(top,"",36,23,420,21,13,MINT)
+	put(top,g.stage_label,36,44,450,36)
+	g.stage_label.add_theme_font_size_override("font_size",21)
+	g.stage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	room_info = label(top,"",36,44,322,35,19)
+	for i in range(3):
+		var mark = put(top,ColorRect.new(),368+35*i,57,29,8)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		step_marks.append(mark)
+	var colors = [CORAL,SKY,GOLD,MINT]
+	for i in range(4):
+		var x = 536+150*i
+		plate(top,x,16,144,63)
+		var icon = preload("res://resource_icon.gd").new()
+		icon.kind = i
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		put(top,icon,x+9,34,28,28)
+		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i])
+		resources.append(label(top,"",x+42,39,100,33,18))
+	put(top,g.dash_hint,27,96,395,30)
+	g.dash_hint.add_theme_color_override("font_outline_color",INK)
+	g.dash_hint.add_theme_constant_override("outline_size",5)
+	g.dash_hint.hide()
+	put(top,g.boss_meter,388,102,376,30)
+	g.boss_meter.show_percentage = false
+	g.boss_meter.add_theme_stylebox_override("background",box(INK,10))
+	g.boss_meter.add_theme_stylebox_override("fill",box(Color("#c64a47"),10))
+	put(g.boss_meter,g.boss_caption,0,0,376,30)
+	g.boss_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g.boss_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g.boss_caption.add_theme_color_override("font_outline_color",INK)
+	g.boss_caption.add_theme_constant_override("outline_size",4)
+	g.boss_meter.hide()
+	put(top,g.reward_feed,782,93,346,20)
+	g.reward_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func build_dock():
+	put(self,dock,0,0,1152,720)
+	plate(dock,18,562,1116,37,Color("#14283bf5"))
+	g.status = label(dock,"",32,562,1088,37,16,CREAM,true)
+	for i in range(3):
+		var card = action(dock,"",18+i*197,609,189,95,g.select_fighter.bind(i),NAVY)
+		g.team_cards.append(card)
+		card_names.append(label(card,"",12,7,165,26,16))
+		card_info.append(label(card,"",12,35,165,23,14,MUTED))
+		bars.append(meter(card,12,68,165,10,MINT))
+	put(dock,home,612,609,522,95)
+	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
+	following = action(home,"›",48,0,42,42,change_stage.bind(1))
+	action(home,"Team & kitchen",98,0,177,42,g.toggle_collection,MINT)
+	action(home,"Build   B",0,51,131,44,g.build_key.bind(KEY_B))
+	action(home,"Models   V",139,51,136,44,g.open_gallery)
+	action(home,"Expedition   ›",284,0,238,57,g.start_wave,GOLD)
+	summary = label(home,"",284,60,238,32,14,CREAM,true)
+	summary.add_theme_color_override("font_outline_color",INK)
+	summary.add_theme_constant_override("outline_size",5)
+	put(dock,fight,612,609,522,95)
+	g.attack_button = action(fight,"Attack   Space",0,0,151,63,Callable(),GOLD)
+	g.attack_button.button_down.connect(g.strike)
+	g.attack_button.tooltip_text = "Hold Space to chain attacks"
+	g.move_button = action(fight,"Special",159,0,205,63,g.blast,MINT)
+	g.auto_button = action(fight,"Auto",372,0,150,42,g.toggle_auto)
+	dodge_button = action(fight,"Dodge",372,50,150,45,func(): g.dodge(g.movement()))
+	g.special_bar = meter(fight,159,75,205,10,SKY)
+	g.special_bar.max_value = 3
+	charge = meter(fight,0,75,151,10,MINT)
+	fight.hide()
+
+func change_stage(step):
+	g.book.select(step)
+	g.notice = ""
+	g.refresh()
+
+func build_editor():
+	put(self,construction,0,0,1152,720)
+	guide = label(construction,"",18,521,1116,38,17,GOLD,true)
+	guide.add_theme_color_override("font_outline_color",INK)
+	guide.add_theme_constant_override("outline_size",5)
+	plate(construction,18,565,1116,139)
+	put(construction,g.build_help,30,574,1092,56)
+	g.build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g.build_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g.build_help.hide()
+	var keys = [KEY_1,KEY_2,KEY_3,KEY_LEFT,KEY_RIGHT,KEY_R,KEY_U,KEY_ENTER,KEY_ESCAPE]
+	var titles = ["Garden","Yard","Windmill","‹ Plot","Plot ›","Rotate","Upgrade","Place","Close"]
+	for i in range(keys.size()):
+		build_buttons.append(action(construction,titles[i],32+i*122,638,112,48,g.build_key.bind(keys[i]),GOLD if i == 7 else SLATE))
+	construction.hide()
+
+func build_box():
+	put(self,overlay,0,0,1152,720)
+	overlay.color = Color("#091724cf")
+	g.collection_panel = put(overlay,PanelContainer.new(),76,54,1000,612)
+	g.collection_panel.add_theme_stylebox_override("panel",box(INK,22,SLATE,8))
+	var body = Control.new()
+	g.collection_panel.add_child(body)
+	label(body,"Base camp",28,15,248,46,28)
+	action(body,"Close   Esc",840,20,130,39,g.toggle_collection)
+	roster_note = label(body,"",286,25,542,30,16,MINT)
+	plate(body,24,84,327,436,NAVY)
+	label(body,"ACTIVE TEAM",46,103,281,21,14,MINT)
+	g.slot_picker = options(body,46,135,281,[])
+	for i in range(3):
+		g.slot_picker.add_item("Slot %d" % (i+1),i)
+	g.slot_picker.item_selected.connect(func(_i): sync_slot())
+	detail = label(body,"",46,183,281,100,16)
+	label(body,"MOVE STYLE",46,284,281,22,13,MUTED)
+	g.move_picker = options(body,46,310,281,["Balanced move","Quick move","Heavy move"])
+	g.move_picker.item_selected.connect(g.set_move_style)
+	action(body,"+ Stone",46,365,135,40,g.equip_stone)
+	action(body,"− Stone",192,365,135,40,g.remove_stone)
+	action(body,"Heal team   •   3 food",46,417,281,40,g.cook)
+	if g.sandbox_mode:
+		action(body,"Toggle shiny lead",46,467,281,36,g.toggle_shiny)
+	else:
+		label(body,"Choose a slot before equipping.",46,467,281,34,14,MUTED)
+	for i in range(3):
+		tabs.append(action(body,["Recruits","Evolution","Kitchen"][i],374+i*202,84,192,44,switch_page.bind(i)))
+		pages.append(put(body,Control.new(),374,144,596,375))
+	var recruits = pages[0]
+	label(recruits,"SORT RECRUITS",0,0,262,24,13,MUTED)
+	g.sort_picker = options(recruits,0,28,272,["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"])
+	g.shiny_filter = put(recruits,CheckButton.new(),320,28,230,38)
+	g.shiny_filter.text = "Shinies only"
+	g.individual_picker = options(recruits,0,79,596,[])
+	g.individual_picker.item_selected.connect(func(_i): g.show_individual())
+	g.sort_picker.item_selected.connect(func(_i): g.refresh_individuals())
+	g.shiny_filter.toggled.connect(func(_v): g.refresh_individuals())
+	plate(recruits,0,131,596,116,NAVY)
+	portrait = TextureRect.new()
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	put(recruits,portrait,6,134,122,110)
+	g.stat_details = label(recruits,"",144,137,441,102,17)
+	action(recruits,"Lock / unlock",0,262,290,44,g.lock_recruit)
+	action(recruits,"Train with duplicate",302,262,294,44,g.train_recruit,CORAL).tooltip_text = "Consumes one unlocked, non-shiny duplicate for 150 XP."
+	action(recruits,"Equip in selected slot",0,320,596,52,g.equip_individual,MINT)
+	var evolution = pages[1]
+	label(evolution,"SPECIES SEARCH",0,0,260,24,13,MUTED)
+	g.search_box = put(evolution,LineEdit.new(),0,32,324,44)
+	g.search_box.placeholder_text = "Search name or number"
+	g.search_box.text_changed.connect(func(_v): g.populate_picker())
+	var owned = put(evolution,CheckButton.new(),352,32,244,44)
+	owned.text = "Owned only"
+	owned.toggled.connect(filter_owned)
+	g.picker = options(evolution,0,93,596,[])
+	plate(evolution,0,147,596,101,NAVY)
+	label(evolution,"Choose an evolution for the selected teammate.\nRequires level 16 and an unlocked generation.\nYour choice also sets the target for Species stew.",17,151,562,93,16)
+	action(evolution,"Evolve selected teammate",0,263,596,50,g.evolve,GOLD)
+	if g.sandbox_mode:
+		action(evolution,"Equip species for testing",0,324,596,44,g.equip_selected)
+	var kitchen = pages[2]
+	label(kitchen,"CHOOSE A RECIPE",0,0,350,24,13,MUTED)
+	g.recipe_picker = options(kitchen,0,31,596,["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Legendary Fruit Feast"])
+	g.recipe_picker.item_selected.connect(func(_i): g.update_recipe_cost())
+	stew_target = label(kitchen,"",0,327,595,38,15,MUTED,true)
+	plate(kitchen,0,89,596,151,NAVY)
+	label(kitchen,"Regular recipes use 5 food to attract a recruit.\nChoose a stew target in the Evolution tab.\n\nA Legendary Fruit Feast guarantees one legendary.\nEarn one fruit per complete raid after Gen 9.",18,96,560,137,17)
+	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
+	menu_note = label(body,"",26,536,942,52,17,GOLD,true)
+	switch_page(0)
+	g.collection_panel.hide()
+	overlay.hide()
+
+func filter_owned(enabled):
+	g.owned_only = enabled
+	g.populate_picker()
+
+func switch_page(index):
+	choice = index
+	for i in range(3):
+		pages[i].visible = i == index
+		paint(tabs[i],MINT if i == index else NAVY)
+
+	if g.collection_open:
+		show_preview()
+		update_target()
+
+func update_target():
+	var id = g.picker.get_selected_id()
+	var species = g.dex.get_species(id)
+	var eligible = not species.is_empty() and not g.restricted_species(species) and int(species.get("generation",1)) <= g.book.unlocked_generation()
+	stew_target.text = "Species stew target   •   "+str(species.name) if eligible else "Species stew   •   Random unlocked species"
+
+func show_preview():
+	if not g.collection_open or choice != 0 or g.individual_picker.selected < 0:
+		if not preview_key.is_empty():
+			g.gallery.close()
+			preview_key = ""
+		portrait.hide()
+		return
+	var entry = g.captures[g.individual_picker.get_selected_id()]
+	var key = str(entry.id)+"-"+str(entry.shiny)
+	if key == preview_key:
+		return
+	preview_key = key
+	g.gallery.open([int(entry.id)],int(entry.id),entry.shiny,g.make_model,g.dex)
+	g.gallery.hide()
+	portrait.texture = g.gallery.stage.get_texture()
+	portrait.show()
+
+func sync_slot():
+	if g.team.is_empty():
+		return
+	var member = g.team[maxi(0,g.slot_picker.selected)]
+	g.move_picker.select(int(member.get("move_style",0)))
+	detail.text = "Level %d    •    %s\nHP %d / %d    ATK %d\n%d Power Stones equipped" % [member.level,g.Training.progress(member),member.hp,member.max_hp,member.attack,member.stone]
+
+func redraw():
+	var building = g.plots.editing
+	overlay.visible = g.collection_open
+	show_preview()
+	g.collection_panel.visible = g.collection_open
+	dock.visible = not building
+	construction.visible = building
+	if building:
+		guide.text = g.notice
+	home.visible = not g.active
+	fight.visible = g.active
+	previous.disabled = g.book.selected <= 1
+	following.disabled = g.book.selected >= g.book.limit()
+	summary.text = g.book.summary()
+	context.text = "CAMP   /   BUILD" if building else ("TEST CAMP" if g.sandbox_mode else "BASE CAMP")
+	g.stage_label.visible = not g.active
+	g.stage_label.text = g.book.stage_name(g.book.selected) if not building else "Choose a plot"
+	room_info.visible = g.active
+	if g.active:
+		context.text = g.book.stage_name(g.wave).to_upper()
+		room_info.text = "%s   •   %d foes" % [g.biome_names[g.biome],g.enemies.size()]
+	for i in range(3):
+		step_marks[i].visible = g.active
+		step_marks[i].color = MINT if i < g.room-1 else (GOLD if i == g.room-1 else SLATE)
+		if building:
+			paint(build_buttons[i],MINT if i == g.plots.selected else SLATE)
+	var counts = [str(g.food),str(g.stones),str(g.book.fruits),"%d / 1025" % g.roster.size()]
+	for i in range(4):
+		resources[i].text = counts[i]
+	charge.max_value = 0.35
+	for i in range(3):
+		var member = g.team[i]
+		var species = str(g.dex.get_species(member.id).get("name","Visitor"))
+		var card = g.team_cards[i]
+		card_names[i].text = ("★ " if member.shiny else "") + species
+		card_names[i].add_theme_color_override("font_color",GOLD if member.shiny else CREAM)
+		card_info[i].text = "Lv.%d   •   %s" % [member.level,("%d / %d HP" % [member.hp,member.max_hp]) if g.active else g.Training.progress(member)]
+		bars[i].max_value = member.max_hp
+		bars[i].value = member.hp
+		card.add_theme_stylebox_override("normal",box(NAVY,12,MINT if i == g.controlled else SLATE,3))
+		card.modulate = Color.WHITE if member.hp > 0 or not g.active else Color("#98a5ac")
+		card.tooltip_text = "%s   •   %d HP   •   %d attack" % [species,member.hp,member.attack]
+		g.slot_picker.set_item_text(i,"%d   %s" % [i+1,species])
+	g.status.text = g.notice if not g.notice.is_empty() else "WASD   Move       E   Interact       [  ]   Choose dungeon"
+	g.status.tooltip_text = g.status.text
+	g.auto_button.text = "Auto on" if g.auto_mode else "Auto off"
+	g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
+	if g.collection_open:
+		sync_slot()
+		roster_note.text = "%d recruits    •    %d shiny    •    %d food    •    %d stones    •    %d fruit" % [g.captures.size(),g.shiny_count,g.food,g.stones,g.book.fruits]
+		menu_note.text = g.notice if not g.notice.is_empty() else "Select a team slot on the left to manage your party."
+		menu_note.tooltip_text = menu_note.text
+
+func tick():
+	if g.collection_open and not preview_key.is_empty() and is_instance_valid(g.gallery.display):
+		g.gallery.display.rotation.y = PI+sin(g.animation_clock*1.2)*0.58
+	if not g.active:
+		return
+	charge.value = maxf(0.0,0.35-g.attack_cd)
+	dodge_button.text = "Dodge   Shift" if g.dash_cd <= 0 else "Dodge   %.1f" % g.dash_cd
+	dodge_button.disabled = g.dash_cd > 0
+	if g.cooldown > 0:
+		g.move_button.text = "Charging   %.1fs" % g.cooldown
+	elif g.move_button.text.begins_with("Charging"):
+		g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
