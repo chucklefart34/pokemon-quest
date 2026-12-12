@@ -264,8 +264,8 @@ func build_box():
 		action(body,"Toggle shiny lead",46,467,281,36,g.toggle_shiny)
 	else:
 		label(body,"Choose a slot before equipping.",46,467,281,34,14,MUTED)
-	for i in range(5):
-		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones","Mix fruit"][i],374+i*120,84,115,44,switch_page.bind(i)))
+	for i in range(6):
+		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones","Mix fruit","Settings"][i],374+i*100,84,96,44,switch_page.bind(i)))
 		pages.append(put(body,Control.new(),374,144,596,375))
 	var recruits = pages[0]
 	label(recruits,"SORT RECRUITS",0,0,262,24,13,MUTED)
@@ -300,6 +300,12 @@ func build_box():
 	action(evolution,"Evolve selected teammate",0,263,596,50,g.evolve,GOLD)
 	if g.sandbox_mode:
 		action(evolution,"Equip species for testing",0,324,596,44,g.equip_selected)
+	var settings = pages[5]
+	plate(settings,0,0,596,190,NAVY)
+	label(settings,"MODEL EDGES",22,14,540,28,15,MINT)
+	label(settings,"Choose the finish for your team, encounters and previews.\nFaces stay flat and eyes stay square.",22,48,556,60,16)
+	soft = action(settings,"Rounded",22,120,270,50,g.set_edges.bind(true))
+	sharp = action(settings,"Sharp",304,120,270,50,g.set_edges.bind(false))
 	var mixing = pages[4]
 	label(mixing,"FRUIT BASKET    /    Tap a flavor to add one",0,0,594,28,15,MINT)
 	for i in range(5):
@@ -339,6 +345,8 @@ func build_box():
 	g.collection_panel.hide()
 	overlay.hide()
 
+var soft: Button
+var sharp: Button
 var camp_tools = Control.new()
 var fruit_keys = []
 var portions = []
@@ -426,12 +434,15 @@ func show_preview():
 	if key == preview_key:
 		return
 	preview_key = key
+	g.gallery.beveled = g.rounded_edges
 	g.gallery.open([int(entry.id)],int(entry.id),entry.shiny,g.make_model,g.dex)
 	g.gallery.hide()
 	portrait.texture = g.gallery.stage.get_texture()
 	portrait.show()
 
 func sync_slot():
+	paint(soft,MINT if g.rounded_edges else SLATE)
+	paint(sharp,SLATE if g.rounded_edges else MINT)
 	if choice == 4:
 		show_mix()
 	if g.team.is_empty():
