@@ -17,6 +17,9 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var camp: Node3D
+var camp_hint: Label3D
+var stations: Array[Dictionary] = []
 var special_bar: ProgressBar
 var invulnerable = 0.0
 var camp_controls: Array[Control] = []
@@ -149,8 +152,60 @@ func _ready():
 		panel.add_child(b)
 		camp_controls.append(b)
 	load_game()
+	create_camp()
 	populate_picker()
 	refresh()
+
+func create_camp():
+	camp = Node3D.new()
+	add_child(camp)
+	for entry in [["Cooking pot",Vector3(-5,0,1),Color.SADDLE_BROWN],["Training stone",Vector3(5,0,1),Color.SLATE_GRAY],["Expedition gate",Vector3(0,0,-5),Color.GOLD]]:
+		var station = Node3D.new()
+		camp.add_child(station)
+		station.position = entry[1]
+		cube(station,Vector3(0,0.55,0),Vector3(1.8,1.1,1.8),entry[2])
+		cube(station,Vector3(0,1.2,0),Vector3(1.4,0.3,1.4),entry[2].lightened(0.35))
+		var label = Label3D.new()
+		label.text = entry[0]
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.font_size = 42
+		station.add_child(label)
+		label.position.y = 2.2
+		stations.append({"node":station,"name":entry[0]})
+	camp_hint = Label3D.new()
+	camp_hint.text = "WASD to explore | E to interact"
+	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	camp_hint.font_size = 40
+	camp.add_child(camp_hint)
+	camp_hint.position = Vector3(0,2,3)
+
+func interact_camp():
+	if active:
+		return
+	for station in stations:
+		if team[controlled].node.position.distance_to(station.node.position) < 2.8:
+			match station.name:
+				"Cooking pot": recruit()
+				"Training stone": equip_stone()
+				"Expedition gate": start_wave()
+			return
+	notice = "Move closer to a camp station."
+	refresh()
+
+func camp_walk(delta: float):
+	var p = team[controlled]
+	var direction = movement()
+	if direction != Vector3.ZERO and not search_box.has_focus():
+		p.node.look_at(p.node.position+direction,Vector3.UP)
+		p.node.position += direction*delta*5.0
+		clamp_position(p.node)
+	for i in range(team.size()):
+		if i == controlled:
+			continue
+		var follower = team[i].node
+		var target: Vector3 = p.node.position+Vector3((i-controlled)*1.4,0,1.5)
+		if follower.position.distance_to(target)>0.5:
+			follower.position = follower.position.move_toward(target,delta*3.5)
 
 func build_terrain():
 	for child in terrain.get_children():
@@ -201,12 +256,43 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	add_child(n)
 	n.position = pos
 	var c = Color.from_hsv(fmod(id*0.6180339 + (0.3 if is_shiny else 0.0),1.0),0.65,0.9)
+	if id in [1,4,7,25,133]:
+		starter_model(n,id,is_shiny)
+		return n
 	cube(n,Vector3(0,0.6,0),Vector3(0.9,0.9,1.1),c)
 	cube(n,Vector3(0,1.2,-0.35),Vector3(0.7,0.65,0.7),c)
 	for side in [-1,1]:
 		cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
 		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
 	return n
+
+func starter_model(n: Node3D,id: int,rare: bool):
+	var colors = {1:Color.MEDIUM_AQUAMARINE,4:Color.CORAL,7:Color.SKY_BLUE,25:Color.GOLD,133:Color.SADDLE_BROWN}
+	var c: Color = colors[id]
+	if rare:
+		c = c.lightened(0.25) if id != 133 else Color.SILVER
+	cube(n,Vector3(0,0.55,0.1),Vector3(0.85,0.8,1.0),c)
+	cube(n,Vector3(0,1.1,-0.4),Vector3(0.85,0.75,0.75),c)
+	for side in [-1,1]:
+		cube(n,Vector3(side*0.24,1.2,-0.79),Vector3(0.13,0.15,0.06),Color.BLACK)
+		cube(n,Vector3(side*0.3,0.17,0),Vector3(0.3,0.34,0.5),c)
+	match id:
+		1:
+			cube(n,Vector3(0,1.15,0.45),Vector3(0.85,0.9,0.85),Color.FOREST_GREEN)
+			cube(n,Vector3(0,1.65,0.45),Vector3(0.4,0.35,0.4),Color.GREEN)
+		4:
+			cube(n,Vector3(0,0.65,0.9),Vector3(0.28,0.3,0.85),c)
+			cube(n,Vector3(0,0.9,1.3),Vector3(0.3,0.55,0.3),Color.ORANGE_RED)
+		7:
+			cube(n,Vector3(0,0.8,0.55),Vector3(0.95,0.95,0.6),Color.SADDLE_BROWN)
+		25,133:
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.32,1.8,-0.4),Vector3(0.22,0.85,0.25),c)
+				if id == 25:
+					cube(n,Vector3(side*0.36,1.0,-0.79),Vector3(0.17,0.17,0.06),Color.RED)
+			cube(n,Vector3(0,0.9,0.95),Vector3(0.35,0.75,0.55),c)
+			if id == 133:
+				cube(n,Vector3(0,0.8,-0.25),Vector3(1.0,0.35,0.8),Color.WHEAT)
 
 func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, stone: int = 0):
 	var stats = dex.battle_stats(id)
@@ -301,6 +387,8 @@ func load_game():
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 
 func refresh():
+	if camp:
+		camp.visible = not active
 	for control in camp_controls:
 		control.visible = not active
 	if health_bar and not team.is_empty():
@@ -469,6 +557,7 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_E: interact_camp()
 			KEY_SPACE: strike()
 			KEY_Q: blast()
 			KEY_TAB: switch_fighter()
@@ -500,6 +589,7 @@ func _process(delta):
 	if special_bar:
 		special_bar.value = 3.0-cooldown
 	if not active:
+		camp_walk(delta)
 		return
 	timer += delta
 	var lead = team[controlled]
