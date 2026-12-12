@@ -35,6 +35,8 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var plots = preload("res://camp_plots.gd").new()
+var build_help = Label.new()
 var camp: Node3D
 var camp_hint: Label3D
 var stations: Array[Dictionary] = []
@@ -241,6 +243,15 @@ func _ready():
 	dash_hint.add_theme_color_override("font_outline_color",Color("#173444"))
 	dash_hint.add_theme_constant_override("outline_size",5)
 	dash_hint.hide()
+	root.add_child(build_help)
+	build_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	build_help.offset_top = 79
+	build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	build_help.add_theme_font_size_override("font_size",18)
+	build_help.add_theme_color_override("font_color",Color.WHITE)
+	build_help.add_theme_color_override("font_outline_color",Color("#1a3240"))
+	build_help.add_theme_constant_override("outline_size",6)
+	build_help.hide()
 	var footer = PanelContainer.new()
 	root.add_child(footer)
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -358,6 +369,7 @@ func _ready():
 			var starter = [1,4,7][i]
 			roster[starter] = true
 			equip(starter,i,false)
+	create_camp()
 	load_game()
 	if not sandbox_mode and not FileAccess.file_exists(save_path):
 		for member in team:
@@ -366,7 +378,6 @@ func _ready():
 		save_game()
 	sync_party()
 	refresh_individuals()
-	create_camp()
 	populate_picker()
 	refresh()
 
@@ -542,7 +553,7 @@ func equip_individual():
 	refresh()
 
 func toggle_collection():
-	if active:
+	if active or plots.editing:
 		return
 	refresh_individuals()
 	collection_open = not collection_open
@@ -556,6 +567,8 @@ func select_fighter(i: int):
 func create_camp():
 	camp = Node3D.new()
 	add_child(camp)
+	plots.host_game = self
+	camp.add_child(plots)
 	for entry in [["Cooking pot",Vector3(-5,0,1),Color.SADDLE_BROWN],["Training stone",Vector3(5,0,1),Color.SLATE_GRAY],["Expedition gate",Vector3(0,0,-5),Color.GOLD]]:
 		var station = Node3D.new()
 		camp.add_child(station)
@@ -568,9 +581,9 @@ func create_camp():
 		label.font_size = 42
 		station.add_child(label)
 		label.position.y = 2.2
-		stations.append({"node":station,"name":entry[0]})
+		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
-	camp_hint.text = "WASD to explore | E to interact"
+	camp_hint.text = "WASD move   E interact   B build"
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
 	camp.add_child(camp_hint)
@@ -1572,9 +1585,12 @@ func evolve():
 	save_game()
 	refresh()
 
+func clear_xp() -> int:
+	return 50 + wave*15 + 15*plots.level(1)
+
 func award_xp():
 	for p in team:
-		p.xp += 50 + wave*15
+		p.xp += clear_xp()
 		while p.level < 100 and p.xp >= p.level*30:
 			p.xp -= p.level*30
 			p.level += 1
@@ -1635,6 +1651,7 @@ func load_game():
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
 	recipe_book = d.get("recipes",{})
+	plots.restore(d.get("buildings",{}))
 	next_uid = maxi(1,int(d.get("next_uid",1)))
 	for entry in d.get("captures",[]):
 		if not entry.has("uid"):
@@ -1684,7 +1701,7 @@ func refresh():
 	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
-	if active:
+	if active or plots.editing:
 		return
 	wave += 1
 	run_food = 0
@@ -1896,6 +1913,8 @@ func cleanup():
 	if enemies.is_empty() and active:
 		if room == 3:
 			loot.scatter(Vector3(0,0,-1),1,true)
+			if plots.level(0) > 0:
+				loot.scatter(Vector3(1,0,-1),3*plots.level(0))
 		notice = "Gathering rewards…"
 	refresh()
 
@@ -1909,7 +1928,7 @@ func finish_room():
 			return
 		active = false
 		award_xp()
-		notice = "Clear! +%d food   +1 stone   +%d XP   %d recruits" % [run_food,50+wave*15,run_recruits]
+		notice = "Clear! +%d food   +1 stone   +%d XP   %d recruits" % [run_food,clear_xp(),run_recruits]
 		save_game()
 	refresh()
 
@@ -1941,12 +1960,44 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":2,"next_uid":next_uid,"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":3,"buildings":plots.records,"next_uid":next_uid,"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+
+func build_key(key: int):
+	if not plots.editing:
+		plots.editing = true
+		plots.choose(0)
+	elif key in [KEY_B,KEY_ESCAPE]:
+		plots.editing = false
+		plots.redraw()
+		notice = ""
+	elif key in [KEY_1,KEY_2,KEY_3]:
+		plots.choose([KEY_1,KEY_2,KEY_3].find(key))
+	elif key in [KEY_LEFT,KEY_RIGHT]:
+		plots.plot = posmod(plots.plot+(1 if key == KEY_RIGHT else -1),plots.PLOTS.size())
+		plots.redraw()
+	elif key == KEY_R:
+		plots.turns = (plots.turns+1)%4
+		plots.redraw()
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
+		notice = plots.commit(key == KEY_U)
+	build_help.visible = plots.editing
+	camp_hint.visible = not plots.editing
+	for station in stations:
+		station.label.visible = not plots.editing
+	if plots.editing:
+		build_help.text = "1 Garden    2 Training yard    3 Windmill     |     ← → Plot    R Rotate    Esc Cancel\n" + plots.prompt()
+		if key not in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
+			notice = "Building preview   •   Plot %d of 6" % (plots.plot+1)
+	refresh()
 
 func _input(event):
 	if search_box and search_box.has_focus():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if not active and not collection_open and (plots.editing or event.physical_keycode == KEY_B):
+			get_viewport().set_input_as_handled()
+			build_key(event.physical_keycode)
+			return
 		match event.physical_keycode:
 			KEY_E: interact_camp()
 			KEY_SPACE: strike()
@@ -1960,7 +2011,7 @@ func _input(event):
 						direction = -p.node.transform.basis.z
 					p.node.position += direction * 3.0
 					clamp_position(p.node)
-					dash_cd = 1.2
+					dash_cd = 1.2-0.1*plots.level(2)
 					invulnerable = 0.35
 					pulse(p.node.position,Color.WHITE)
 
@@ -2025,7 +2076,8 @@ func _process(delta):
 	if not active:
 		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
 		camera_rig.look_at(Vector3.ZERO)
-		camp_walk(delta)
+		if not plots.editing:
+			camp_walk(delta)
 		return
 	var lead = team[controlled]
 	credit_loot(loot.tick(delta,lead.node.position,enemies.is_empty()))
