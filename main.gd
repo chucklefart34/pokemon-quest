@@ -16,6 +16,10 @@ var slot_picker: OptionButton
 var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
+var terrain: Node3D
+var effects: Array[Dictionary] = []
+var biome = 0
+var biome_names = ["Verdant Coast","Amber Desert","Frost Peak","Volcanic Basin"]
 
 func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
 	var mesh = MeshInstance3D.new()
@@ -55,7 +59,9 @@ func _ready():
 	add_child(light)
 	light.rotation_degrees = Vector3(-55,-30,0)
 	light.shadow_enabled = true
-	cube(self,Vector3(0,-0.3,0),Vector3(22,0.6,18),Color.SEA_GREEN)
+	terrain = Node3D.new()
+	add_child(terrain)
+	build_terrain()
 	for i in range(3):
 		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
@@ -84,6 +90,35 @@ func _ready():
 	load_game()
 	populate_picker()
 	refresh()
+
+func build_terrain():
+	for child in terrain.get_children():
+		child.queue_free()
+	var colors = [Color.SEA_GREEN,Color.SANDY_BROWN,Color.LIGHT_BLUE,Color.DARK_SLATE_GRAY]
+	var c = colors[biome]
+	cube(terrain,Vector3(0,-0.35,0),Vector3(22,0.7,18),c)
+	for i in range(12):
+		var x = -10.0 if i % 2 == 0 else 10.0
+		var z = -8.0 + float(i / 2)*3.0
+		cube(terrain,Vector3(x,0.4,z),Vector3(1.2,0.8,1.2),c.darkened(0.25))
+		if biome == 0:
+			cube(terrain,Vector3(x,1.1,z),Vector3(0.35,1.5,0.35),Color.SADDLE_BROWN)
+			cube(terrain,Vector3(x,2.0,z),Vector3(1.5,1.2,1.5),Color.FOREST_GREEN)
+		else:
+			cube(terrain,Vector3(x,1.0,z),Vector3(0.8,1.6,0.8),c.lightened(0.3))
+
+func pulse(pos: Vector3, color: Color):
+	var n = cube(self,pos+Vector3(0,0.5,0),Vector3(0.5,0.5,0.5),color)
+	effects.append({"node":n,"life":0.35})
+
+func update_effects(delta: float):
+	for i in range(effects.size()-1,-1,-1):
+		var e = effects[i]
+		e.life -= delta
+		e.node.scale += Vector3.ONE * delta * 8.0
+		if e.life <= 0:
+			e.node.queue_free()
+			effects.remove_at(i)
 
 func populate_picker():
 	picker.clear()
@@ -211,13 +246,19 @@ func start_wave():
 	if active:
 		return
 	wave += 1
+	biome = int((wave-1)/5) % biome_names.size()
+	build_terrain()
+	for i in range(team.size()):
+		team[i].node.position = Vector3(i*2-2,0,5)
 	active = true
 	for i in range(mini(3+wave,12)):
-		var n = Node3D.new()
-		add_child(n)
-		n.position = Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2))
-		cube(n,Vector3(0,0.55,0),Vector3(1,1.1,1),Color.CORAL)
-		enemies.append({"node":n,"hp":float(250+wave*100)})
+		var boss = wave % 5 == 0 and i == 0
+		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
+		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),false)
+		if boss:
+			n.scale = Vector3.ONE * 2.3
+		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss})
+	notice = biome_names[biome] + (" | BOSS" if wave % 5 == 0 else "")
 	refresh()
 
 func blast():
@@ -226,14 +267,15 @@ func blast():
 	cooldown = 3.0
 	for e in enemies:
 		e.hp -= team[0].attack * 5.0
+		pulse(e.node.position,Color.DEEP_SKY_BLUE)
 	cleanup()
 
 func cleanup():
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
 			enemies[i].node.queue_free()
+			food += 5 if enemies[i].get("boss",false) else 1
 			enemies.remove_at(i)
-			food += 1
 	if enemies.is_empty() and active:
 		active = false
 		stones += 1
@@ -268,6 +310,7 @@ func save_game():
 		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones}))
 
 func _process(delta):
+	update_effects(delta)
 	cooldown = maxf(0,cooldown-delta)
 	if not active:
 		return
@@ -276,9 +319,13 @@ func _process(delta):
 		if enemies.is_empty():
 			break
 		var target = enemies[0]
-		p.node.position = p.node.position.move_toward(target.node.position,delta*3.0)
+		var destination: Vector3 = target.node.position
+		if p.node.position.distance_to(destination) > 1.1:
+			p.node.look_at(destination,Vector3.UP)
+			p.node.position = p.node.position.move_toward(destination,delta*3.0)
 		if timer >= 0.7 and p.node.position.distance_to(target.node.position)<1.5:
 			target.hp -= p.attack
+			pulse(target.node.position,Color.GOLD)
 			p.hp = maxf(1,p.hp-10)
 	if timer >= 0.7:
 		timer = 0
