@@ -16,6 +16,11 @@ var slot_picker: OptionButton
 var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
+var attack_cd = 0.0
+var dash_cd = 0.0
+var controlled = 0
+var auto_mode = false
+var captures: Array[Dictionary] = []
 var terrain: Node3D
 var effects: Array[Dictionary] = []
 var biome = 0
@@ -71,7 +76,7 @@ func _ready():
 	panel.position = Vector2(20,20)
 	status = Label.new()
 	panel.add_child(status)
-	for pair in [["Start expedition",start_wave],["Water blast",blast],["Cook / heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
+	for pair in [["Start expedition",start_wave],["Special move (Q)",blast],["Toggle auto combat",toggle_auto],["Switch fighter (Tab)",switch_fighter],["Cook / heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
 		var button = Button.new()
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
@@ -226,6 +231,8 @@ func load_game():
 	wave = maxi(0,int(d.get("wave",0)))
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
+	for entry in d.get("captures",[]):
+		captures.append(entry)
 	for id in d.get("roster",[]):
 		roster[int(id)] = true
 	var saved = d.get("team",[])
@@ -241,6 +248,7 @@ func refresh():
 	for p in team:
 		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else "") + " Lv.%d" % p.level)
 	status.text += "\n" + " / ".join(names) + "\nPower Stones: %d | " % stones + notice
+	status.text += "\nWASD move | Space attack | Q special | Shift dash | Tab switch\nFighter: %d | Auto: %s | Captures: %d" % [controlled+1,str(auto_mode),captures.size()]
 
 func start_wave():
 	if active:
@@ -251,28 +259,65 @@ func start_wave():
 	for i in range(team.size()):
 		team[i].node.position = Vector3(i*2-2,0,5)
 	active = true
+	controlled = 0
+	for p in team:
+		p.hp = p.max_hp
 	for i in range(mini(3+wave,12)):
 		var boss = wave % 5 == 0 and i == 0
 		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
-		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),false)
+		var rare = rng.randf() < 0.02
+		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss})
+		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare})
 	notice = biome_names[biome] + (" | BOSS" if wave % 5 == 0 else "")
 	refresh()
+
+func toggle_auto():
+	auto_mode = not auto_mode
+	refresh()
+
+func switch_fighter():
+	for i in range(1,4):
+		var next = (controlled+i)%3
+		if team[next].hp > 0:
+			controlled = next
+			break
+	refresh()
+
+func strike():
+	if attack_cd > 0 or not active:
+		return
+	var p = team[controlled]
+	if p.hp <= 0:
+		return
+	attack_cd = 0.35
+	pulse(p.node.position,Color.GOLD)
+	for e in enemies:
+		if p.node.position.distance_to(e.node.position) < 2.5:
+			e.hp -= p.attack
+			pulse(e.node.position,Color.GOLD)
+	cleanup()
 
 func blast():
 	if cooldown > 0 or not active:
 		return
 	cooldown = 3.0
 	for e in enemies:
-		e.hp -= team[0].attack * 5.0
+		if team[controlled].node.position.distance_to(e.node.position) > 5.5:
+			continue
+		e.hp -= team[controlled].attack * 5.0
 		pulse(e.node.position,Color.DEEP_SKY_BLUE)
 	cleanup()
 
 func cleanup():
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
+			if rng.randf() < (0.65 if enemies[i].boss else 0.12):
+				var id = enemies[i].id
+				roster[id] = true
+				captures.append({"id":id,"shiny":enemies[i].shiny})
+				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
 			enemies[i].node.queue_free()
 			food += 5 if enemies[i].get("boss",false) else 1
 			enemies.remove_at(i)
@@ -307,26 +352,81 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone})
-		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones}))
+		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures}))
+
+func _unhandled_key_input(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_SPACE: strike()
+			KEY_Q: blast()
+			KEY_TAB: switch_fighter()
+			KEY_SHIFT:
+				if active and dash_cd <= 0:
+					var p = team[controlled]
+					var direction = movement()
+					if direction == Vector3.ZERO:
+						direction = -p.node.transform.basis.z
+					p.node.position += direction * 3.0
+					clamp_position(p.node)
+					dash_cd = 1.2
+
+func movement() -> Vector3:
+	return Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
+
+func clamp_position(n: Node3D):
+	n.position.x = clampf(n.position.x,-9,9)
+	n.position.z = clampf(n.position.z,-7,7)
 
 func _process(delta):
 	update_effects(delta)
 	cooldown = maxf(0,cooldown-delta)
+	attack_cd = maxf(0,attack_cd-delta)
+	dash_cd = maxf(0,dash_cd-delta)
 	if not active:
 		return
 	timer += delta
-	for p in team:
-		if enemies.is_empty():
-			break
+	var lead = team[controlled]
+	var direction = movement()
+	if not auto_mode and direction != Vector3.ZERO:
+		lead.node.look_at(lead.node.position+direction,Vector3.UP)
+		lead.node.position += direction*delta*6.0
+		clamp_position(lead.node)
+	for i in range(team.size()):
+		var p = team[i]
+		if p.hp <= 0 or enemies.is_empty() or (i == controlled and not auto_mode):
+			continue
 		var target = enemies[0]
+		for e in enemies:
+			if p.node.position.distance_to(e.node.position) < p.node.position.distance_to(target.node.position):
+				target = e
 		var destination: Vector3 = target.node.position
-		if p.node.position.distance_to(destination) > 1.1:
+		if p.node.position.distance_to(destination) > 1.3:
 			p.node.look_at(destination,Vector3.UP)
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
-		if timer >= 0.7 and p.node.position.distance_to(target.node.position)<1.5:
+		if timer >= 0.7 and p.node.position.distance_to(destination)<1.8:
 			target.hp -= p.attack
-			pulse(target.node.position,Color.GOLD)
-			p.hp = maxf(1,p.hp-10)
+			pulse(destination,Color.GOLD)
+	for e in enemies:
+		var target = team[controlled]
+		if target.hp <= 0:
+			continue
+		var distance = e.node.position.distance_to(target.node.position)
+		if distance > 1.4:
+			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0))
+		elif timer >= 0.7:
+			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1))
+			pulse(target.node.position,Color.RED)
+	if lead.hp <= 0:
+		switch_fighter()
+		if team[controlled].hp <= 0:
+			for e in enemies:
+				e.node.queue_free()
+			enemies.clear()
+			active = false
+			wave = maxi(0,wave-1)
+			notice = "Team defeated. Retry expedition."
+			refresh()
+			return
 	if timer >= 0.7:
 		timer = 0
 		cleanup()
