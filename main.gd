@@ -573,14 +573,43 @@ func create_camp():
 		var station = Node3D.new()
 		camp.add_child(station)
 		station.position = entry[1]
-		cube(station,Vector3(0,0.55,0),Vector3(1.8,1.1,1.8),entry[2])
-		cube(station,Vector3(0,1.2,0),Vector3(1.4,0.3,1.4),entry[2].lightened(0.35))
+		var wood = Color("#935537")
+		match entry[0]:
+			"Cooking pot":
+				for side in [-1,1]:
+					var log_piece = cube(station,Vector3(0,0.16,0),Vector3(1.85,0.27,0.32),wood)
+					log_piece.rotation.y = side*0.72
+					cube(station,Vector3(side*0.76,1.04,0),Vector3(0.37,0.14,0.27),Color("#34445c"))
+				cube(station,Vector3(0,0.39,0),Vector3(1.03,0.32,1.03),Color("#ff9c32"))
+				cube(station,Vector3(0,0.85,0),Vector3(1.28,0.68,1.28),Color("#35485d"))
+				cube(station,Vector3(0,1.18,0),Vector3(1.43,0.16,1.43),Color("#61748a"))
+				cube(station,Vector3(0,1.27,0),Vector3(1.15,0.04,1.15),Color("#ff7742"))
+				for i in range(3):
+					cube(station,Vector3(0.3*i-0.3,1.31,0.18 if i%2 else -0.18),Vector3(0.2,0.09,0.22),Color("#afd844"))
+			"Training stone":
+				for i in range(3):
+					var width = 1.8-0.35*i
+					cube(station,Vector3(0,0.15+i*0.29,0),Vector3(width,0.3,width),Color("#63758a").lightened(i*0.12))
+				var gem = cube(station,Vector3(0,1.49,0),Vector3.ONE*0.65,Color("#5de4e8"))
+				gem.rotation_degrees = Vector3(45,0,45)
+				var bob = gem.create_tween().set_loops()
+				bob.tween_property(gem,"position:y",1.68,0.85).set_trans(Tween.TRANS_SINE)
+				bob.tween_property(gem,"position:y",1.49,0.85).set_trans(Tween.TRANS_SINE)
+			"Expedition gate":
+				for side in [-1,1]:
+					cube(station,Vector3(side*1.03,1.16,0),Vector3(0.34,2.32,0.42),wood)
+					cube(station,Vector3(side*1.03,0.25,0),Vector3(0.57,0.5,0.64),Color("#65758a"))
+					cube(station,Vector3(side*1.03,1.81,0.27),Vector3(0.38,0.32,0.2),Color("#ffd562"))
+				cube(station,Vector3(0,2.35,0),Vector3(2.95,0.33,0.65),Color("#cb4d36"))
+				cube(station,Vector3(0,2.56,0),Vector3(3.15,0.14,0.79),Color("#3c5462"))
+				for i in range(3):
+					cube(station,Vector3(0,0.04,i*0.53),Vector3(1.56,0.09,0.45),Color("#c68751"))
 		var label = Label3D.new()
 		label.text = entry[0]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 42
 		station.add_child(label)
-		label.position.y = 2.2
+		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
 		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
 	camp_hint.text = "WASD move   E interact   B build"
