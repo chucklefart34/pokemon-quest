@@ -161,7 +161,7 @@ func build_header():
 		put(top,icon,x+9,34,28,28)
 		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i])
 		resources.append(label(top,"",x+42,39,100,33,18))
-	put(top,g.dash_hint,27,96,395,30)
+	put(top,g.dash_hint,27,96,350,30)
 	g.dash_hint.add_theme_color_override("font_outline_color",INK)
 	g.dash_hint.add_theme_constant_override("outline_size",5)
 	g.dash_hint.hide()
@@ -188,10 +188,14 @@ func build_dock():
 		card_names.append(label(card,"",12,7,165,26,16))
 		card_info.append(label(card,"",12,35,165,23,14,MUTED))
 		bars.append(meter(card,12,68,165,10,MINT))
+	put(dock,camp_tools,18,110,148,172)
+	action(camp_tools,"Mix fruit",0,0,146,48,g.open_station.bind(4),GOLD)
+	action(camp_tools,"Recipes",0,57,146,48,g.open_station.bind(2),MINT)
+	action(camp_tools,"Stones",0,114,146,48,g.open_station.bind(3),SKY)
 	put(dock,home,612,609,522,95)
 	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
 	following = action(home,"›",48,0,42,42,change_stage.bind(1))
-	action(home,"Team & camp",98,0,177,42,g.toggle_collection,MINT)
+	action(home,"Team",98,0,177,42,g.toggle_collection,MINT)
 	action(home,"Build   B",0,51,131,44,g.build_key.bind(KEY_B))
 	action(home,"Models   V",139,51,136,44,g.open_gallery)
 	action(home,"Expedition   ›",284,0,238,57,g.start_wave,GOLD)
@@ -260,8 +264,8 @@ func build_box():
 		action(body,"Toggle shiny lead",46,467,281,36,g.toggle_shiny)
 	else:
 		label(body,"Choose a slot before equipping.",46,467,281,34,14,MUTED)
-	for i in range(4):
-		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones"][i],374+i*150,84,145,44,switch_page.bind(i)))
+	for i in range(5):
+		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones","Mix fruit"][i],374+i*120,84,115,44,switch_page.bind(i)))
 		pages.append(put(body,Control.new(),374,144,596,375))
 	var recruits = pages[0]
 	label(recruits,"SORT RECRUITS",0,0,262,24,13,MUTED)
@@ -296,6 +300,16 @@ func build_box():
 	action(evolution,"Evolve selected teammate",0,263,596,50,g.evolve,GOLD)
 	if g.sandbox_mode:
 		action(evolution,"Equip species for testing",0,324,596,44,g.equip_selected)
+	var mixing = pages[4]
+	label(mixing,"FRUIT BASKET    /    Tap a flavor to add one",0,0,594,28,15,MINT)
+	for i in range(5):
+		fruit_keys.append(action(mixing,"",i*120,36,114,56,add_fruit.bind(i),TINTS[i]))
+		portions.append(action(mixing,"",i*120,145,114,50,take_out.bind(i)))
+	label(mixing,"YOUR POT    /    Tap an ingredient to remove it",0,108,594,28,15,MINT)
+	mix_result = label(mixing,"",0,202,594,40,18,GOLD,true)
+	label(mixing,"The two strongest flavors decide the type. Find fruit in dungeons.",0,246,594,38,15,MUTED,true)
+	action(mixing,"Generations",0,300,180,56,switch_page.bind(2))
+	mix_button = action(mixing,"Cook five fruit",190,300,404,56,g.mix_fruit,GOLD)
 	var kitchen = pages[2]
 	label(kitchen,"CHOOSE A RECIPE",0,0,350,24,13,MUTED)
 	g.recipe_picker = options(kitchen,0,31,596,["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Normal porridge","Fighting hotpot","Flying soufflé","Poison gumbo","Ground roast","Rock crumble","Bug bisque","Ghost pudding","Steel fondue","Psychic parfait","Ice sorbet","Dragon noodles","Dark chili","Fairy shortcake","Legendary Fruit Feast"])
@@ -324,6 +338,35 @@ func build_box():
 	switch_page(0)
 	g.collection_panel.hide()
 	overlay.hide()
+
+var camp_tools = Control.new()
+var fruit_keys = []
+var portions = []
+var mix_result: Label
+var mix_button: Button
+const TINTS = [Color("#ff9ec8"),Color("#ff8863"),Color("#ffdf68"),Color("#83cafe"),Color("#95ed97")]
+
+func add_fruit(i):
+	if g.pot.size() < 5 and g.pot.count(i) < g.pantry[i]:
+		g.pot.append(i)
+		show_mix()
+
+func take_out(i):
+	if i < g.pot.size():
+		g.pot.remove_at(i)
+		show_mix()
+
+func show_mix():
+	for i in range(5):
+		fruit_keys[i].text = "%s  ×%d" % [g.FLAVORS[i],g.pantry[i]-g.pot.count(i)]
+		fruit_keys[i].disabled = g.pot.size() == 5 or g.pot.count(i) >= g.pantry[i]
+		var filled = i < g.pot.size()
+		portions[i].text = g.FLAVORS[g.pot[i]]+"  ×" if filled else "+ "
+		paint(portions[i],TINTS[g.pot[i]] if filled else NAVY)
+	var dish = g.blend()
+	mix_button.disabled = not dish
+	var region = "All unlocked" if g.generations.is_empty() else "Gen "+", ".join(g.generations.map(func(i): return str(i)))
+	mix_result.text = (g.recipe_picker.get_item_text(dish) if dish else "%d / 5 fruit" % g.pot.size())+"   •   "+region
 
 var gen_keys = []
 var stone_bag: OptionButton
@@ -389,6 +432,8 @@ func show_preview():
 	portrait.show()
 
 func sync_slot():
+	if choice == 4:
+		show_mix()
 	if g.team.is_empty():
 		return
 	var member = g.team[maxi(0,g.slot_picker.selected)]
@@ -422,6 +467,7 @@ func redraw():
 	construction.visible = building
 	if building:
 		guide.text = g.notice
+	camp_tools.visible = not g.active and not g.collection_open
 	home.visible = not g.active
 	fight.visible = g.active
 	previous.disabled = g.book.selected <= 1
@@ -456,7 +502,7 @@ func redraw():
 		card.modulate = Color.WHITE if member.hp > 0 or not g.active else Color("#98a5ac")
 		card.tooltip_text = "%s   •   %d HP   •   %d attack" % [species,member.hp,member.attack]
 		g.slot_picker.set_item_text(i,"%d   %s" % [i+1,species])
-	g.status.text = g.notice if not g.notice.is_empty() else "WASD   Move       E   Interact       [  ]   Choose dungeon"
+	g.status.text = g.notice if not g.notice.is_empty() else "Tap ground to move    •    Tap a station to use it    •    WASD also works"
 	g.status.tooltip_text = g.status.text
 	g.auto_button.text = "Auto on" if g.auto_mode else "Auto off"
 	g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
