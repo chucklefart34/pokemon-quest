@@ -555,11 +555,14 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	var imported = load_local_model(id,is_shiny,pos)
 	if imported != null:
 		return imported
-	if id in [1,4,7,25,845]:
+	if id in [1,4,7,25,845,133,135,197,700]:
 		var preview = Node3D.new()
 		add_child(preview)
 		preview.position = pos
-		preview_model(preview,id,is_shiny)
+		if id in [133,135,197,700]:
+			rumble_fox(preview,id,is_shiny)
+		else:
+			preview_model(preview,id,is_shiny)
 		return preview
 	var n = Node3D.new()
 	add_child(n)
@@ -585,18 +588,74 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 func sculpt(n: Node3D,p: Vector3,d: Vector3,c: Color,rot: Vector3 = Vector3.ZERO):
 	var m = MeshInstance3D.new()
 	var shape = SphereMesh.new()
-	shape.radial_segments = 10
-	shape.rings = 5
+	shape.radial_segments = 8
+	shape.rings = 4
 	m.mesh = shape
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = c
-	mat.roughness = 0.78
+	mat.roughness = 0.32
 	m.material_override = mat
 	n.add_child(m)
 	m.position = p
 	m.scale = d
 	m.rotation = rot
 	return m
+
+func wedge(n: Node3D,p: Vector3,d: Vector3,c: Color,rot: Vector3 = Vector3.ZERO):
+	var m = MeshInstance3D.new()
+	var mesh = CylinderMesh.new()
+	mesh.radial_segments = 4
+	mesh.top_radius = 0.04
+	mesh.bottom_radius = 0.5
+	mesh.height = 1.0
+	m.mesh = mesh
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = 0.32
+	m.material_override = mat
+	n.add_child(m)
+	m.position = p
+	m.scale = d
+	m.rotation = rot
+	return m
+
+func rumble_fox(n: Node3D,id: int,rare: bool):
+	var palette = {133:["#a65b25","#b8b4ad"],135:["#f3d127","#a8cb38"],197:["#202126","#202126"],700:["#f3e8e1","#b5e3ed"]}
+	var c = Color(palette[id][1 if rare else 0])
+	var accent = Color("#f3e3b5") if id == 133 else Color("#f8f7ee")
+	var marking = Color("#54bce8") if rare else Color("#e9d82e")
+	var pink = Color("#77c5e9") if rare else Color("#e98fae")
+	sculpt(n,Vector3(0,0.48,0.35),Vector3(0.95,0.85,1.25),c)
+	sculpt(n,Vector3(0,1.16,-0.32),Vector3(1.5,1.28,1.32),c)
+	for side in [-1,1]:
+		for z in [-0.12,0.75]:
+			wedge(n,Vector3(side*0.33,0.22,z),Vector3(0.45,0.5,0.52),c,Vector3(PI,0,0))
+		var ear = wedge(n,Vector3(side*0.57,2.0,-0.24),Vector3(0.48,1.15,0.32),pink if id == 700 else c,Vector3(0,0,-side*0.48))
+		wedge(n,Vector3(side*0.57,2.0,-0.41),Vector3(0.28,0.83,0.08),Color("#315d8b") if id == 700 else Color("#16151a"),ear.rotation)
+		sculpt(n,Vector3(side*0.39,1.12,-0.88),Vector3(0.31,0.37,0.075),Color("#b82e3d") if id == 197 else (Color("#458ca8") if id == 700 else Color("#201e20")),Vector3(0,side*-0.25,side*0.12))
+		sculpt(n,Vector3(side*0.39-0.04,1.2,-0.92),Vector3(0.085,0.1,0.025),Color.WHITE)
+		if id in [133,135]:
+			wedge(n,Vector3(side*0.38,0.65,-0.24),Vector3(0.55,0.55,0.5),accent,Vector3(PI,0,side*0.5))
+		if id == 197:
+			sculpt(n,Vector3(side*0.47,0.43,0.35),Vector3(0.07,0.28,0.26),marking)
+		if id == 700:
+			sculpt(n,Vector3(side*0.35,1.49,-0.76),Vector3(0.62,0.42,0.15),pink)
+			wedge(n,Vector3(side*0.23,0.7,-0.54),Vector3(0.48,0.35,0.2),pink,Vector3(0,0,side*PI/2))
+			for i in range(3):
+				sculpt(n,Vector3(side*(0.4+i*0.23),0.65+i*0.28,-0.4+i*0.17),Vector3(0.4,0.2,0.18),Color.WHITE if i < 2 else pink,Vector3(0,0,side*0.65))
+	sculpt(n,Vector3(0,0.98,-0.98),Vector3(0.12,0.08,0.05),Color("#252126"))
+	var tail = wedge(n,Vector3(0,0.95,1.15),Vector3(0.72,1.15,0.65),c,Vector3(0.65,0,0))
+	if id == 133:
+		wedge(n,Vector3(0,1.32,1.4),Vector3(0.45,0.55,0.45),accent,tail.rotation)
+	elif id == 135:
+		for i in range(5):
+			wedge(n,Vector3(sin(i*TAU/5.0)*0.4,0.82,0.8+cos(i*TAU/5.0)*0.35),Vector3(0.4,0.85,0.35),c,Vector3(0.8,0,i*0.7))
+	elif id == 197:
+		sculpt(n,Vector3(0,1.55,-0.88),Vector3(0.29,0.38,0.08),marking)
+		sculpt(n,Vector3(0,1.55,-0.93),Vector3(0.15,0.24,0.035),c)
+		sculpt(n,Vector3(0,1.05,1.24),Vector3(0.57,0.2,0.53),marking,tail.rotation)
+	elif id == 700:
+		wedge(n,Vector3(0,1.23,1.3),Vector3(0.55,0.7,0.45),pink,tail.rotation)
 
 func preview_model(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#69b6a1","#9ac76d"],4:["#ef9a49","#e9c94c"],7:["#83c4d7","#8dcac1"],25:["#f5d34e","#eab348"],845:["#397db3","#e58b36"]}
@@ -1269,21 +1328,30 @@ func clamp_position(n: Node3D):
 
 func animate_toys(delta: float):
 	animation_clock += delta
-	for p in team:
+	for p in team + enemies:
 		var n: Node3D = p.node
-		var lift = sin(animation_clock*5.0+float(p.id))*0.045
+		var previous: Vector3 = n.get_meta("last_position",n.position)
+		var moving = Vector2(n.position.x-previous.x,n.position.z-previous.z).length() > 0.003
+		n.set_meta("last_position",n.position)
+		var flying = int(p.id) in [12,15,16,17,18,21,22,41,42,144,145,146,249,250,384,845]
+		var phase = animation_clock*10.0+float(p.id)
+		var angle = sin(phase)*PI/4.0 if moving and not flying else 0.0
+		var roll = lerpf(float(n.get_meta("wobble",0.0)),angle,minf(1.0,delta*18.0))
+		n.set_meta("wobble",roll)
 		for child in n.get_children():
 			if child is MeshInstance3D:
-				if not child.has_meta("rest_y"):
-					child.set_meta("rest_y",child.position.y)
-				child.position.y = float(child.get_meta("rest_y"))+lift
-	for e in enemies:
-		var n: Node3D = e.node
-		for child in n.get_children():
-			if child is MeshInstance3D:
-				if not child.has_meta("rest_y"):
-					child.set_meta("rest_y",child.position.y)
-				child.position.y = float(child.get_meta("rest_y"))+sin(animation_clock*7.0+float(e.id))*0.06
+				if not child.has_meta("rest_position"):
+					child.set_meta("rest_position",child.position)
+					child.set_meta("rest_rotation",child.rotation)
+				var rest: Vector3 = child.get_meta("rest_position")
+				var rot: Vector3 = child.get_meta("rest_rotation")
+				child.position = rest.rotated(Vector3.BACK,roll)+Vector3(0,absf(sin(roll))*0.45,0)
+				child.rotation = rot
+				child.rotation.z += roll
+				if flying:
+					child.position.y += sin(phase*0.5)*0.06
+					if absf(rest.x) > 0.45 and rest.y > 0.5:
+						child.rotation.z += signf(rest.x)*sin(phase*1.8)*0.35
 
 func _process(delta):
 	animate_toys(delta)
