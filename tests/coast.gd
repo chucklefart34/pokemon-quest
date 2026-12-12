@@ -390,6 +390,43 @@ func check_coast():
 	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1,"No second free summon")
+	var touch = InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = Vector2(576,360)
+	replay.camera_rig.position = Vector3(0,11,13)
+	replay.camera_rig.look_at(Vector3.ZERO)
+	replay._unhandled_input(touch)
+	check_result(replay.walking and replay.walk_goal.length()<0.2,"Touch projects onto camp ground")
+	for tick in range(150):
+		replay.camp_walk(0.016)
+	check_result(not replay.walking,"Tap destination reached")
+	replay.open_station(4)
+	replay._unhandled_input(touch)
+	check_result(not replay.walking and replay.ui.pages[4].visible,"Mixing blocks movement")
+	replay.pantry = [3,3,3,3,3]
+	for flavor in [3,3,3,1,1]:
+		replay.ui.add_fruit(flavor)
+	check_result(replay.blend()==1 and not replay.ui.mix_button.disabled,"Dry and spicy preview water")
+	replay.ui.take_out(4)
+	check_result(replay.ui.mix_button.disabled,"Removing a fruit disables cooking")
+	replay.ui.add_fruit(1)
+	var before_mix = replay.captures.size()
+	replay.mix_fruit()
+	check_result(replay.captures.size()==before_mix+1 and replay.pantry==[3,1,3,0,3] and replay.pot.is_empty(),"Custom pot charges exactly five fruit")
+	var shapes = {}
+	for num in range(1,1026):
+		if replay.model_catalog.has(num):
+			continue
+		var built = Node3D.new()
+		replay.quest_basic(built,num,false)
+		var geometry = []
+		for part in built.get_children():
+			if part is MeshInstance3D and part.mesh is BoxMesh:
+				geometry.append([part.transform,part.mesh.size])
+		var signature = str(geometry)
+		check_result(not shapes.has(signature),"Unique generated geometry %d" % num)
+		shapes[signature] = true
+		built.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
 	replay.free()
 	quit(1 if failed else 0)
