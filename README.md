@@ -14,6 +14,8 @@ Use WASD to move, Space to strike, Q for a special, Shift to dodge and Tab to sw
 
 Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
 
+Each room has an 8% chance to mark one non-boss enemy with a floating treasure chest. Defeat it to get four extra food and a Power Stone on top of the normal loot and recruitment rolls. The chest opens automatically. Watch the upper-right corner for recruits and stone pickups.
+
 ## Camp construction
 
 Press B in camp with the collection closed. Select 1 for the garden, 2 for the training yard or 3 for the windmill. Left and right cycle through six plots. R rotates the preview. Enter builds for 12 food or relocates an existing structure for free. U spends 24 food to upgrade an existing structure to level two at the preview location. Escape cancels.
