@@ -146,6 +146,18 @@ func check_coast():
 	finish.apply(fixture)
 	check_result(body.mesh is ArrayMesh and marking.mesh is BoxMesh,"Only bevel solid parts")
 	fixture.free()
+	check_result(game.ui.home.visible and not game.ui.fight.visible,"Camp actions at startup")
+	game.toggle_collection()
+	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
+	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
+	game.ui.switch_page(1)
+	check_result(game.search_box.is_visible_in_tree() and not game.ui.portrait.visible,"Evolution controls")
+	game.ui.switch_page(2)
+	check_result(game.cook_button.is_visible_in_tree() and not game.search_box.is_visible_in_tree(),"Kitchen controls")
+	game.start_wave()
+	check_result(not game.active,"No expedition behind menu")
+	game.toggle_collection()
+	check_result(not game.ui.overlay.visible and not game.gallery.visible,"Dismiss modal")
 	var original = game.team[0].uid
 	game.team[0].level = 9
 	game.team[0].stone = 2
@@ -179,6 +191,8 @@ func check_coast():
 	second.stone_chance = 0.0
 	second.boss_stone_chance = 0.0
 	second.start_wave()
+	check_result(second.ui.fight.visible and not second.ui.home.visible,"Battle controls replace camp actions")
+	check_result(second.ui.bars.size() == 3 and second.ui.bars[0].value == second.team[0].hp,"Team health readout")
 	second.team[1].hp = 0
 	check_result(second.enemies.size() == 4,"First encounter")
 	for foe in second.enemies:
@@ -265,6 +279,7 @@ func check_coast():
 	check_result(second.loot.tick(0.4,Vector3.ZERO,false) == Vector2i.ZERO,"Distant loot waits")
 	check_result(second.loot.bank_all() == Vector2i(1,0),"Defeat preserves outstanding food")
 	second.build_key(KEY_B)
+	check_result(second.ui.construction.visible and not second.ui.dock.visible,"Build mode has dedicated controls")
 	second.build_key(KEY_R)
 	second.build_key(KEY_ENTER)
 	check_result(second.food == 7 and second.plots.level(0) == 1,"Build garden")
