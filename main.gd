@@ -53,6 +53,8 @@ var biome = 0
 var animation_clock = 0.0
 var recipe_picker: OptionButton
 var recipe_book: Dictionary = {}
+var encounter_pool: Array[int] = []
+const LEGENDS = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,716,717,718,719,720,721,772,773,785,786,787,788,789,790,791,792,800,801,802,807,808,809,888,889,890,891,892,893,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1014,1015,1016,1017,1024,1025]
 var biome_names = ["Verdant Coast","Amber Desert","Frost Peak","Volcanic Basin"]
 
 func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
@@ -680,13 +682,26 @@ func start_wave():
 	spawn_room()
 	refresh()
 
+func ordinary_species() -> int:
+	if encounter_pool.is_empty():
+		return 845
+	return encounter_pool[rng.randi_range(0,encounter_pool.size()-1)]
+
 func spawn_room():
+	encounter_pool.clear()
+	var habitats = [["grass","bug","water","normal","flying"],["ground","rock","fire","poison"],["ice","water","steel","flying"],["fire","rock","dragon","dark"]]
+	for species in dex.species:
+		if int(species.id) in LEGENDS:
+			continue
+		for kind in species.get("types",[]):
+			if kind in habitats[biome]:
+				encounter_pool.append(int(species.id))
+				break
 	for i in range(mini(2+wave+room,12)):
 		var boss = room == 3 and i == 0
-		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
+		var id = ordinary_species()
 		if boss and wave % 5 == 0 and not dex.species.is_empty():
-			var legends = [144,145,146,150,249,250,384,483,484,487,643,644,716,717,791,792,888,889,1007,1008]
-			id = legends[rng.randi_range(0,legends.size()-1)]
+			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
 		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		if rare:
@@ -698,7 +713,7 @@ func spawn_room():
 			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare})
+		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
 	for enemy in enemies:
 		if enemy.shiny:
@@ -807,6 +822,14 @@ func blast():
 		elif effectiveness < 1.0:
 			notice = "Not very effective."
 		e.hp -= damage
+		if damage > 0 and rng.randf() < 0.35:
+			match primary_type(team[controlled].id):
+				"fire": e.ailment = "burn"
+				"poison": e.ailment = "poison"
+				"electric": e.ailment = "paralysis"
+				"ice": e.ailment = "freeze"
+			if e.ailment != "":
+				e.ailment_time = 3.0
 		damage_popup(e.node.position,damage)
 		pulse(e.node.position,profile.color)
 		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
@@ -956,12 +979,34 @@ func _process(delta):
 		var target = team[controlled]
 		if target.hp <= 0:
 			continue
+		if e.hp <= 0:
+			continue
+		e.ailment_time = maxf(0,e.ailment_time-delta)
+		if e.ailment_time <= 0:
+			e.ailment = ""
+		if e.ailment in ["burn","poison"]:
+			e.hp -= (18+wave*3)*delta
+		if e.ailment == "freeze":
+			continue
 		var distance = e.node.position.distance_to(target.node.position)
-		if distance > 1.4:
-			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0))
-		elif timer >= 0.7 and invulnerable <= 0 and e.hp > 0:
-			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1)*defense_factor(target.id)/individual_factor(target,"defense"))
-			pulse(target.node.position,Color.RED)
+		e.attack_wait = maxf(0,e.attack_wait-delta)
+		if e.windup > 0:
+			e.windup -= delta
+			if e.windup <= 0:
+				if distance < 2.5 and invulnerable <= 0:
+					var damage: float = (35+wave*8)*(3 if e.boss else 1)
+					if e.boss:
+						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
+					else:
+						damage *= defense_factor(target.id)/individual_factor(target,"defense")
+					target.hp = maxf(0,target.hp-damage)
+					pulse(target.node.position,Color.RED)
+				e.attack_wait = 1.2
+		elif distance > 1.4:
+			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0)*(0.45 if e.ailment == "paralysis" else 1.0))
+		elif e.attack_wait <= 0:
+			e.windup = 0.65 if e.boss else 0.4
+			pulse(e.node.position,Color.ORANGE_RED)
 	if lead.hp <= 0:
 		switch_fighter()
 		if team[controlled].hp <= 0:
