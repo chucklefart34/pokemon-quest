@@ -64,6 +64,7 @@ func check_coast():
 				check_result(part.transform.is_equal_approx(copy.transform),"Gallery geometry %d" % number)
 			field.free()
 			preview.free()
+	game.gallery.current = 0
 	game.gallery.handle_key(KEY_G)
 	check_result(game.gallery.samples.size() == 9,"Nine models on first sheet")
 	game.gallery.handle_key(KEY_LEFT)
