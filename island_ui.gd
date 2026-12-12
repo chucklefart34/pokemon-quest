@@ -36,6 +36,9 @@ var following: Button
 var dodge_button: Button
 var choice = 0
 var guide: Label
+var portrait: TextureRect
+var preview_key = ""
+var stew_target: Label
 
 func box(color: Color, radius = 12, border = Color.TRANSPARENT, depth = 0) -> StyleBoxFlat:
 	var style = StyleBoxFlat.new()
@@ -152,8 +155,12 @@ func build_header():
 	for i in range(4):
 		var x = 536+150*i
 		plate(top,x,16,144,63)
-		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+12,20,124,21,12,colors[i])
-		resources.append(label(top,"",x+12,39,126,33,21))
+		var icon = preload("res://resource_icon.gd").new()
+		icon.kind = i
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		put(top,icon,x+9,34,28,28)
+		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i])
+		resources.append(label(top,"",x+42,39,100,33,18))
 	put(top,g.dash_hint,27,96,395,30)
 	g.dash_hint.add_theme_color_override("font_outline_color",INK)
 	g.dash_hint.add_theme_constant_override("outline_size",5)
@@ -264,7 +271,12 @@ func build_box():
 	g.sort_picker.item_selected.connect(func(_i): g.refresh_individuals())
 	g.shiny_filter.toggled.connect(func(_v): g.refresh_individuals())
 	plate(recruits,0,131,596,116,NAVY)
-	g.stat_details = label(recruits,"",18,137,558,102,18)
+	portrait = TextureRect.new()
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	put(recruits,portrait,6,134,122,110)
+	g.stat_details = label(recruits,"",144,137,441,102,17)
 	action(recruits,"Lock / unlock",0,262,290,44,g.lock_recruit)
 	action(recruits,"Train with duplicate",302,262,294,44,g.train_recruit,CORAL).tooltip_text = "Consumes one unlocked, non-shiny duplicate for 150 XP."
 	action(recruits,"Equip in selected slot",0,320,596,52,g.equip_individual,MINT)
@@ -286,6 +298,7 @@ func build_box():
 	label(kitchen,"CHOOSE A RECIPE",0,0,350,24,13,MUTED)
 	g.recipe_picker = options(kitchen,0,31,596,["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Legendary Fruit Feast"])
 	g.recipe_picker.item_selected.connect(func(_i): g.update_recipe_cost())
+	stew_target = label(kitchen,"",0,327,595,38,15,MUTED,true)
 	plate(kitchen,0,89,596,151,NAVY)
 	label(kitchen,"Regular recipes use 5 food to attract a recruit.\nChoose a stew target in the Evolution tab.\n\nA Legendary Fruit Feast guarantees one legendary.\nEarn one fruit per complete raid after Gen 9.",18,96,560,137,17)
 	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
@@ -304,6 +317,33 @@ func switch_page(index):
 		pages[i].visible = i == index
 		paint(tabs[i],MINT if i == index else NAVY)
 
+	if g.collection_open:
+		show_preview()
+		update_target()
+
+func update_target():
+	var id = g.picker.get_selected_id()
+	var species = g.dex.get_species(id)
+	var eligible = not species.is_empty() and not g.restricted_species(species) and int(species.get("generation",1)) <= g.book.unlocked_generation()
+	stew_target.text = "Species stew target   •   "+str(species.name) if eligible else "Species stew   •   Random unlocked species"
+
+func show_preview():
+	if not g.collection_open or choice != 0 or g.individual_picker.selected < 0:
+		if not preview_key.is_empty():
+			g.gallery.close()
+			preview_key = ""
+		portrait.hide()
+		return
+	var entry = g.captures[g.individual_picker.get_selected_id()]
+	var key = str(entry.id)+"-"+str(entry.shiny)
+	if key == preview_key:
+		return
+	preview_key = key
+	g.gallery.open([int(entry.id)],int(entry.id),entry.shiny,g.make_model,g.dex)
+	g.gallery.hide()
+	portrait.texture = g.gallery.stage.get_texture()
+	portrait.show()
+
 func sync_slot():
 	if g.team.is_empty():
 		return
@@ -314,6 +354,7 @@ func sync_slot():
 func redraw():
 	var building = g.plots.editing
 	overlay.visible = g.collection_open
+	show_preview()
 	g.collection_panel.visible = g.collection_open
 	dock.visible = not building
 	construction.visible = building
@@ -364,6 +405,8 @@ func redraw():
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
+	if g.collection_open and not preview_key.is_empty() and is_instance_valid(g.gallery.display):
+		g.gallery.display.rotation.y = PI+sin(g.animation_clock*1.2)*0.58
 	if not g.active:
 		return
 	charge.value = maxf(0.0,0.35-g.attack_cd)
