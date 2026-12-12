@@ -56,6 +56,15 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
+			if field.get_meta("model_source","") == "Built-in":
+				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
+				check_result(dots.size() == (1 if number == 81 else 2),"Dot count %d" % number)
+				for dot in dots:
+					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
+					check_result(is_equal_approx(dot.scale.x,dot.scale.z),"Round eyes %d" % number)
+				if number in [11,14]:
+					for piece in field.get_children():
+						check_result(not (piece is MeshInstance3D and piece.mesh is QuadMesh),"No old cocoon face overlay")
 			check_result(preview.get_child_count() > 0 and preview.get_child_count() == field.get_child_count(),"Model parts %d" % number)
 			check_result(is_finite(game.gallery.lens.size) and game.gallery.lens.size > 0,"Framing %d" % number)
 			for j in range(field.get_child_count()):
