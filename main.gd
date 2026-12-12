@@ -455,7 +455,7 @@ func toggle_collection():
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
-		controlled = i
+		change_leader(i)
 		refresh()
 
 func create_camp():
@@ -494,6 +494,32 @@ func interact_camp():
 	notice = "Move closer to a camp station."
 	refresh()
 
+func change_leader(index: int):
+	if index == controlled:
+		return
+	var old: Node3D = team[controlled].node
+	var next: Node3D = team[index].node
+	var front = old.position
+	old.position = next.position
+	next.position = front
+	next.rotation.y = old.rotation.y
+	controlled = index
+
+func follow_formation(delta: float):
+	var leader: Node3D = team[controlled].node
+	var rank = 0
+	for i in range(team.size()):
+		if i == controlled:
+			continue
+		var follower: Node3D = team[i].node
+		var offset = Vector3(-1.35 if rank == 0 else 1.35,0,1.85)
+		rank += 1
+		var target: Vector3 = leader.position + leader.basis * offset
+		target.x = clampf(target.x,-9,9)
+		target.z = clampf(target.z,-7,7)
+		follower.position = follower.position.move_toward(target,delta*10.0)
+		follower.rotation.y = lerp_angle(follower.rotation.y,leader.rotation.y,minf(1.0,delta*15.0))
+
 func camp_walk(delta: float):
 	var p = team[controlled]
 	var direction = movement()
@@ -501,13 +527,7 @@ func camp_walk(delta: float):
 		p.node.look_at(p.node.position+direction,Vector3.UP)
 		p.node.position += direction*delta*5.0
 		clamp_position(p.node)
-	for i in range(team.size()):
-		if i == controlled:
-			continue
-		var follower = team[i].node
-		var target: Vector3 = p.node.position+Vector3((i-controlled)*1.4,0,1.5)
-		if follower.position.distance_to(target)>0.5:
-			follower.position = follower.position.move_toward(target,delta*3.5)
+	follow_formation(delta)
 
 func build_terrain():
 	for child in terrain.get_children():
@@ -1137,7 +1157,7 @@ func switch_fighter():
 	for i in range(1,4):
 		var next = (controlled+i)%3
 		if team[next].hp > 0:
-			controlled = next
+			change_leader(next)
 			break
 	refresh()
 
@@ -1335,17 +1355,17 @@ func animate_toys(delta: float):
 		n.set_meta("last_position",n.position)
 		var flying = int(p.id) in [12,15,16,17,18,21,22,41,42,144,145,146,249,250,384,845]
 		var phase = animation_clock*10.0+float(p.id)
-		var angle = sin(phase)*PI/4.0 if moving and not flying else 0.0
+		var angle = sin(phase)*deg_to_rad(22.0) if moving and not flying else 0.0
 		var roll = lerpf(float(n.get_meta("wobble",0.0)),angle,minf(1.0,delta*18.0))
 		n.set_meta("wobble",roll)
 		for child in n.get_children():
-			if child is MeshInstance3D:
+			if child is Node3D and not child is Label3D:
 				if not child.has_meta("rest_position"):
 					child.set_meta("rest_position",child.position)
 					child.set_meta("rest_rotation",child.rotation)
 				var rest: Vector3 = child.get_meta("rest_position")
 				var rot: Vector3 = child.get_meta("rest_rotation")
-				child.position = rest.rotated(Vector3.BACK,roll)+Vector3(0,absf(sin(roll))*0.45,0)
+				child.position = rest.rotated(Vector3.BACK,roll)+Vector3(0,absf(sin(roll))*0.32,0)
 				child.rotation = rot
 				child.rotation.z += roll
 				if flying:
@@ -1385,14 +1405,15 @@ func _process(delta):
 			if p.node.position.distance_to(e.node.position) < p.node.position.distance_to(target.node.position):
 				target = e
 		var destination: Vector3 = target.node.position
-		if p.node.position.distance_to(destination) > 1.3:
+		if i == controlled and auto_mode and p.node.position.distance_to(destination) > 1.3:
 			p.node.look_at(destination,Vector3.UP)
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
-		if timer >= 0.7 and p.node.position.distance_to(destination)<1.8:
+		if timer >= 0.7 and p.node.position.distance_to(destination)<(1.8 if i == controlled else 4.0):
 			var damage: float = p.attack * defense_factor(target.id)
 			target.hp -= damage
 			damage_popup(destination,damage)
 			pulse(destination,Color.GOLD)
+	follow_formation(delta)
 	for e in enemies:
 		var target = team[controlled]
 		if target.hp <= 0:
