@@ -45,6 +45,27 @@ func check_coast():
 		push_error("Generate dex.json before testing")
 		quit(1)
 		return
+	check_result(game.model_catalog.size() == 41,"All custom models registered")
+	var party_node = game.team[0].node
+	game.gallery.open(game.model_catalog.keys(),1,false,game.make_model,game.dex)
+	for i in range(game.gallery.catalog.size()):
+		var number = game.gallery.catalog[i]
+		for alternate in [false,true]:
+			game.gallery.current = i
+			game.gallery.rare = alternate
+			game.gallery.rebuild()
+			var preview = game.gallery.display
+			var field = game.make_model(number,Vector3.ZERO,alternate)
+			check_result(preview.get_child_count() > 0 and preview.get_child_count() == field.get_child_count(),"Model parts %d" % number)
+			check_result(is_finite(game.gallery.lens.size) and game.gallery.lens.size > 0,"Framing %d" % number)
+			for j in range(field.get_child_count()):
+				var part = field.get_child(j)
+				var copy = preview.get_child(j)
+				check_result(part.transform.is_equal_approx(copy.transform),"Gallery geometry %d" % number)
+			field.free()
+			preview.free()
+	game.gallery.close()
+	check_result(game.team[0].node == party_node,"Preview preserves the equipped model")
 	var original = game.team[0].uid
 	game.team[0].level = 9
 	game.team[0].stone = 2
