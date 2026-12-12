@@ -11,6 +11,13 @@ func check_result(ok: bool, detail: String):
 		push_error(detail)
 
 func check_coast():
+	var training = preload("res://training.gd")
+	var reserve = {"level":4,"xp":25,"stone":2}
+	check_result(training.minimum_level(0) == 1 and training.minimum_level(45) == 30,"Training endpoints")
+	check_result(training.catch_up(reserve,30) and reserve.level == 30 and reserve.xp == 25 and reserve.stone == 2,"Bench catch-up preserves progress")
+	check_result(not training.catch_up(reserve,12) and reserve.level == 30,"No level loss on replay")
+	var veteran = {"level":99,"xp":2960}
+	check_result(training.grant(veteran,150) == 1 and veteran.level == 100 and veteran.xp == 0,"Max level cap")
 	var logbook = preload("res://expedition_book.gd").new()
 	logbook.restore({"wave":7})
 	check_result(logbook.selected == 8,"Legacy save unlocks next dungeon")
@@ -163,6 +170,12 @@ func check_coast():
 	var p = second.team[0]
 	check_result(p.uid == original and p.level == 9 and p.stone == 2 and p.xp == 14 and p.move_style == 1,"Restore benched progress after reload")
 	second.treasure_chance = 0.0
+	var before_stones = second.stones
+	var before_attack = p.attack
+	second.remove_stone()
+	check_result(second.stones == before_stones+1 and p.stone == 1 and is_equal_approx(p.attack,before_attack-25),"Remove one stone")
+	second.equip_stone()
+	check_result(second.stones == before_stones and p.stone == 2 and is_equal_approx(p.attack,before_attack),"Stone round trip")
 	second.stone_chance = 0.0
 	second.boss_stone_chance = 0.0
 	second.start_wave()
@@ -200,6 +213,17 @@ func check_coast():
 	dummy.hp = old_hp
 	dummy.node.position = old_pos
 	second.attack_cd = 0
+	var hp_prior = p.hp
+	for foe in [second.enemies[0],second.enemies[1]]:
+		foe.role = "lob"
+		foe.zone = preload("res://attack_zone.gd").new()
+		second.add_child(foe.zone)
+		foe.zone.arm(foe.node.position,p.node.position,"lob")
+		foe.windup = 0.01
+	second._process(0.02)
+	var expected_damage = 43.0*second.defense_factor(p.id)/second.individual_factor(p,"defense")
+	check_result(absf(hp_prior-p.hp-expected_damage) < 0.001,"Only one hit during overlapping attacks")
+	second.invulnerable = 0
 	var start_food = second.food
 	var start_stones = second.stones
 	for stage in range(1,4):
@@ -331,6 +355,7 @@ func check_coast():
 	var food_before = replay.food
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1 and replay.captures.back().id in replay.legendary_pool,"Feast recruits a random legendary")
+	check_result(replay.captures.back().level == 30,"Raid feast recruit catches up")
 	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1,"No second free summon")
