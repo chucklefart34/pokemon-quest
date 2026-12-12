@@ -1,5 +1,7 @@
 extends Node3D
 
+const SHINY_ODDS = 1.0 / 500.0
+
 var team: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var rng = RandomNumberGenerator.new()
@@ -501,7 +503,7 @@ func recruit():
 	if picker.selected >= 0 and rng.randf() < 0.5:
 		id = picker.get_selected_id()
 	roster[id] = true
-	var individual = roll_individual(id,rng.randf()<0.01)
+	var individual = roll_individual(id,rng.randf()<SHINY_ODDS)
 	captures.append(individual)
 	refresh_individuals()
 	notice = "Recruited " + str(dex.get_species(id).name)
@@ -567,9 +569,7 @@ func spawn_room():
 	for i in range(mini(2+wave+room,12)):
 		var boss = room == 3 and i == 0
 		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
-		var rare = rng.randf() < 0.01
-		if rare:
-			notice = "A shiny Pokemon appeared!"
+		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		if rare:
 			var sparkle = Label3D.new()
@@ -582,6 +582,10 @@ func spawn_room():
 			n.scale = Vector3.ONE * 2.3
 		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare})
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
+	for enemy in enemies:
+		if enemy.shiny:
+			notice += " | SHINY ENCOUNTER!"
+			break
 	refresh()
 
 func toggle_auto():
@@ -607,6 +611,15 @@ func damage_popup(pos: Vector3, amount: float):
 	tween.tween_property(label,"position",label.position+Vector3.UP,0.65)
 	tween.tween_callback(label.queue_free)
 
+func defense_factor(id: int) -> float:
+	return 100.0 / (50.0 + float(dex.get_species(id).get("defense",50)))
+
+func special_power(p: Dictionary) -> float:
+	if p.id == 845:
+		return p.attack
+	var base = dex.get_species(p.id)
+	return float(base.get("special_attack",50))*2.0*float(p.get("potential",100))/100.0 + (p.level-1)*5 + p.stone*25
+
 func strike():
 	if attack_cd > 0 or not active:
 		return
@@ -617,8 +630,9 @@ func strike():
 	pulse(p.node.position,Color.GOLD)
 	for e in enemies:
 		if p.node.position.distance_to(e.node.position) < 2.5:
-			e.hp -= p.attack
-			damage_popup(e.node.position,p.attack)
+			var damage: float = p.attack * defense_factor(e.id)
+			e.hp -= damage
+			damage_popup(e.node.position,damage)
 			pulse(e.node.position,Color.GOLD)
 	cleanup()
 
@@ -645,8 +659,10 @@ func blast():
 	for e in enemies:
 		if team[controlled].node.position.distance_to(e.node.position) > profile.range:
 			continue
-		e.hp -= team[controlled].attack * profile.mult
-		damage_popup(e.node.position,team[controlled].attack*profile.mult)
+		var resistance = 100.0 / (50.0 + float(dex.get_species(e.id).get("special_defense",50)))
+		var damage = special_power(team[controlled]) * profile.mult * resistance
+		e.hp -= damage
+		damage_popup(e.node.position,damage)
 		pulse(e.node.position,profile.color)
 		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
 		e.node.position += push*1.1
@@ -766,8 +782,9 @@ func _process(delta):
 			p.node.look_at(destination,Vector3.UP)
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
 		if timer >= 0.7 and p.node.position.distance_to(destination)<1.8:
-			target.hp -= p.attack
-			damage_popup(destination,p.attack)
+			var damage: float = p.attack * defense_factor(target.id)
+			target.hp -= damage
+			damage_popup(destination,damage)
 			pulse(destination,Color.GOLD)
 	for e in enemies:
 		var target = team[controlled]
@@ -777,7 +794,7 @@ func _process(delta):
 		if distance > 1.4:
 			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0))
 		elif timer >= 0.7 and invulnerable <= 0 and e.hp > 0:
-			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1))
+			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1)*defense_factor(target.id))
 			pulse(target.node.position,Color.RED)
 	if lead.hp <= 0:
 		switch_fighter()
