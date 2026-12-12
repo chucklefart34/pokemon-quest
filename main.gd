@@ -735,7 +735,8 @@ func register_models():
 		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
 		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
 		[rumble_fox,[135,197,700]],
-		[classic_model,[52]]
+		[classic_model,[52]],
+		[box_roster,[50,51,69,74,75,76,82,100,134]]
 	]:
 		for key in group[1]:
 			assert(not model_catalog.has(key))
@@ -775,6 +776,121 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	return n
 
 # Data-driven fallback for every species without a handcrafted model.
+func box_roster(n: Node3D,id: int,rare: bool):
+	var cream = Color("#fff2cd")
+	var ink = Color("#363443")
+	match id:
+		50,51:
+			var earth = Color("#806048")
+			var hide = Color("#ba8060") if not rare else Color("#a4776d")
+			var nose = Color("#f08c99") if not rare else Color("#70b2f8")
+			var trio = id == 51
+			var width = 0.63 if trio else 0.87
+			var centers = [Vector3(0,1.55,0.28),Vector3(-0.36,1.10,-0.28),Vector3(0.36,0.96,-0.29)] if trio else [Vector3(0,1.16,0)]
+			for p in centers:
+				cube(n,Vector3(p.x,p.y*0.5,p.z),Vector3(width,p.y,width),hide)
+				var front = p.z-width*0.5
+				for side in [-1,1]:
+					dot_eye(n,Vector3(p.x+side*width*0.21,p.y-width*0.31,front-0.008),width*0.125)
+				cube(n,Vector3(p.x,p.y-width*0.54,front-0.073),Vector3(width*0.44,width*0.24,0.19),nose)
+			for j in range(12):
+				var angle = TAU*j/12.0
+				var r = 0.8 if trio else 0.52
+				var rock = cube(n,Vector3(sin(angle)*r,0.115,cos(angle)*r*0.9),Vector3(0.37,0.22+0.065*(j%3),0.35),earth.lightened(0.09*(j%3)))
+				rock.rotation.y = angle
+		69:
+			var green = Color("#629f44") if not rare else Color("#c99b43")
+			var head = Color("#efd14f") if not rare else Color("#e2bc3c")
+			var root = Color("#936344")
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.17,0.15,0.06),Vector3(0.105,0.44,0.12),root).rotation.z = side*0.89
+				cube(n,Vector3(side*0.33,0.065,-0.06),Vector3(0.14,0.13,0.35),root)
+				cube(n,Vector3(side*0.38,0.63,0.04),Vector3(0.83,0.12,0.41),green).rotation.z = side*0.42
+				cube(n,Vector3(side*0.78,0.81,0.04),Vector3(0.23,0.11,0.2),green.lightened(0.08)).rotation.z = side*0.42
+			cube(n,Vector3(0,0.71,0.05),Vector3(0.14,0.97,0.15),root)
+			cube(n,Vector3(0,1.38,-0.08),Vector3(0.82,0.71,0.76),head)
+			cube(n,Vector3(0,1.27,-0.55),Vector3(0.43,0.34,0.35),head)
+			cube(n,Vector3(0,1.27,-0.76),Vector3(0.56,0.42,0.16),Color("#ef8294"))
+			cube(n,Vector3(0,1.27,-0.845),Vector3(0.32,0.21,0.018),Color("#622c46"))
+			for side in [-1,1]:
+				dot_eye(n,Vector3(side*0.245,1.54,-0.47),0.105)
+		74,75,76:
+			var rock = Color("#958e82") if not rare else Color("#c89847")
+			var shell = rock.darkened(0.35)
+			var small = id == 74
+			var armored = id == 76
+			var h = 0.84 if small else 0.91
+			var w = 1.0 if small else 1.33
+			cube(n,Vector3(0,h,0.08),Vector3(w,w*0.88,w),shell if armored else rock)
+			for side in [-1,1]:
+				if not small:
+					cube(n,Vector3(side*0.4,0.22,-0.04),Vector3(0.44,0.44,0.63),rock)
+				var raised = 0.42 if small else -0.42
+				cube(n,Vector3(side*(w*0.5+0.17),h,0),Vector3(0.53,0.28,0.31),rock)
+				cube(n,Vector3(side*(w*0.5+0.45),h+raised*0.46,-0.05),Vector3(0.32,0.54,0.32),rock).rotation.z = side*(-0.35 if small else 0.3)
+				cube(n,Vector3(side*(w*0.5+0.51),h+raised,-0.14),Vector3(0.44,0.43,0.49),rock.lightened(0.07))
+				for j in range(3):
+					cube(n,Vector3(side*(w*0.5+0.36+j*0.15),h+raised,-0.39),Vector3(0.13,0.23,0.09),rock)
+				if id == 75:
+					cube(n,Vector3(side*0.54,0.63,-0.58),Vector3(0.31,0.34,0.57),rock.darkened(0.13))
+					cube(n,Vector3(side*0.46,0.55,-0.86),Vector3(0.34,0.31,0.32),rock)
+				if armored:
+					for z in [-0.39,0.15,0.69]:
+						cube(n,Vector3(side*0.32,1.48,z),Vector3(0.62,0.35,0.49),shell.lightened(0.09)).rotation.z = -side*0.27
+					cube(n,Vector3(side*0.51,1.03,-0.53),Vector3(0.39,0.64,0.27),shell.lightened(0.14))
+				else:
+					cube(n,Vector3(side*0.28,h+w*0.44,0.08),Vector3(w*0.41,0.24,w*0.6),rock.lightened(0.12)).rotation.z = -side*0.18
+			var front = 0.08-w*0.5
+			if armored:
+				cube(n,Vector3(0,1.02,-0.71),Vector3(0.78,0.66,0.65),Color("#ad8961"))
+				front = -1.035
+			for side in [-1,1]:
+				dot_eye(n,Vector3(side*0.21,h+0.18,front-0.012),0.12)
+				cube(n,Vector3(side*0.22,h+0.306,front-0.036),Vector3(0.34,0.095,0.1),rock.darkened(0.23)).rotation.z = side*0.26
+			cube(n,Vector3(0,h-0.04,front-0.01),Vector3(0.36,0.055,0.025),ink)
+		82:
+			for j in range(3):
+				var unit = Node3D.new()
+				quest_batch(unit,81,rare)
+				var center = [Vector3(0,1.39,0),Vector3(-0.43,0.61,0.08),Vector3(0.43,0.61,0.08)][j]
+				var tilt = [0.0,2.1,-2.1][j]
+				for part in unit.get_children():
+					unit.remove_child(part)
+					n.add_child(part)
+					part.position = center+(part.position-Vector3.UP*0.83).rotated(Vector3.BACK,tilt)*0.72
+					part.rotate_z(tilt)
+					part.scale *= 0.72
+				unit.free()
+		100:
+			var red = Color("#df403a") if not rare else Color("#4685c5")
+			for sign_y in [-1,1]:
+				var tint = red if sign_y == 1 else Color("#f5f2ea")
+				cube(n,Vector3(0,0.61+sign_y*0.22,0),Vector3(1.16,0.44,1.16),tint)
+				cube(n,Vector3(0,0.61+sign_y*0.52,0),Vector3(0.86,0.19,0.86),tint)
+			for side in [-1,1]:
+				dot_eye(n,Vector3(side*0.26,0.73,-0.592),0.128)
+				cube(n,Vector3(side*0.27,0.85,-0.591),Vector3(0.41,0.067,0.04),ink).rotation.z = side*0.34
+		134:
+			var blue = Color("#68c8dc") if not rare else Color("#ca87cb")
+			var navy = Color("#375381") if not rare else Color("#6a428e")
+			cube(n,Vector3(0,0.52,0.22),Vector3(0.74,0.61,1.15),blue)
+			cube(n,Vector3(0,1.07,-0.39),Vector3(1.05,0.82,0.88),blue)
+			quest_face(n,Vector3(0,1.07,-0.832),Vector2(1.05,0.82),id)
+			cube(n,Vector3(0,1.61,-0.24),Vector3(0.14,0.49,0.43),navy).rotation.x = 0.39
+			for j in range(6):
+				cube(n,Vector3(0,0.83-j*0.052,0.15+j*0.2),Vector3(0.125,0.28,0.19),navy).rotation.x = 0.38
+			for side in [-1,1]:
+				for z in [-0.18,0.59]:
+					cube(n,Vector3(side*0.235,0.18,z),Vector3(0.27,0.36,0.37),blue)
+				for j in range(3):
+					cube(n,Vector3(side*(0.53+j*0.13),1.23+j*0.09,-0.29),Vector3(0.17,0.52-j*0.1,0.17),cream).rotation.z = -side*0.24
+				cube(n,Vector3(side*0.71,1.56,-0.31),Vector3(0.65,0.12,0.22),navy).rotation.z = side*0.47
+				for j in range(3):
+					cube(n,Vector3(side*(0.11+j*0.2),0.57+j*0.085,-0.54+j*0.12),Vector3(0.25,0.29,0.34),cream).rotation.z = side*0.42
+				cube(n,Vector3(side*0.225,0.72,1.65),Vector3(0.63,0.16,0.37),blue).rotation.y = -side*0.52
+			cube(n,Vector3(0,0.46,1.04),Vector3(0.37,0.31,0.73),blue)
+			cube(n,Vector3(0,0.59,1.41),Vector3(0.26,0.25,0.48),blue).rotation.x = -0.62
+
 func quest_basic(n: Node3D,id: int,rare: bool):
 	var species = dex.get_species(id)
 	var types: Array = species.get("types",[])
