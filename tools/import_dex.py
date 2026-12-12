@@ -21,6 +21,7 @@ def main():
         p = defaults[i]
         st = stats[p]
         result.append(dict(id=i,name=names[i],generation=int(s["generation_id"]),
+            legendary=s["is_legendary"]=="1",mythical=s["is_mythical"]=="1",
             evolves_from=int(s["evolves_from_species_id"] or 0),
             hp=st[1],attack=st[2],defense=st[3],special_attack=st[4],
             special_defense=st[5],speed=st[6],types=[type_names[t] for t in types[p]]))
