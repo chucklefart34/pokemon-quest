@@ -278,6 +278,8 @@ func rating(p: Dictionary,key: String) -> float:
 	return float(base.get(key,50))*individual_factor(p,key)
 
 func show_individual():
+	if collection_open:
+		ui.show_preview()
 	if individual_picker.selected < 0:
 		stat_details.text = "No matching recruits"
 		return
