@@ -17,6 +17,11 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var room = 1
+var search_box: LineEdit
+var owned_only = false
+var health_bar: ProgressBar
+var camera_rig: Camera3D
 var dash_cd = 0.0
 var controlled = 0
 var auto_mode = false
@@ -60,6 +65,7 @@ func _ready():
 	camera.position = Vector3(0,15,18)
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
+	camera_rig = camera
 	var light = DirectionalLight3D.new()
 	add_child(light)
 	light.rotation_degrees = Vector3(-55,-30,0)
@@ -76,6 +82,17 @@ func _ready():
 	panel.position = Vector2(20,20)
 	status = Label.new()
 	panel.add_child(status)
+	health_bar = ProgressBar.new()
+	health_bar.custom_minimum_size = Vector2(280,24)
+	panel.add_child(health_bar)
+	search_box = LineEdit.new()
+	search_box.placeholder_text = "Search Pokemon by name or number"
+	search_box.text_changed.connect(func(_value): populate_picker())
+	panel.add_child(search_box)
+	var filter = CheckButton.new()
+	filter.text = "Collection only"
+	filter.toggled.connect(func(value): owned_only = value; populate_picker())
+	panel.add_child(filter)
 	for pair in [["Start expedition",start_wave],["Special move (Q)",blast],["Toggle auto combat",toggle_auto],["Switch fighter (Tab)",switch_fighter],["Cook / heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
 		var button = Button.new()
 		button.text = pair[0]
@@ -131,6 +148,11 @@ func populate_picker():
 		picker.add_item("845 Cramorant (database missing)",845)
 	else:
 		for species in dex.species:
+			if owned_only and not roster.has(int(species.id)):
+				continue
+			var query = search_box.text.to_lower().strip_edges()
+			if not query.is_empty() and not str(species.name).to_lower().contains(query) and not str(int(species.id)).contains(query):
+				continue
 			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
 
 func make_model(id: int, pos: Vector3, is_shiny: bool):
@@ -240,6 +262,9 @@ func load_game():
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 
 func refresh():
+	if health_bar and not team.is_empty():
+		health_bar.max_value = team[controlled].max_hp
+		health_bar.value = team[controlled].hp
 	var hp = 0
 	for p in team:
 		hp += int(p.hp)
@@ -254,6 +279,7 @@ func start_wave():
 	if active:
 		return
 	wave += 1
+	room = 1
 	biome = int((wave-1)/5) % biome_names.size()
 	build_terrain()
 	for i in range(team.size()):
@@ -262,15 +288,19 @@ func start_wave():
 	controlled = 0
 	for p in team:
 		p.hp = p.max_hp
-	for i in range(mini(3+wave,12)):
-		var boss = wave % 5 == 0 and i == 0
+	spawn_room()
+	refresh()
+
+func spawn_room():
+	for i in range(mini(2+wave+room,12)):
+		var boss = room == 3 and i == 0
 		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
 		var rare = rng.randf() < 0.02
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		if boss:
 			n.scale = Vector3.ONE * 2.3
 		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare})
-	notice = biome_names[biome] + (" | BOSS" if wave % 5 == 0 else "")
+	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
 	refresh()
 
 func toggle_auto():
@@ -285,6 +315,17 @@ func switch_fighter():
 			break
 	refresh()
 
+func damage_popup(pos: Vector3, amount: float):
+	var label = Label3D.new()
+	label.text = str(int(amount))
+	label.font_size = 48
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+	label.position = pos + Vector3(0,2,0)
+	var tween = create_tween()
+	tween.tween_property(label,"position",label.position+Vector3.UP,0.65)
+	tween.tween_callback(label.queue_free)
+
 func strike():
 	if attack_cd > 0 or not active:
 		return
@@ -296,6 +337,7 @@ func strike():
 	for e in enemies:
 		if p.node.position.distance_to(e.node.position) < 2.5:
 			e.hp -= p.attack
+			damage_popup(e.node.position,p.attack)
 			pulse(e.node.position,Color.GOLD)
 	cleanup()
 
@@ -307,6 +349,7 @@ func blast():
 		if team[controlled].node.position.distance_to(e.node.position) > 5.5:
 			continue
 		e.hp -= team[controlled].attack * 5.0
+		damage_popup(e.node.position,team[controlled].attack*5.0)
 		pulse(e.node.position,Color.DEEP_SKY_BLUE)
 	cleanup()
 
@@ -322,6 +365,12 @@ func cleanup():
 			food += 5 if enemies[i].get("boss",false) else 1
 			enemies.remove_at(i)
 	if enemies.is_empty() and active:
+		if room < 3:
+			room += 1
+			for i in range(team.size()):
+				team[i].node.position = Vector3(i*2-2,0,5)
+			spawn_room()
+			return
 		active = false
 		stones += 1
 		award_xp()
@@ -386,6 +435,9 @@ func _process(delta):
 		return
 	timer += delta
 	var lead = team[controlled]
+	var focus: Vector3 = lead.node.position * 0.35
+	camera_rig.position = camera_rig.position.lerp(Vector3(0,15,18)+focus,minf(1.0,delta*4.0))
+	camera_rig.look_at(focus)
 	var direction = movement()
 	if not auto_mode and direction != Vector3.ZERO:
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
@@ -405,6 +457,7 @@ func _process(delta):
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
 		if timer >= 0.7 and p.node.position.distance_to(destination)<1.8:
 			target.hp -= p.attack
+			damage_popup(destination,p.attack)
 			pulse(destination,Color.GOLD)
 	for e in enemies:
 		var target = team[controlled]
