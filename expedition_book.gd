@@ -1,5 +1,12 @@
 extends RefCounted
 
+const PER_GENERATION = 5
+const GENERATIONS = 9
+const FINAL_STAGE = PER_GENERATION*GENERATIONS
+const RAID = FINAL_STAGE+1
+const FRUIT_COST = 5
+const RAID_CHANCE = 0.10
+var fruits = 0
 var cleared = 0
 var selected = 1
 var best = {}
@@ -8,22 +15,45 @@ var elapsed = 0.0
 var formation = -1
 const NAMES = ["Vanguard","Pincer","Crescent","Columns"]
 
+func generation(stage: int) -> int:
+	return clampi(1+floori((stage-1)/float(PER_GENERATION)),1,GENERATIONS)
+
+func unlocked_generation() -> int:
+	return generation(cleared+1)
+
+func limit() -> int:
+	return mini(cleared+1,RAID)
+
+func stage_name(stage: int) -> String:
+	if stage == RAID:
+		return "Legendary Raid"
+	return "Gen %d   •   Dungeon %d/%d" % [generation(stage),1+(stage-1)%PER_GENERATION,PER_GENERATION]
+
+func legendary_boss(stage: int, roll_value: float) -> bool:
+	return cleared == FINAL_STAGE and stage == RAID and roll_value < RAID_CHANCE
+
 func restore(data: Dictionary):
-	cleared = maxi(0,int(data.get("wave",0)))
-	selected = clampi(int(data.get("selected_wave",cleared+1)),1,cleared+1)
+	cleared = clampi(int(data.get("wave",0)),0,FINAL_STAGE)
+	fruits = maxi(0,int(data.get("legendary_fruits",0)))
+	selected = clampi(int(data.get("selected_wave",cleared+1)),1,limit())
 	best = data.get("best_times",{}) if data.get("best_times",{}) is Dictionary else {}
 	clears = data.get("stage_clears",{}) if data.get("stage_clears",{}) is Dictionary else {}
 
 func select(delta: int):
-	selected = clampi(selected+delta,1,cleared+1)
+	selected = clampi(selected+delta,1,limit())
 
 func finish(stage: int) -> bool:
+	if stage < 1 or stage > limit():
+		return false
 	var key = str(stage)
 	var record = not best.has(key) or elapsed < float(best[key])
 	if record:
 		best[key] = elapsed
 	clears[key] = int(clears.get(key,0))+1
-	if stage > cleared:
+	if stage == RAID:
+		fruits += 1
+		selected = RAID
+	elif stage > cleared:
 		cleared = stage
 		selected = cleared+1
 	else:
@@ -33,7 +63,7 @@ func finish(stage: int) -> bool:
 func summary() -> String:
 	var key = str(selected)
 	if not best.has(key):
-		return "New" if selected > cleared else "Cleared"
+		return "10% legendary boss" if selected == RAID else ("New" if selected > cleared else "Cleared")
 	return "%d clears   Best %.2fs" % [int(clears.get(key,1)),float(best[key])]
 
 func roll(rng: RandomNumberGenerator):
