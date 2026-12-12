@@ -588,15 +588,86 @@ func make_model(id: int, pos: Vector3, is_shiny: bool):
 	elif id in [6,9,39,52,94,129,130,143,150,132,54,81]:
 		classic_model(n,id,is_shiny)
 	else:
-		var c = Color.from_hsv(fmod(id*0.6180339+(0.3 if is_shiny else 0.0),1.0),0.65,0.9)
-		cube(n,Vector3(0,0.55,0.2),Vector3(0.9,0.8,1.0),c)
-		cube(n,Vector3(0,1.1,-0.35),Vector3(0.9,0.8,0.8),c)
-		for side in [-1,1]:
-			cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
-			cube(n,Vector3(side*0.24,1.2,-0.76),Vector3(0.13,0.2,0.02),Color.BLACK)
+		quest_basic(n,id,is_shiny)
 	return n
 
 # Individually constructed silhouettes; facial pixels are baked into a plane texture.
+# Data-driven fallback for every species without a handcrafted model.
+func quest_basic(n: Node3D,id: int,rare: bool):
+	var species = dex.get_species(id)
+	var types: Array = species.get("types",[])
+	var primary = str(types[0]).to_lower() if not types.is_empty() else "normal"
+	var palette = {"normal":"#b5a18d","fire":"#e47c42","water":"#649ed0","grass":"#79ae58","electric":"#e6c64b","ice":"#a4d9df","fighting":"#b86c54","poison":"#a17ab4","ground":"#c4a06b","flying":"#a7a8d1","psychic":"#d987ac","bug":"#9eae50","rock":"#a59a83","ghost":"#786c9e","dragon":"#7787bf","dark":"#635b68","steel":"#aebac5","fairy":"#e1a9c6"}
+	var c = Color(palette.get(primary,"#b5a18d"))
+	var h = fmod(c.h+float(id%11)*0.009,1.0)
+	if rare:
+		h = fmod(h+0.19+float(id%5)*0.06,1.0)
+	c = Color.from_hsv(h,c.s,c.v)
+	var accent = c.lightened(0.32)
+	var dark = c.darkened(0.32)
+	var speed = float(species.get("speed",60))
+	var hp = float(species.get("hp",60))
+	var w = clampf(0.7+hp/250.0,0.75,1.35)
+	var shape = id%6
+	if primary in ["water","dragon"] and id%3 == 0:
+		shape = 3
+	elif primary in ["ghost","psychic","steel"] and id%3 == 0:
+		shape = 4
+	elif "flying" in types:
+		shape = 5
+	var hy = 1.15
+	var hz = -0.35
+	match shape:
+		0,1:
+			hy = 0.75
+			hz = -0.55
+			cube(n,Vector3(0,0.48,0.23),Vector3(w,0.69,1.05),c)
+			for side in [-1,1]:
+				for z in [-0.3,0.57]:
+					cube(n,Vector3(side*w*0.33,0.14,z),Vector3(0.29,0.28,0.4),dark)
+			cube(n,Vector3(0,0.46,0.91),Vector3(0.26,0.25,0.55),c)
+		2:
+			cube(n,Vector3(0,0.48,0.1),Vector3(w,0.76,0.76),c)
+			for side in [-1,1]:
+				cube(n,Vector3(side*w*0.32,0.13,-0.12),Vector3(0.36,0.26,0.45),dark)
+				cube(n,Vector3(side*w*0.6,0.53,-0.1),Vector3(0.25,0.43,0.3),c)
+		3:
+			hy = 0.92
+			hz = -0.52
+			for j in range(4):
+				cube(n,Vector3(0,0.42+sin(j*0.7)*0.16,j*0.37),Vector3(w*(1.0-j*0.12),0.58,0.45),c)
+			cube(n,Vector3(0,0.5,1.48),Vector3(0.25,0.55,0.35),accent)
+		4:
+			hy = 0.95
+			hz = 0.0
+			cube(n,Vector3(0,0.39,0.12),Vector3(w*0.65,0.45,0.64),dark)
+		5:
+			hy = 1.1
+			cube(n,Vector3(0,0.55,0.18),Vector3(w*0.8,0.75,0.85),c)
+			for side in [-1,1]:
+				var wing = cube(n,Vector3(side*w*0.76,0.75,0.28),Vector3(w*0.85,0.17,0.7),accent)
+				wing.rotation.z = side*0.22
+				cube(n,Vector3(side*0.24,0.13,0),Vector3(0.24,0.26,0.4),dark)
+	var head_w = w*1.12
+	cube(n,Vector3(0,hy,hz),Vector3(head_w,0.73,0.76),c)
+	quest_face(n,Vector3(0,hy,hz-0.382),Vector2(head_w,0.73),id)
+	if shape in [0,1,2]:
+		for side in [-1,1]:
+			var ear = cube(n,Vector3(side*head_w*0.35,hy+0.47,hz+0.08),Vector3(0.22,0.23+float(id%4)*0.07,0.24),c)
+			ear.rotation.z = -side*0.16
+	if primary == "grass":
+		cube(n,Vector3(0,hy+0.47,hz),Vector3(0.55,0.18,0.37),Color("#4f8d49"))
+	elif primary == "fire":
+		cube(n,Vector3(0,hy+0.48,hz+0.1),Vector3(0.25,0.29,0.25),Color("#ef9a36"))
+	elif primary in ["rock","steel","ice"]:
+		for side in [-1,1]:
+			cube(n,Vector3(side*head_w*0.46,hy+0.38,hz+0.1),Vector3(0.2,0.25,0.25),accent)
+	elif primary == "water" and shape == 3:
+		for side in [-1,1]:
+			cube(n,Vector3(side*w*0.62,0.48,0.24),Vector3(0.36,0.16,0.48),accent)
+	if speed > 100.0 and shape == 2:
+		cube(n,Vector3(0,0.42,0.68),Vector3(0.19,0.19,0.65),accent)
+
 func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 	var img = Image.create(32,32,false,Image.FORMAT_RGBA8)
 	img.fill(Color(0,0,0,0))
