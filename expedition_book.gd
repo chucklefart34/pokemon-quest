@@ -1,0 +1,64 @@
+extends RefCounted
+
+var cleared = 0
+var selected = 1
+var best = {}
+var clears = {}
+var elapsed = 0.0
+var formation = -1
+const NAMES = ["Vanguard","Pincer","Crescent","Columns"]
+
+func restore(data: Dictionary):
+	cleared = maxi(0,int(data.get("wave",0)))
+	selected = clampi(int(data.get("selected_wave",cleared+1)),1,cleared+1)
+	best = data.get("best_times",{}) if data.get("best_times",{}) is Dictionary else {}
+	clears = data.get("stage_clears",{}) if data.get("stage_clears",{}) is Dictionary else {}
+
+func select(delta: int):
+	selected = clampi(selected+delta,1,cleared+1)
+
+func finish(stage: int) -> bool:
+	var key = str(stage)
+	var record = not best.has(key) or elapsed < float(best[key])
+	if record:
+		best[key] = elapsed
+	clears[key] = int(clears.get(key,0))+1
+	if stage > cleared:
+		cleared = stage
+		selected = cleared+1
+	else:
+		selected = stage
+	return record
+
+func summary() -> String:
+	var key = str(selected)
+	if not best.has(key):
+		return "New" if selected > cleared else "Cleared"
+	return "%d clears   Best %.2fs" % [int(clears.get(key,1)),float(best[key])]
+
+func roll(rng: RandomNumberGenerator):
+	formation = (formation+rng.randi_range(1,3))%4 if formation >= 0 else rng.randi_range(0,3)
+
+func spawn_point(i: int, count: int, boss_room: bool) -> Vector3:
+	if boss_room and i == 0:
+		return Vector3(0,0,-5.8)
+	var slot = i-1 if boss_room else i
+	var side = -1.0 if slot%2 == 0 else 1.0
+	var row = floori(slot/2.0)
+	var pos = Vector3.ZERO
+	match formation:
+		0:
+			pos = Vector3(side*(1.35+2.45*(row%3)),0,-1.6-(row%3)*0.65-3.2*floori(row/3.0))
+		1:
+			pos = Vector3(side*(7.3-2.4*(row%2)),0,1.0-3.1*floori(row/2.0))
+		2:
+			var total = count-1 if boss_room else count
+			var angle = PI*(slot+0.5)/total
+			pos = Vector3(8.2*cos(angle),0,1.0-7.3*sin(angle))
+		_:
+			pos = Vector3(side*(2.8+3.65*(row%2)),0,-1.0-2.75*floori(row/2.0))
+	if boss_room and absf(pos.x) < 2.6:
+		pos.x = 2.6*signf(pos.x) if absf(pos.x) > 0.01 else 0.0
+		if absf(pos.x) < 0.01:
+			pos.z = -1.9
+	return pos
