@@ -27,6 +27,7 @@ var food = 0
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
 var model_catalog = {}
+var toy_finish = preload("res://toy_finish.gd").new()
 var model_pack = preload("res://model_pack.gd").new()
 var face_cache = {}
 var active = false
@@ -794,6 +795,8 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	if model_catalog.has(id):
 		n.set_meta("model_source","Built-in")
 		model_catalog[id].call(n,id,is_shiny)
+		if parent == null or gallery.beveled:
+			toy_finish.apply(n)
 	else:
 		n.set_meta("model_source","Placeholder")
 		var c = Color.from_hsv(fmod(id*0.6180339+(0.3 if is_shiny else 0.0),1.0),0.65,0.9)
