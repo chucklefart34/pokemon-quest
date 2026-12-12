@@ -22,6 +22,12 @@ Press G in the viewer for nine rotating models per page. Left and right flip pag
 
 Place self-contained GLB files in a models folder beside the executable or in the project root's models folder during development. Use four digits with an optional shiny suffix, for example 0001.glb and 0001_shiny.glb. IDs 0001 through 1025 are supported. Restart to rescan. Use Y up and face toward negative Z. The loader centers and grounds each model and keeps up to 24 recently loaded variants cached. Each variant falls back independently to a built-in model or placeholder. External files are not included with the game.
 
+## Dungeon replay and combat
+
+Use [ and ] at camp to select any cleared dungeon or the next unlocked one. The expedition gate and Expedition button use that selection. Clearing a new dungeon advances the selection. Replaying keeps the same dungeon selected for farming. Defeat never reduces the highest unlock. The clock tracks active combat across all three rooms, excluding pickup time. Each dungeon saves its own fastest clear and clear count.
+
+Vanguard, pincer, crescent and column formations rotate without repeating back to back. From dungeon two, watch for small fast flankers that curve toward you and larger enemies that wind up a ground slam. Connect the third hit of a manual combo to cancel a regular enemy's pending attack. Boss attacks still require evasion.
+
 ## Dungeon rewards
 
 Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
