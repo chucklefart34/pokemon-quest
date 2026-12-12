@@ -1,0 +1,6 @@
+.godot/
+build/
+*.nsp
+*.rar
+romfs/
+data/dex.json
