@@ -30,7 +30,7 @@ After taking a hit, the leader has 0.38 seconds of protection against overlappin
 
 ## Inspect the models
 
-Press V at camp with menus closed. The viewer opens on your leader when it has a dedicated model. Use left and right to browse all 41 dedicated models, S to compare shiny colors, Space to pause, A and D to rotate, and Escape to return. Browsing changes neither your party nor your collection. Other species still use a shared placeholder. Ordinary placeholder enemies show their names in combat.
+Press V at camp to browse all 1,025 entries. Choose **New 9** or press N to see the newest custom models together. Back restores your previous view. Press S for shiny colors, G for the grid, H to compare edges, Space to pause and A or D to rotate. Team → Settings saves your preferred edge finish. The roster includes 50 custom models and 975 generated designs.
 
 Press G in the viewer for nine rotating models per page. Left and right flip pages, S compares color variants, and A or D turns the group. Amber labels identify missing variants.
 
