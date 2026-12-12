@@ -1,6 +1,7 @@
 extends Node3D
 
 const SHINY_ODDS = 1.0 / 500.0
+const TYPE_CHART = {"normal":["", "rock steel", "ghost"], "fire":["grass ice bug steel", "fire water rock dragon", ""], "water":["fire ground rock", "water grass dragon", ""], "electric":["water flying", "electric grass dragon", "ground"], "grass":["water ground rock", "fire grass poison flying bug dragon steel", ""], "ice":["grass ground flying dragon", "fire water ice steel", ""], "fighting":["normal ice rock dark steel", "poison flying psychic bug fairy", "ghost"], "poison":["grass fairy", "poison ground rock ghost", "steel"], "ground":["fire electric poison rock steel", "grass bug", "flying"], "flying":["grass fighting bug", "electric rock steel", ""], "psychic":["fighting poison", "psychic steel", "dark"], "bug":["grass psychic dark", "fire fighting poison flying ghost steel fairy", ""], "rock":["fire ice flying bug", "fighting ground steel", ""], "ghost":["psychic ghost", "dark", "normal"], "dragon":["dragon", "steel", "fairy"], "dark":["psychic ghost", "fighting dark fairy", ""], "steel":["ice rock fairy", "fire water electric steel", ""], "fairy":["fighting dragon dark", "fire poison steel", ""]}
 
 var team: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
@@ -258,7 +259,13 @@ func quest_theme() -> Theme:
 	return t
 
 func roll_individual(id: int, rare: bool) -> Dictionary:
-	return {"id":id,"shiny":rare,"potential":rng.randi_range(80,120)}
+	var iv = {}
+	for key in ["hp","attack","defense","special_attack","special_defense","speed"]:
+		iv[key] = rng.randi_range(80,120)
+	return {"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
+
+func individual_factor(p: Dictionary,key: String) -> float:
+	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
 
 func refresh_individuals():
 	individual_picker.clear()
@@ -276,6 +283,7 @@ func equip_individual():
 	var slot = slot_picker.get_selected_id()
 	equip(int(p.id),slot,bool(p.shiny))
 	team[slot].potential = int(p.get("potential",100))
+	team[slot].iv = p.get("iv",{}).duplicate()
 	apply_stats(team[slot])
 	save_game()
 	refresh()
@@ -442,9 +450,8 @@ func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, ston
 
 func apply_stats(p: Dictionary):
 	var base = dex.battle_stats(p.id)
-	var potential = float(p.get("potential",100))/100.0
-	p.max_hp = base.hp * potential + (p.level-1)*35 + p.stone*100
-	p.attack = base.attack * potential + (p.level-1)*5 + p.stone*25
+	p.max_hp = base.hp * individual_factor(p,"hp") + (p.level-1)*35 + p.stone*100
+	p.attack = base.attack * individual_factor(p,"attack") + (p.level-1)*5 + p.stone*25
 	p.hp = p.max_hp
 
 func equip_stone():
@@ -527,6 +534,7 @@ func load_game():
 	for i in range(mini(saved.size(),3)):
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
 		team[i].potential = int(saved[i].get("potential",100))
+		team[i].iv = saved[i].get("iv",{})
 		apply_stats(team[i])
 
 func refresh():
@@ -602,7 +610,7 @@ func switch_fighter():
 
 func damage_popup(pos: Vector3, amount: float):
 	var label = Label3D.new()
-	label.text = str(int(amount))
+	label.text = str(int(amount)) if amount > 0 else "IMMUNE"
 	label.font_size = 48
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
@@ -611,6 +619,23 @@ func damage_popup(pos: Vector3, amount: float):
 	tween.tween_property(label,"position",label.position+Vector3.UP,0.65)
 	tween.tween_callback(label.queue_free)
 
+func primary_type(id: int) -> String:
+	var types = dex.get_species(id).get("types",[])
+	return str(types[0]).to_lower() if not types.is_empty() else "normal"
+
+func type_multiplier(kind: String, defender: int) -> float:
+	var rules = TYPE_CHART.get(kind,["","",""])
+	var result = 1.0
+	for entry in dex.get_species(defender).get("types",[]):
+		var t = str(entry).to_lower()
+		if t in rules[2].split(" ",false):
+			return 0.0
+		if t in rules[0].split(" ",false):
+			result *= 2.0
+		elif t in rules[1].split(" ",false):
+			result *= 0.5
+	return result
+
 func defense_factor(id: int) -> float:
 	return 100.0 / (50.0 + float(dex.get_species(id).get("defense",50)))
 
@@ -618,7 +643,7 @@ func special_power(p: Dictionary) -> float:
 	if p.id == 845:
 		return p.attack
 	var base = dex.get_species(p.id)
-	return float(base.get("special_attack",50))*2.0*float(p.get("potential",100))/100.0 + (p.level-1)*5 + p.stone*25
+	return float(base.get("special_attack",50))*2.0*individual_factor(p,"special_attack") + (p.level-1)*5 + p.stone*25
 
 func strike():
 	if attack_cd > 0 or not active:
@@ -660,7 +685,14 @@ func blast():
 		if team[controlled].node.position.distance_to(e.node.position) > profile.range:
 			continue
 		var resistance = 100.0 / (50.0 + float(dex.get_species(e.id).get("special_defense",50)))
-		var damage = special_power(team[controlled]) * profile.mult * resistance
+		var effectiveness = type_multiplier(primary_type(team[controlled].id),e.id)
+		var damage = special_power(team[controlled]) * profile.mult * resistance * effectiveness
+		if effectiveness > 1.0:
+			notice = "Super effective!"
+		elif effectiveness == 0.0:
+			notice = "No effect!"
+		elif effectiveness < 1.0:
+			notice = "Not very effective."
 		e.hp -= damage
 		damage_popup(e.node.position,damage)
 		pulse(e.node.position,profile.color)
@@ -717,7 +749,7 @@ func save_game():
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100)})
+			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{})})
 		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures}))
 
 func _input(event):
@@ -767,7 +799,7 @@ func _process(delta):
 	var direction = movement()
 	if not auto_mode and direction != Vector3.ZERO:
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
-		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*0.035,4.0,9.0)
+		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*individual_factor(lead,"speed")*0.035,4.0,9.0)
 		clamp_position(lead.node)
 	for i in range(team.size()):
 		var p = team[i]
@@ -794,7 +826,7 @@ func _process(delta):
 		if distance > 1.4:
 			e.node.position = e.node.position.move_toward(target.node.position,delta*(1.2 if e.boss else 2.0))
 		elif timer >= 0.7 and invulnerable <= 0 and e.hp > 0:
-			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1)*defense_factor(target.id))
+			target.hp = maxf(0,target.hp-(35+wave*8)*(3 if e.boss else 1)*defense_factor(target.id)/individual_factor(target,"defense"))
 			pulse(target.node.position,Color.RED)
 	if lead.hp <= 0:
 		switch_fighter()
