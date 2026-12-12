@@ -22,6 +22,7 @@ var shiny_filter: CheckButton
 var stat_details: Label
 var sound_player: AudioStreamPlayer
 var sounds: Dictionary = {}
+const Training = preload("res://training.gd")
 var wave = 0
 var book = preload("res://expedition_book.gd").new()
 var stage_label = Label.new()
@@ -329,12 +330,16 @@ func _ready():
 	collection_panel = PanelContainer.new()
 	root.add_child(collection_panel)
 	collection_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	collection_panel.offset_left = -330
+	collection_panel.offset_left = -410
 	collection_panel.offset_right = -16
-	collection_panel.offset_top = -170
-	collection_panel.offset_bottom = 170
+	collection_panel.offset_top = -267
+	collection_panel.offset_bottom = 174
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	collection_panel.add_child(scroll)
 	var panel = VBoxContainer.new()
-	collection_panel.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(panel)
 	var heading = Label.new()
 	heading.text = "POKEMON BOX"
 	heading.add_theme_font_size_override("font_size",24)
@@ -391,7 +396,7 @@ func _ready():
 	equip_capture.text = "Equip recruited individual"
 	equip_capture.pressed.connect(equip_individual)
 	panel.add_child(equip_capture)
-	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Power Stone",equip_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
+	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Equip Power Stone",equip_stone],["Remove Power Stone",remove_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
 		if not sandbox_mode and pair[0] in ["Equip (testing)","Toggle shiny lead"]:
 			continue
 		var button = Button.new()
@@ -410,6 +415,7 @@ func _ready():
 			equip(starter,i,false)
 	create_camp()
 	load_game()
+	apply_training_floor()
 	if not sandbox_mode and not FileAccess.file_exists(save_path):
 		for member in team:
 			member.uid = allocate_uid()
@@ -485,11 +491,19 @@ func sync_party():
 						record[key] = member[key]
 				break
 
+func apply_training_floor():
+	var minimum = Training.minimum_level(book.cleared)
+	for member in team:
+		if Training.catch_up(member,minimum):
+			apply_stats(member)
+	for record in captures:
+		Training.catch_up(record,minimum)
+
 func roll_individual(id: int, rare: bool) -> Dictionary:
 	var iv = {}
 	for key in ["hp","attack","defense","special_attack","special_defense","speed"]:
 		iv[key] = rng.randi_range(80,120)
-	return {"uid":allocate_uid(),"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
+	return {"uid":allocate_uid(),"level":Training.minimum_level(book.cleared),"xp":0,"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
 
 func individual_factor(p: Dictionary,key: String) -> float:
 	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
@@ -508,7 +522,8 @@ func show_individual():
 		stat_details.text = "No matching recruits"
 		return
 	var p = captures[individual_picker.get_selected_id()]
-	stat_details.text = "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
+	stat_details.text = "Lv.%d   %s   •   Stones %d\n" % [int(p.get("level",1)),Training.progress(p),int(p.get("stone",0))]
+	stat_details.text += "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
 
 func refresh_individuals():
 	individual_picker.clear()
@@ -559,15 +574,17 @@ func train_recruit():
 		notice = "Training requires an unlocked, non-shiny duplicate."
 		refresh()
 		return
+	if p.level >= Training.CAP:
+		notice = "Already at max level. Duplicate kept."
+		refresh()
+		return
+	stones += int(material.get("stone",0))
 	captures.remove_at(index)
-	p.xp += 150
-	while p.level < 100 and p.xp >= p.level*30:
-		p.xp -= p.level*30
-		p.level += 1
+	Training.grant(p,150)
 	apply_stats(p)
 	notice = "Duplicate training: +150 XP"
-	refresh_individuals()
 	save_game()
+	refresh_individuals()
 	refresh()
 
 func equip_individual():
@@ -1733,6 +1750,22 @@ func apply_stats(p: Dictionary):
 	p.attack = base.attack * individual_factor(p,"attack") + (p.level-1)*5 + p.stone*25
 	p.hp = p.max_hp
 
+func remove_stone():
+	if active:
+		return
+	var member = team[slot_picker.get_selected_id()]
+	if member.stone <= 0:
+		notice = "No stones equipped on this teammate."
+		refresh()
+		return
+	member.stone -= 1
+	stones += 1
+	apply_stats(member)
+	notice = "Power Stone returned. %d still equipped." % member.stone
+	save_game()
+	show_individual()
+	refresh()
+
 func equip_stone():
 	if active or stones <= 0:
 		return
@@ -1740,7 +1773,9 @@ func equip_stone():
 	stones -= 1
 	p.stone += 1
 	apply_stats(p)
+	notice = "%d stones equipped   •   +100 HP and +25 attack per stone" % p.stone
 	save_game()
+	show_individual()
 	refresh()
 
 func evolve():
@@ -1783,11 +1818,11 @@ func clear_xp() -> int:
 
 func award_xp():
 	for p in team:
-		p.xp += clear_xp()
-		while p.level < 100 and p.xp >= p.level*30:
-			p.xp -= p.level*30
-			p.level += 1
+		var gained = Training.grant(p,clear_xp())
+		if gained > 0:
+			reward_line("%s  →  Lv.%d" % [dex.get_species(p.id).get("name","Ally"),p.level],Color("#b4ffc8"))
 		apply_stats(p)
+	apply_training_floor()
 
 func equip_selected():
 	if active or picker.selected < 0:
@@ -1922,13 +1957,15 @@ func refresh():
 	for i in range(team.size()):
 		var p = team[i]
 		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
+		if not active:
+			team_cards[i].text += "   •   "+Training.progress(p)
 		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
 	status.text = ("%s  /  Room %d of 3  /  %d foes" % [book.stage_name(wave),room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
 	auto_button.text = "Auto: On" if auto_mode else "Auto: Off"
 	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
 
 func start_wave():
-	if active or plots.editing:
+	if active or plots.editing or collection_open:
 		return
 	if book.selected == book.RAID and legendary_pool.is_empty():
 		notice = "Raid unavailable: species database missing."
@@ -2343,7 +2380,7 @@ func dodge(direction: Vector3):
 	p.node.position += direction.normalized()*3.0
 	clamp_position(p.node)
 	dash_cd = 1.2-0.1*plots.level(2)
-	invulnerable = 0.35
+	invulnerable = maxf(invulnerable,0.35)
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
@@ -2357,8 +2394,16 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if search_box and search_box.has_focus():
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			search_box.release_focus()
+			toggle_collection()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if collection_open:
+			if event.physical_keycode == KEY_ESCAPE:
+				toggle_collection()
+				get_viewport().set_input_as_handled()
+			return
 		if not active and not collection_open and (plots.editing or event.physical_keycode == KEY_B):
 			get_viewport().set_input_as_handled()
 			build_key(event.physical_keycode)
@@ -2418,6 +2463,8 @@ func update_battle_hud():
 		if perfect_feedback > 0:
 			dash_hint.text = "Perfect dodge!   Q ready" if cooldown <= 0 else "Perfect dodge!"
 			dash_hint.modulate = Color("#85ffdf")
+		if invulnerable > 0 and perfect_feedback <= 0:
+			dash_hint.text = "Protected   %.1fs" % invulnerable
 		dash_hint.text += "   •   %.1fs" % book.elapsed
 	# The boss spawns first and enemy removals preserve array order.
 	boss_meter.visible = active and not enemies.is_empty() and enemies[0].boss
@@ -2447,7 +2494,7 @@ func _process(delta):
 	if not active:
 		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
 		camera_rig.look_at(Vector3.ZERO)
-		if not plots.editing:
+		if not plots.editing and not collection_open:
 			camp_walk(delta)
 		return
 	var lead = team[controlled]
@@ -2524,6 +2571,7 @@ func _process(delta):
 					else:
 						damage *= defense_factor(target.id)/individual_factor(target,"defense")
 					target.hp = maxf(0,target.hp-damage)
+					invulnerable = 0.38
 					impact(target,0.13 if e.boss else 0.075)
 					damage_popup(target.node.position,damage)
 					pulse(target.node.position,Color.RED)
