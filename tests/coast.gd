@@ -62,6 +62,9 @@ func check_coast():
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
 					check_result(is_equal_approx(dot.scale.x,dot.scale.z),"Round eyes %d" % number)
+					if number == 845:
+						check_result(absf(dot.position.x) > 0.38 and dot.position.z > -0.645,"Cramorant eyes sit on sides")
+						check_result(absf(dot.basis.y.normalized().x) > 0.99,"Side-facing eye plane")
 				if number in [11,14]:
 					for piece in field.get_children():
 						check_result(not (piece is MeshInstance3D and piece.mesh is QuadMesh),"No old cocoon face overlay")
@@ -132,6 +135,31 @@ func check_coast():
 	second.start_wave()
 	second.team[1].hp = 0
 	check_result(second.enemies.size() == 4,"First encounter")
+	var dummy = second.enemies[0]
+	var old_hp = dummy.hp
+	var old_pos = dummy.node.position
+	second.update_attack(0.01,true)
+	check_result(second.attack_cd == 0 and second.chain_hits == 0,"No cooldown out of reach")
+	dummy.node.position = p.node.position+Vector3.FORWARD
+	dummy.hp = 100000.0
+	second.update_attack(0.01,true)
+	var first_hit = 100000.0-dummy.hp
+	second.update_attack(0.01,true)
+	check_result(first_hit > 0 and second.chain_hits == 1 and is_equal_approx(dummy.hp,100000.0-first_hit),"Hold respects cooldown")
+	second.attack_cd = 0
+	second.update_attack(0.35,true)
+	dummy.node.position = p.node.position+Vector3.FORWARD*2.8
+	second.attack_cd = 0
+	second.update_attack(0.35,true)
+	check_result(second.chain_hits == 0 and absf(dummy.hp-(100000.0-3.5*first_hit)) < 0.001,"Third hit reach and bonus damage")
+	second.attack_cd = 0
+	dummy.node.position = p.node.position+Vector3.FORWARD
+	second.strike()
+	second.update_attack(1.2,false)
+	check_result(second.chain_hits == 0,"Expired combo")
+	dummy.hp = old_hp
+	dummy.node.position = old_pos
+	second.attack_cd = 0
 	var start_food = second.food
 	var start_stones = second.stones
 	for stage in range(1,4):
