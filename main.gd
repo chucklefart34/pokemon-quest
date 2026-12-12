@@ -10,6 +10,11 @@ var cooldown = 0.0
 var active = false
 var timer = 0.0
 var shiny = false
+var dex = preload("res://dex.gd").new()
+var picker: OptionButton
+var slot_picker: OptionButton
+var roster: Dictionary = {845:true}
+var notice = ""
 
 func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
 	var mesh = MeshInstance3D.new()
@@ -39,6 +44,7 @@ func bird(pos: Vector3, gold: bool):
 
 func _ready():
 	rng.randomize()
+	dex.load_data()
 	var camera = Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(0,15,18)
@@ -50,7 +56,7 @@ func _ready():
 	light.shadow_enabled = true
 	cube(self,Vector3(0,-0.3,0),Vector3(22,0.6,18),Color.SEA_GREEN)
 	for i in range(3):
-		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0})
+		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1})
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -63,13 +69,95 @@ func _ready():
 		button.text = pair[0]
 		button.pressed.connect(pair[1])
 		panel.add_child(button)
+	picker = OptionButton.new()
+	panel.add_child(picker)
+	slot_picker = OptionButton.new()
+	for i in range(3):
+		slot_picker.add_item("Team slot %d" % (i+1),i)
+	panel.add_child(slot_picker)
+	for pair in [["Equip selected (developer)",equip_selected],["Cook and recruit (5 food)",recruit]]:
+		var b = Button.new()
+		b.text = pair[0]
+		b.pressed.connect(pair[1])
+		panel.add_child(b)
+	load_game()
+	populate_picker()
 	refresh()
+
+func populate_picker():
+	picker.clear()
+	if dex.species.is_empty():
+		picker.add_item("845 Cramorant (database missing)",845)
+	else:
+		for species in dex.species:
+			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
+
+func make_model(id: int, pos: Vector3, is_shiny: bool):
+	if id == 845:
+		return bird(pos,is_shiny)
+	var n = Node3D.new()
+	add_child(n)
+	n.position = pos
+	var c = Color.from_hsv(fmod(id*0.6180339 + (0.3 if is_shiny else 0.0),1.0),0.65,0.9)
+	cube(n,Vector3(0,0.6,0),Vector3(0.9,0.9,1.1),c)
+	cube(n,Vector3(0,1.2,-0.35),Vector3(0.7,0.65,0.7),c)
+	for side in [-1,1]:
+		cube(n,Vector3(side*0.28,0.15,0),Vector3(0.3,0.3,0.45),c)
+		cube(n,Vector3(side*0.2,1.3,-0.71),Vector3(0.12,0.12,0.05),Color.BLACK)
+	return n
+
+func equip(id: int, slot: int, is_shiny: bool):
+	var stats = dex.battle_stats(id)
+	if stats.is_empty():
+		return
+	var old = team[slot].node
+	var pos = old.position
+	old.queue_free()
+	team[slot] = {"node":make_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny}
+
+func equip_selected():
+	if active or picker.selected < 0:
+		return
+	var id = picker.get_selected_id()
+	roster[id] = true
+	equip(id,slot_picker.get_selected_id(),false)
+	save_game()
+	refresh()
+
+func recruit():
+	if active or food < 5:
+		return
+	food -= 5
+	var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
+	roster[id] = true
+	equip(id,slot_picker.get_selected_id(),rng.randf()<0.02)
+	notice = "Recruited " + str(dex.get_species(id).name)
+	save_game()
+	refresh()
+
+func load_game():
+	if not FileAccess.file_exists("user://progress.json"):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string("user://progress.json"))
+	if not d is Dictionary:
+		return
+	wave = maxi(0,int(d.get("wave",0)))
+	food = maxi(0,int(d.get("food",0)))
+	for id in d.get("roster",[]):
+		roster[int(id)] = true
+	var saved = d.get("team",[])
+	for i in range(mini(saved.size(),3)):
+		equip(int(saved[i].id),i,bool(saved[i].shiny))
 
 func refresh():
 	var hp = 0
 	for p in team:
 		hp += int(p.hp)
 	status.text = "QUEST ULTIMATE | Wave %d | Food %d | Team HP %d | Enemies %d" % [wave,food,hp,enemies.size()]
+	var names: Array[String] = []
+	for p in team:
+		names.append(str(dex.get_species(p.id).get("name","Unknown")) + (" ★" if p.shiny else ""))
+	status.text += "\n" + " / ".join(names) + "\n" + notice
 
 func start_wave():
 	if active:
@@ -108,19 +196,23 @@ func cook():
 		return
 	food -= 3
 	for p in team:
-		p.hp = 9999.0
+		p.hp = p.max_hp
 	refresh()
 
 func toggle_shiny():
-	shiny = not shiny
-	var old = team[0].node
-	team[0].node = bird(old.position,shiny)
-	old.queue_free()
+	if active:
+		return
+	equip(team[0].id,0,not team[0].shiny)
+	save_game()
+	refresh()
 
 func save_game():
 	var f = FileAccess.open("user://progress.json",FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"wave":wave,"food":food}))
+		var saved: Array = []
+		for p in team:
+			saved.append({"id":p.id,"shiny":p.shiny})
+		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys()}))
 
 func _process(delta):
 	cooldown = maxf(0,cooldown-delta)
