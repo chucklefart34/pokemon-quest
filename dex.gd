@@ -1,5 +1,6 @@
 extends RefCounted
 
+var testing = true
 var species: Array = []
 
 func load_data() -> bool:
@@ -22,6 +23,6 @@ func battle_stats(id: int) -> Dictionary:
 	var s = get_species(id)
 	if s.is_empty():
 		return {}
-	if id == 845:
+	if testing and id == 845:
 		return {"hp":9999.0,"attack":500.0}
 	return {"hp":float(s.hp)*10.0,"attack":float(s.attack)*2.0}
