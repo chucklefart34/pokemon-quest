@@ -599,11 +599,10 @@ func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 	var ink = Color("#28252b")
 	for x in [5,23]:
 		if kind == 1:
-			img.fill_rect(Rect2i(x,9,5,9),Color("#a43c50"))
-			img.fill_rect(Rect2i(x,9,5,3),ink)
+			img.fill_rect(Rect2i(x,9,5,9),Color("#d52e40"))
+			img.fill_rect(Rect2i(x+2,11,2,5),Color("#651923"))
 		else:
 			img.fill_rect(Rect2i(x,9,4,6),ink)
-		img.fill_rect(Rect2i(x,9,2,2),Color.WHITE)
 	if kind == 25:
 		for x in [2,24]:
 			img.fill_rect(Rect2i(x,19,6,5),Color("#e84b39"))
@@ -691,7 +690,7 @@ func quest_voxel(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(side*0.52,0.65,0.03),Vector3(0.25,0.5,0.35),c)
 		var eye = Color("#a63242") if id == 1 else Color("#24212a")
 		cube(n,Vector3(side*0.31,head_y+0.07,head_z-0.471),Vector3(0.18,0.24,0.002),eye)
-		cube(n,Vector3(side*0.31-0.045,head_y+0.15,head_z-0.473),Vector3(0.06,0.06,0.002),Color.WHITE)
+
 		if id in [1,25,133]:
 			var h = 0.18 if id == 1 else (0.65 if id == 25 else 0.48)
 			cube(n,Vector3(side*0.39,head_y+0.47+h/2,head_z),Vector3(0.24,h,0.24),c)
@@ -1483,27 +1482,20 @@ func animate_toys(delta: float):
 	for p in team + enemies:
 		var n: Node3D = p.node
 		var previous: Vector3 = n.get_meta("last_position",n.position)
-		var moving = Vector2(n.position.x-previous.x,n.position.z-previous.z).length() > 0.003
+		var moving = Vector2(n.position.x-previous.x,n.position.z-previous.z).length() > 0.001
 		n.set_meta("last_position",n.position)
-		var flying = int(p.id) in [12,15,16,17,18,21,22,41,42,144,145,146,249,250,384,845]
+		var visual = n.get_node_or_null("WobbleVisual") as Node3D
+		if visual == null:
+			visual = Node3D.new()
+			visual.name = "WobbleVisual"
+			n.add_child(visual)
+			for child in n.get_children():
+				if child is Node3D and child != visual and not child is Label3D:
+					child.reparent(visual,false)
 		var phase = animation_clock*10.0+float(p.id)
-		var angle = sin(phase)*deg_to_rad(22.0) if moving and not flying else 0.0
-		var roll = lerpf(float(n.get_meta("wobble",0.0)),angle,minf(1.0,delta*18.0))
-		n.set_meta("wobble",roll)
-		for child in n.get_children():
-			if child is Node3D and not child is Label3D:
-				if not child.has_meta("rest_position"):
-					child.set_meta("rest_position",child.position)
-					child.set_meta("rest_rotation",child.rotation)
-				var rest: Vector3 = child.get_meta("rest_position")
-				var rot: Vector3 = child.get_meta("rest_rotation")
-				child.position = rest.rotated(Vector3.BACK,roll)+Vector3(0,absf(sin(roll))*0.32,0)
-				child.rotation = rot
-				child.rotation.z += roll
-				if flying:
-					child.position.y += sin(phase*0.5)*0.06
-					if absf(rest.x) > 0.45 and rest.y > 0.5:
-						child.rotation.z += signf(rest.x)*sin(phase*1.8)*0.35
+		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
+		visual.rotation.z = lerpf(visual.rotation.z,target,minf(1.0,delta*18.0))
+		visual.position.y = absf(sin(visual.rotation.z))*0.32
 
 func _process(delta):
 	animate_toys(delta)
