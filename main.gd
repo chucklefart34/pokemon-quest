@@ -107,6 +107,24 @@ func play_sound(key: String):
 	sound_player.stream = sounds[key]
 	sound_player.play()
 
+func load_local_model(id: int, rare: bool, pos: Vector3):
+	var folder = OS.get_executable_path().get_base_dir().path_join("models")
+	var path = folder.path_join("%04d%s.glb" % [id,"_shiny" if rare else ""])
+	if not FileAccess.file_exists(path):
+		return null
+	var doc = GLTFDocument.new()
+	var state = GLTFState.new()
+	if doc.append_from_file(path,state) != OK:
+		return null
+	var visual = doc.generate_scene(state)
+	if visual == null:
+		return null
+	var root = Node3D.new()
+	add_child(root)
+	root.position = pos
+	root.add_child(visual)
+	return root
+
 func bird(pos: Vector3, gold: bool):
 	var n = Node3D.new()
 	add_child(n)
@@ -129,7 +147,8 @@ func _ready():
 	dex.load_data()
 	var camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,15,18)
+	camera.position = Vector3(0,11,13)
+	camera.fov = 48.0
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
 	camera_rig = camera
@@ -137,20 +156,21 @@ func _ready():
 	add_child(light)
 	light.rotation_degrees = Vector3(-55,-30,0)
 	light.shadow_enabled = true
+	light.light_energy = 0.85
 	var world = WorldEnvironment.new()
 	var env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#a9d8e8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#e5efff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.42
 	world.environment = env
 	add_child(world)
 	terrain = Node3D.new()
 	add_child(terrain)
 	build_terrain()
 	for i in range(3):
-		team.append({"node":bird(Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
+		team.append({"node":make_model(845,Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var root = Control.new()
@@ -532,6 +552,9 @@ func populate_picker():
 			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
 
 func make_model(id: int, pos: Vector3, is_shiny: bool):
+	var imported = load_local_model(id,is_shiny,pos)
+	if imported != null:
+		return imported
 	if id == 845:
 		return bird(pos,is_shiny)
 	var n = Node3D.new()
@@ -1198,7 +1221,7 @@ func _process(delta):
 	timer += delta
 	var lead = team[controlled]
 	var focus: Vector3 = lead.node.position * 0.35
-	camera_rig.position = camera_rig.position.lerp(Vector3(0,15,18)+focus,minf(1.0,delta*4.0))
+	camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+focus,minf(1.0,delta*4.0))
 	camera_rig.look_at(focus)
 	var direction = movement()
 	if not auto_mode and direction != Vector3.ZERO:
