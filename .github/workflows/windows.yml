@@ -1,0 +1,39 @@
+name: Windows prototype
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: '4.4.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/import_dex.py
+      - name: Install Godot and export templates
+        run: |
+          wget -q https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          wget -q https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+      - name: Import and smoke test
+        run: |
+          ./godot --headless --editor --path . --import
+          ./godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
+      - name: Export
+        run: |
+          mkdir -p build
+          ./godot --headless --path . --export-release "Windows Desktop" build/QuestUltimate.exe
+          test -s build/QuestUltimate.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuestUltimate-Windows
+          path: build/QuestUltimate.exe
