@@ -31,6 +31,11 @@ jobs:
           ./godot --headless --editor --path . --import
           ./godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
+      - name: Check campaign and combat
+        run: |
+          set -o pipefail
+          timeout 60 ./godot --headless --path . --script res://tests/coast.gd 2>&1 | tee coast.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' coast.log; then exit 1; fi
       - name: Export
         run: |
           mkdir -p build
