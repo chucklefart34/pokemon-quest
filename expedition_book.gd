@@ -57,8 +57,6 @@ func spawn_point(i: int, count: int, boss_room: bool) -> Vector3:
 			pos = Vector3(8.2*cos(angle),0,1.0-7.3*sin(angle))
 		_:
 			pos = Vector3(side*(2.8+3.65*(row%2)),0,-1.0-2.75*floori(row/2.0))
-	if boss_room and absf(pos.x) < 2.6:
-		pos.x = 2.6*signf(pos.x) if absf(pos.x) > 0.01 else 0.0
-		if absf(pos.x) < 0.01:
-			pos.z = -1.9
+	if boss_room and formation == 2 and absf(pos.x) < 2.6:
+		pos.z = -3.0
 	return pos
