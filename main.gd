@@ -821,7 +821,14 @@ func quest_face(n: Node3D, p: Vector3, size: Vector2, kind: int):
 	img.fill(Color(0,0,0,0))
 	var ink = Color("#28252b")
 	for x in [5,23]:
-		if kind == 1:
+		if kind == 14:
+			img.fill_rect(Rect2i(x-1,9,7,10),ink)
+			img.fill_rect(Rect2i(x+2,11,2,6),Color("#ffdf67"))
+		elif kind == 11:
+			img.fill_rect(Rect2i(x-1,10,7,8),Color("#fff8db"))
+			img.fill_rect(Rect2i(x+1,10,3,5),ink)
+			img.fill_rect(Rect2i(x-1,9,7,2),ink)
+		elif kind == 1:
 			img.fill_rect(Rect2i(x,9,5,9),Color("#d52e40"))
 			img.fill_rect(Rect2i(x+2,11,2,5),Color("#651923"))
 		elif kind == 132:
@@ -985,9 +992,14 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				for j in range(3):
 					cube(n,Vector3(side*0.23,0.1,0.1+j*0.39),Vector3(0.22,0.2,0.22),cream)
 			if id == 10:
+				for side in [-1,1]:
+					for j in range(2):
+						cube(n,Vector3(side*(0.293-j*0.035),0.35,0.1+j*0.39),Vector3(0.018,0.16,0.17),Color("#f4cf56"))
+					cube(n,Vector3(side*0.17,1.38,-0.53),Vector3(0.13,0.22,0.14),Color("#e65b48")).rotation.z = -side*0.32
 				cube(n,Vector3(0,1.12,-0.39),Vector3(0.19,0.28,0.2),Color("#e65b48"))
 				cube(n,Vector3(0,1.28,-0.5),Vector3(0.44,0.15,0.18),Color("#e65b48"))
 			else:
+				cube(n,Vector3(0,1.35,-0.39),Vector3(0.13,0.18,0.13),cream)
 				cube(n,Vector3(0,1.14,-0.39),Vector3(0.23,0.35,0.23),cream)
 				cube(n,Vector3(0,0.48,-0.77),Vector3(0.28,0.23,0.17),Color("#df8b9c"))
 				cube(n,Vector3(0,0.35,1.24),Vector3(0.19,0.19,0.32),cream)
@@ -998,6 +1010,15 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 			for side in [-1,1]:
 				var fold = cube(n,Vector3(side*0.28,0.52,-0.24),Vector3(0.19,0.62,0.19),c.darkened(0.14))
 				fold.rotation.z = side*0.3
+			if id == 11:
+				cube(n,Vector3(0,1.23,0.18),Vector3(0.46,0.26,0.55),c).rotation.x = -0.35
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.39,0.62,0.08),Vector3(0.19,0.31,0.46),c.darkened(0.08)).rotation.x = 0.5
+			else:
+				for side in [-1,1]:
+					cube(n,Vector3(side*0.21,1.33,0),Vector3(0.18,0.38,0.19),c).rotation.z = -side*0.24
+				for j in range(3):
+					cube(n,Vector3(0,0.22+j*0.17,0.33),Vector3(0.5,0.045,0.06),c.darkened(0.22))
 		39,132:
 			cube(n,Vector3(0,0.57,0),Vector3(1.12,0.95,0.94),c)
 			quest_face(n,Vector3(0,0.57,-0.472),Vector2(1.12,0.95),id)
@@ -1011,6 +1032,10 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(0,1.09,-0.33),Vector3(0.35,0.22,0.35),c)
 		129:
 			cube(n,Vector3(0,0.63,0),Vector3(0.62,0.85,1.12),c)
+			cube(n,Vector3(0,0.61,-0.702),Vector3(0.22,0.15,0.02),Color("#733c4e"))
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.28,0.53,-0.62),Vector3(0.42,0.055,0.07),Color("#e7c04a")).rotation.z = -side*0.4
+				cube(n,Vector3(0,1.34,side*0.19),Vector3(0.19,0.3,0.14),Color("#e7c04a")).rotation.x = side*0.32
 			cube(n,Vector3(0,0.61,-0.62),Vector3(0.36,0.29,0.15),Color("#e9b0a0"))
 			for side in [-1,1]:
 				cube(n,Vector3(side*0.312,0.82,-0.31),Vector3(0.005,0.22,0.22),cream)
@@ -1023,6 +1048,11 @@ func quest_batch(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,0.83,-0.442),Vector3(0.48,0.48,0.004),Color.WHITE)
 			cube(n,Vector3(0,0.83,-0.446),Vector3(0.19,0.24,0.004),ink)
 			cube(n,Vector3(0,1.38,0),Vector3(0.23,0.24,0.23),c.darkened(0.2))
+			cube(n,Vector3(0,1.53,0),Vector3(0.42,0.11,0.36),c.darkened(0.1))
+			cube(n,Vector3(0,1.59,0),Vector3(0.4,0.012,0.06),ink)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.31,0.52,-0.45),Vector3(0.14,0.14,0.1),c.darkened(0.18))
+				cube(n,Vector3(side*0.31,0.52,-0.506),Vector3(0.11,0.03,0.016),ink)
 			for side in [-1,1]:
 				cube(n,Vector3(side*0.65,0.83,0.05),Vector3(0.43,0.18,0.18),c.darkened(0.25))
 				for z in [-0.19,0.29]:
@@ -1160,6 +1190,12 @@ func quest_evolved(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(side*0.63,1.62,-0.2),Vector3(0.37,0.54,0.17),cream)
 				cube(n,Vector3(side*0.38,1.28,-0.75),Vector3(0.12,0.26,0.12),cream)
 			cube(n,Vector3(0,2.1,-0.3),Vector3(0.24,0.36,0.35),c)
+			for side in [-1,1]:
+				cube(n,Vector3(side*0.22,2.09,-0.3),Vector3(0.18,0.53,0.25),c).rotation.z = -side*0.56
+				cube(n,Vector3(side*0.27,1.57,-0.957),Vector3(0.09,0.19,0.09),cream)
+			for j in range(1,5):
+				var ridge = 0.75+sin(j*0.72)*0.43
+				cube(n,Vector3(0,ridge,0.1+j*0.43),Vector3(0.15,0.3,0.24),cream).rotation.x = 0.42
 			cube(n,Vector3(0,0.61,2.22),Vector3(0.3,0.76,0.39),cream)
 
 func quest_kanto_next(n: Node3D,id: int,rare: bool):
@@ -1237,10 +1273,11 @@ func quest_kanto_next(n: Node3D,id: int,rare: bool):
 				cube(n,Vector3(side*0.58,0.62,-0.1),Vector3(0.26,0.39,0.35),c)
 				var ear = cube(n,Vector3(side*0.59,1.76,0),Vector3(0.34,0.57,0.25),Color("#815638"))
 				ear.rotation.z = -side*0.55
-			cube(n,Vector3(0,0.38,0.87),Vector3(0.13,0.13,0.65),Color("#815638"))
+			cube(n,Vector3(0,0.38,0.86),Vector3(0.13,0.13,0.71),Color("#815638"))
+			cube(n,Vector3(0.15,0.38,1.15),Vector3(0.39,0.13,0.13),Color("#815638"))
 			cube(n,Vector3(0.3,0.71,1.15),Vector3(0.13,0.72,0.13),Color("#815638"))
 			cube(n,Vector3(0.57,1.04,1.15),Vector3(0.67,0.13,0.13),Color("#815638"))
-			cube(n,Vector3(0.83,1.32,1.15),Vector3(0.48,0.58,0.19),Color("#efc64a"))
+			cube(n,Vector3(0.83,1.32,1.15),Vector3(0.48,0.58,0.19),Color("#efc64a")).rotation.z = -0.34
 
 func quest_voxel(n: Node3D,id: int,rare: bool):
 	var colors = {1:["#64b5a2","#8fc15b"],4:["#ed8947","#f5ce56"],7:["#77c5df","#80c8ad"],25:["#f5d443","#e9a83b"],133:["#b87945","#c4c0b7"],845:["#477bb8","#e68b35"]}
