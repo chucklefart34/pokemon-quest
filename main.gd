@@ -6,6 +6,9 @@ const TYPE_CHART = {"normal":["", "rock steel", "ghost"], "fire":["grass ice bug
 var team: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var rng = RandomNumberGenerator.new()
+var boss_meter = ProgressBar.new()
+var boss_caption = Label.new()
+var dash_hint = Label.new()
 var status: Label
 var team_cards: Array[Button] = []
 var resource_label: Label
@@ -211,6 +214,33 @@ func _ready():
 	menu.text = "Pokemon"
 	menu.pressed.connect(toggle_collection)
 	row.add_child(menu)
+	root.add_child(boss_meter)
+	boss_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_meter.offset_left = -205
+	boss_meter.offset_right = 205
+	boss_meter.offset_top = 82
+	boss_meter.offset_bottom = 114
+	boss_meter.show_percentage = false
+	boss_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for key in ["background","fill"]:
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color("#25354a") if key == "background" else Color("#c74348")
+		style.set_corner_radius_all(9)
+		boss_meter.add_theme_stylebox_override(key,style)
+	boss_meter.add_child(boss_caption)
+	boss_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	boss_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	boss_caption.add_theme_color_override("font_color",Color.WHITE)
+	boss_caption.add_theme_color_override("font_outline_color",Color("#301e33"))
+	boss_caption.add_theme_constant_override("outline_size",4)
+	boss_meter.hide()
+	root.add_child(dash_hint)
+	dash_hint.add_theme_color_override("font_color",Color.WHITE)
+	dash_hint.position = Vector2(26,83)
+	dash_hint.add_theme_color_override("font_outline_color",Color("#173444"))
+	dash_hint.add_theme_constant_override("outline_size",5)
+	dash_hint.hide()
 	var footer = PanelContainer.new()
 	root.add_child(footer)
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -1709,6 +1739,9 @@ func spawn_room():
 			n.scale = Vector3.ONE * 2.3
 		var role = "slam" if boss else ["bite","rush","lob","bite"][i%4]
 		enemies.append({"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		if boss:
+			enemies[0].max_hp = enemies[0].hp
+			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
 	for enemy in enemies:
 		if enemy.shiny:
@@ -1963,7 +1996,23 @@ func animate_toys(delta: float):
 		visual.rotation.x = -0.32*sin(PI*p.swing/0.2)+0.16*squash
 		visual.position.y = absf(sin(visual.rotation.z))*0.32
 
+func update_battle_hud():
+	dash_hint.visible = active and not enemies.is_empty()
+	if dash_hint.visible:
+		dash_hint.text = "SHIFT   Dodge ready" if dash_cd <= 0 else "SHIFT   %.1fs" % dash_cd
+		dash_hint.modulate = Color("#9bffdb") if dash_cd <= 0 else Color.WHITE
+	# The boss spawns first and enemy removals preserve array order.
+	boss_meter.visible = active and not enemies.is_empty() and enemies[0].boss
+	if boss_meter.visible:
+		var boss = enemies[0]
+		boss_meter.max_value = boss.max_hp
+		boss_meter.value = maxf(0,boss.hp)
+		var action = "SLAM" if boss.role == "slam" else "RUSH"
+		var warning = "   •   %s  %.1fs" % [action,boss.windup] if boss.windup > 0 else ""
+		boss_caption.text = "BOSS   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
+
 func _process(delta):
+	update_battle_hud()
 	animate_toys(delta)
 	update_effects(delta)
 	cooldown = maxf(0,cooldown-delta)
