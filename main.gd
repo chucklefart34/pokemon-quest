@@ -595,10 +595,10 @@ func quest_voxel(n: Node3D,id: int,rare: bool):
 	var c = Color(colors[id][1 if rare else 0])
 	var cream = Color("#fff0c4")
 	var four = id in [1,133]
-	var head_y = 0.9 if four else 1.4
-	var head_z = -0.55 if four else -0.18
-	cube(n,Vector3(0,0.55,0.22),Vector3(0.95,0.85,1.15) if four else Vector3(0.8,0.95,0.75),c)
-	cube(n,Vector3(0,head_y,head_z),Vector3(1.12,0.86,0.9),c)
+	var head_y = 0.83 if four else 1.19
+	var head_z = -0.48 if four else -0.18
+	cube(n,Vector3(0,0.55,0.22),Vector3(0.95,0.85,1.15) if four else Vector3(0.78,0.72,0.75),c)
+	cube(n,Vector3(0,head_y,head_z),Vector3(1.18,0.94,0.94),c)
 	for side in [-1,1]:
 		cube(n,Vector3(side*0.3,0.18,-0.32 if four else -0.13),Vector3(0.36,0.36,0.5),c)
 		if four:
@@ -606,18 +606,18 @@ func quest_voxel(n: Node3D,id: int,rare: bool):
 		else:
 			cube(n,Vector3(side*0.52,0.65,0.03),Vector3(0.25,0.5,0.35),c)
 		var eye = Color("#a63242") if id == 1 else Color("#24212a")
-		cube(n,Vector3(side*0.31,head_y+0.07,head_z-0.456),Vector3(0.22,0.28,0.016),eye)
-		cube(n,Vector3(side*0.31-0.045,head_y+0.15,head_z-0.468),Vector3(0.075,0.085,0.012),Color.WHITE)
+		cube(n,Vector3(side*0.31,head_y+0.07,head_z-0.471),Vector3(0.18,0.24,0.002),eye)
+		cube(n,Vector3(side*0.31-0.045,head_y+0.15,head_z-0.473),Vector3(0.06,0.06,0.002),Color.WHITE)
 		if id in [1,25,133]:
-			var h = 0.25 if id == 1 else 0.7
-			cube(n,Vector3(side*0.39,head_y+0.43+h/2,head_z),Vector3(0.25,h,0.28),c)
+			var h = 0.18 if id == 1 else (0.65 if id == 25 else 0.48)
+			cube(n,Vector3(side*0.39,head_y+0.47+h/2,head_z),Vector3(0.24,h,0.24),c)
 			if id != 1:
-				cube(n,Vector3(side*0.39,head_y+0.43+h*0.82,head_z-0.01),Vector3(0.255,h*0.36,0.29),Color("#392d2c"))
+				cube(n,Vector3(side*0.39,head_y+0.47+h*0.82,head_z-0.01),Vector3(0.242,h*0.36,0.242),Color("#392d2c") if id == 25 else c.darkened(0.4))
 		if id == 25:
-			cube(n,Vector3(side*0.43,head_y-0.17,head_z-0.46),Vector3(0.23,0.21,0.025),Color("#e94c38"))
+			cube(n,Vector3(side*0.43,head_y-0.17,head_z-0.472),Vector3(0.21,0.17,0.003),Color("#e94c38"))
 		if id == 1:
 			cube(n,Vector3(side*0.48,0.65,0.3),Vector3(0.02,0.2,0.24),c.darkened(0.25))
-	cube(n,Vector3(0,head_y-0.23,head_z-0.46),Vector3(0.2,0.045,0.018),Color("#49332d"))
+	cube(n,Vector3(0,head_y-0.23,head_z-0.472),Vector3(0.18,0.035,0.003),Color("#49332d"))
 	match id:
 		1:
 			var green = Color("#438d49") if not rare else Color("#80a93a")
@@ -647,8 +647,8 @@ func quest_voxel(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.06,1.23),Vector3(0.45,0.35,0.4),cream)
 		845:
 			cube(n,Vector3(0,0.61,-0.17),Vector3(0.62,0.65,0.09),Color("#f6f0dc"))
-			cube(n,Vector3(0,1.29,-0.94),Vector3(0.38,0.25,0.64),Color("#e9b33f"))
-			cube(n,Vector3(0,1.96,-0.02),Vector3(0.33,0.3,0.48),c)
+			cube(n,Vector3(0,1.10,-0.88),Vector3(0.43,0.24,0.48),Color("#e9b33f"))
+			cube(n,Vector3(0,1.78,-0.02),Vector3(0.33,0.3,0.48),c)
 			cube(n,Vector3(0,0.57,0.72),Vector3(0.42,0.27,0.7),c.darkened(0.18))
 			for side in [-1,1]:
 				cube(n,Vector3(side*0.62,0.68,0.18),Vector3(0.32,0.65,0.82),c.darkened(0.12))
