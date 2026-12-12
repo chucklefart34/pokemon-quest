@@ -9,6 +9,8 @@ var resource_label: Label
 var move_button: Button
 var collection_panel: PanelContainer
 var collection_open = false
+var individual_picker: OptionButton
+var shiny_count = 0
 var wave = 0
 var food = 0
 var cooldown = 0.0
@@ -195,6 +197,13 @@ func _ready():
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
+	individual_picker = OptionButton.new()
+	individual_picker.fit_to_longest_item = false
+	panel.add_child(individual_picker)
+	var equip_capture = Button.new()
+	equip_capture.text = "Equip recruited individual"
+	equip_capture.pressed.connect(equip_individual)
+	panel.add_child(equip_capture)
 	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Power Stone",equip_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
 		var button = Button.new()
 		button.text = pair[0]
@@ -202,6 +211,7 @@ func _ready():
 		panel.add_child(button)
 	collection_panel.hide()
 	load_game()
+	refresh_individuals()
 	create_camp()
 	populate_picker()
 	refresh()
@@ -245,9 +255,33 @@ func quest_theme() -> Theme:
 	t.set_stylebox("background","ProgressBar",track)
 	return t
 
+func roll_individual(id: int, rare: bool) -> Dictionary:
+	return {"id":id,"shiny":rare,"potential":rng.randi_range(80,120)}
+
+func refresh_individuals():
+	individual_picker.clear()
+	shiny_count = 0
+	for i in range(captures.size()):
+		var p = captures[i]
+		if p.shiny:
+			shiny_count += 1
+		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",int(p.get("potential",100))],i)
+
+func equip_individual():
+	if active or individual_picker.selected < 0:
+		return
+	var p = captures[individual_picker.get_selected_id()]
+	var slot = slot_picker.get_selected_id()
+	equip(int(p.id),slot,bool(p.shiny))
+	team[slot].potential = int(p.get("potential",100))
+	apply_stats(team[slot])
+	save_game()
+	refresh()
+
 func toggle_collection():
 	if active:
 		return
+	refresh_individuals()
 	collection_open = not collection_open
 	collection_panel.visible = collection_open
 
@@ -406,8 +440,9 @@ func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, ston
 
 func apply_stats(p: Dictionary):
 	var base = dex.battle_stats(p.id)
-	p.max_hp = base.hp + (p.level-1)*35 + p.stone*100
-	p.attack = base.attack + (p.level-1)*5 + p.stone*25
+	var potential = float(p.get("potential",100))/100.0
+	p.max_hp = base.hp * potential + (p.level-1)*35 + p.stone*100
+	p.attack = base.attack * potential + (p.level-1)*5 + p.stone*25
 	p.hp = p.max_hp
 
 func equip_stone():
@@ -463,8 +498,12 @@ func recruit():
 		return
 	food -= 5
 	var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
+	if picker.selected >= 0 and rng.randf() < 0.5:
+		id = picker.get_selected_id()
 	roster[id] = true
-	equip(id,slot_picker.get_selected_id(),rng.randf()<0.02)
+	var individual = roll_individual(id,rng.randf()<0.01)
+	captures.append(individual)
+	refresh_individuals()
 	notice = "Recruited " + str(dex.get_species(id).name)
 	save_game()
 	refresh()
@@ -485,6 +524,8 @@ func load_game():
 	var saved = d.get("team",[])
 	for i in range(mini(saved.size(),3)):
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
+		team[i].potential = int(saved[i].get("potential",100))
+		apply_stats(team[i])
 
 func refresh():
 	if camp:
@@ -498,7 +539,7 @@ func refresh():
 		collection_open = false
 	if collection_panel:
 		collection_panel.visible = collection_open and not active
-	resource_label.text = "Food %d    Stones %d    Collection %d / 1025  " % [food,stones,roster.size()]
+	resource_label.text = "Food %d    Stones %d    Collection %d / 1025   ★ %d  " % [food,stones,roster.size(),shiny_count]
 	for i in range(team.size()):
 		var p = team[i]
 		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
@@ -526,8 +567,17 @@ func spawn_room():
 	for i in range(mini(2+wave+room,12)):
 		var boss = room == 3 and i == 0
 		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
-		var rare = rng.randf() < 0.02
+		var rare = rng.randf() < 0.01
+		if rare:
+			notice = "A shiny Pokemon appeared!"
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
+		if rare:
+			var sparkle = Label3D.new()
+			sparkle.text = "★"
+			sparkle.modulate = Color.GOLD
+			sparkle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			n.add_child(sparkle)
+			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
 		enemies.append({"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare})
@@ -606,10 +656,11 @@ func blast():
 func cleanup():
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
-			if rng.randf() < (0.65 if enemies[i].boss else 0.12):
+			if enemies[i].shiny or rng.randf() < (0.65 if enemies[i].boss else 0.35):
 				var id = enemies[i].id
 				roster[id] = true
-				captures.append({"id":id,"shiny":enemies[i].shiny})
+				captures.append(roll_individual(id,enemies[i].shiny))
+				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
 			enemies[i].node.queue_free()
 			food += 5 if enemies[i].get("boss",false) else 1
@@ -650,7 +701,7 @@ func save_game():
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone})
+			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100)})
 		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures}))
 
 func _input(event):
@@ -700,7 +751,7 @@ func _process(delta):
 	var direction = movement()
 	if not auto_mode and direction != Vector3.ZERO:
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
-		lead.node.position += direction*delta*6.0
+		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*0.035,4.0,9.0)
 		clamp_position(lead.node)
 	for i in range(team.size()):
 		var p = team[i]
