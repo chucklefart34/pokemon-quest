@@ -40,6 +40,9 @@ var roster: Dictionary = {845:true}
 var notice = ""
 var stones = 0
 var attack_cd = 0.0
+var attack_button: Button
+var chain_hits = 0
+var chain_left = 0.0
 var plots = preload("res://camp_plots.gd").new()
 var build_help = Label.new()
 var camp: Node3D
@@ -296,7 +299,13 @@ func _ready():
 	for pair in [["Expedition",start_wave],["Attack",strike],["Special",blast],["Auto",toggle_auto]]:
 		var button = Button.new()
 		button.text = pair[0]
-		button.pressed.connect(pair[1])
+		if pair[0] == "Attack":
+			attack_button = button
+			button.focus_mode = Control.FOCUS_NONE
+			button.button_down.connect(strike)
+			button.tooltip_text = "Hold Space or this button. Every third connected swing hits 50% harder."
+		else:
+			button.pressed.connect(pair[1])
 		actions.add_child(button)
 		if pair[0] == "Auto":
 			auto_button = button
@@ -653,6 +662,7 @@ func change_leader(index: int):
 	next.position = front
 	next.rotation.y = old.rotation.y
 	controlled = index
+	reset_chain()
 
 func follow_formation(delta: float):
 	var leader: Node3D = team[controlled].node
@@ -931,7 +941,7 @@ func quest_signature(n: Node3D,id: int,rare: bool):
 			cube(n,Vector3(0,1.37,-0.87),Vector3(0.44,0.03,0.56),beak.darkened(0.38))
 			cube(n,Vector3(0,1.365,-1.15),Vector3(0.36,0.2,0.115),beak)
 			for side in [-1,1]:
-				dot_eye(n,Vector3(side*0.282,1.558,-0.654),0.125)
+				dot_eye(n,Vector3(side*0.387,1.535,-0.475),0.135,true)
 			cube(n,Vector3(0,1.89,-0.12),Vector3(0.28,0.24,0.4),c)
 			cube(n,Vector3(0,0.55,0.94),Vector3(0.4,0.25,0.62),c.darkened(0.15))
 			for side in [-1,1]:
@@ -1888,6 +1898,7 @@ func ordinary_species() -> int:
 	return encounter_pool[rng.randi_range(0,encounter_pool.size()-1)]
 
 func spawn_room():
+	reset_chain()
 	encounter_pool.clear()
 	var habitats = [["grass","bug","water","normal","flying"],["ground","rock","fire","poison"],["ice","water","steel","flying"],["fire","rock","dragon","dark"]]
 	for species in dex.species:
@@ -1948,6 +1959,7 @@ func spawn_room():
 	refresh()
 
 func toggle_auto():
+	reset_chain()
 	auto_mode = not auto_mode
 	refresh()
 
@@ -1996,26 +2008,54 @@ func special_power(p: Dictionary) -> float:
 	var base = dex.get_species(p.id)
 	return float(base.get("special_attack",50))*2.0*individual_factor(p,"special_attack") + (p.level-1)*5 + p.stone*25
 
+func reset_chain():
+	chain_hits = 0
+	chain_left = 0.0
+	attack_button.text = "Attack"
+
+func update_attack(delta: float, held: bool):
+	if chain_left > 0:
+		chain_left = maxf(0,chain_left-delta)
+		if chain_left <= 0:
+			reset_chain()
+	if held and not auto_mode and attack_cd <= 0:
+		strike()
+
 func strike():
 	if attack_cd > 0 or not active or enemies.is_empty():
 		return
 	var p = team[controlled]
 	if p.hp <= 0:
 		return
+	var finisher = chain_hits == 2
+	var reach = 3.0 if finisher else 2.5
+	var connected = false
+	for e in enemies:
+		if e.hp <= 0 or p.node.position.distance_to(e.node.position) >= reach:
+			continue
+		connected = true
+		var damage: float = p.attack * defense_factor(e.id) * (1.5 if finisher else 1.0)
+		e.hp -= damage
+		damage_popup(e.node.position,damage)
+		impact(e,0.085 if finisher else 0.045)
+		pulse(e.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+		if e.windup <= 0 and not e.boss:
+			var knockback = 0.9 if finisher else 0.22
+			e.node.position += p.node.position.direction_to(e.node.position)*knockback
+			clamp_position(e.node)
+	# Holding attack while approaching should never waste the first hit.
+	if not connected:
+		return
 	attack_cd = 0.35
 	p.swing = 0.2
 	play_sound("hit")
-	pulse(p.node.position,Color.GOLD)
-	for e in enemies:
-		if p.node.position.distance_to(e.node.position) < 2.5:
-			var damage: float = p.attack * defense_factor(e.id)
-			e.hp -= damage
-			damage_popup(e.node.position,damage)
-			impact(e,0.045)
-			pulse(e.node.position,Color.GOLD)
-			if e.windup <= 0 and not e.boss:
-				e.node.position += p.node.position.direction_to(e.node.position)*0.55
-				clamp_position(e.node)
+	pulse(p.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+	if finisher:
+		reset_chain()
+	else:
+		chain_hits += 1
+		chain_left = 1.1
+		attack_button.text = "Finisher!" if chain_hits == 2 else "Hit 1/3"
 	cleanup()
 
 func elemental_profile(id: int) -> Dictionary:
@@ -2103,6 +2143,7 @@ func cleanup():
 			enemies[i].node.queue_free()
 			enemies.remove_at(i)
 	if enemies.is_empty() and active:
+		reset_chain()
 		if room == 3:
 			loot.scatter(Vector3(0,0,-1),1,true)
 			if plots.level(0) > 0:
@@ -2226,7 +2267,10 @@ func _input(event):
 			return
 		match event.physical_keycode:
 			KEY_E: interact_camp()
-			KEY_SPACE: strike()
+			KEY_SPACE:
+				if active:
+					get_viewport().set_input_as_handled()
+					strike()
 			KEY_Q: blast()
 			KEY_TAB: switch_fighter()
 			KEY_SHIFT: dodge(movement())
@@ -2317,6 +2361,9 @@ func _process(delta):
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
 		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*individual_factor(lead,"speed")*0.035,4.0,9.0)
 		clamp_position(lead.node)
+	update_attack(delta,Input.is_physical_key_pressed(KEY_SPACE) or attack_button.button_pressed)
+	if enemies.is_empty():
+		return
 	for i in range(team.size()):
 		var p = team[i]
 		if p.hp <= 0 or enemies.is_empty() or (i == controlled and not auto_mode):
@@ -2397,6 +2444,7 @@ func _process(delta):
 					e.zone.queue_free()
 				e.node.queue_free()
 			enemies.clear()
+			reset_chain()
 			credit_loot(loot.bank_all())
 			active = false
 			wave = maxi(0,wave-1)
