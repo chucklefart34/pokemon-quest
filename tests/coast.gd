@@ -85,7 +85,7 @@ func check_coast():
 		push_error("Generate dex.json before testing")
 		quit(1)
 		return
-	check_result(game.model_catalog.size() == 41,"All custom models registered")
+	check_result(game.model_catalog.size() == 50,"All custom models registered")
 	var party_node = game.team[0].node
 	game.gallery.open(game.model_catalog.keys(),1,false,game.make_model,game.dex)
 	for i in range(game.gallery.catalog.size()):
@@ -98,7 +98,7 @@ func check_coast():
 			var field = game.make_model(number,Vector3.ZERO,alternate)
 			if field.get_meta("model_source","") == "Built-in":
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
-				check_result(dots.size() == (1 if number == 81 else 2),"Dot count %d" % number)
+				check_result(dots.size() == {51:6,81:1,82:3}.get(number,2),"Dot count %d" % number)
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
 					check_result(dot.mesh is BoxMesh and is_equal_approx(dot.scale.x,dot.scale.z),"Square eyes %d" % number)
@@ -188,7 +188,7 @@ func check_coast():
 	check_result(game.ui.soft.is_visible_in_tree() and game.rounded_edges,"Rounded setting defaults on")
 	game.ui.sharp.pressed.emit()
 	check_result(not game.rounded_edges and not game.gallery.beveled,"Sharp setting updates camp and previews")
-	var raw_model = game.make_model(50,Vector3.ZERO,false)
+	var raw_model = game.make_model(53,Vector3.ZERO,false)
 	check_result(raw_model.get_child(0).mesh is BoxMesh,"Sharp generated body")
 	raw_model.free()
 	var second = preload("res://main.gd").new()
@@ -197,7 +197,7 @@ func check_coast():
 	root.add_child(second)
 	check_result(not second.rounded_edges,"Sharp edges persist across reload")
 	second.set_edges(true)
-	var rounded_model = second.make_model(50,Vector3.ZERO,false)
+	var rounded_model = second.make_model(53,Vector3.ZERO,false)
 	check_result(rounded_model.get_child(0).mesh is ArrayMesh,"Generated model uses smooth edges")
 	for piece in rounded_model.get_children():
 		if piece.has_meta("dot_eye"):
