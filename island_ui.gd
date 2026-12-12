@@ -1,12 +1,12 @@
 extends Control
 
-const INK = Color("#14283b")
-const NAVY = Color("#203d53")
-const SLATE = Color("#33556c")
+const INK = Color("#201e32")
+const NAVY = Color("#302f49")
+const SLATE = Color("#494665")
 const CREAM = Color("#fff8e7")
 const MUTED = Color("#b9d3d9")
-const MINT = Color("#70e4bd")
-const GOLD = Color("#ffd16b")
+const MINT = Color("#95ed97")
+const GOLD = Color("#ffc542")
 const CORAL = Color("#ff846e")
 const SKY = Color("#85cefa")
 var g
@@ -61,7 +61,7 @@ func put(parent, item, x, y, w, h):
 
 func plate(parent,x,y,w,h,color = INK):
 	var node = put(parent,Panel.new(),x,y,w,h)
-	node.add_theme_stylebox_override("panel",box(color,15,Color.TRANSPARENT,4))
+	node.add_theme_stylebox_override("panel",box(color,7,Color.TRANSPARENT,4))
 	return node
 
 func label(parent, value, x,y,w,h, font_size = 16, tint = CREAM, centered = false):
@@ -85,7 +85,7 @@ func paint(button, tint):
 			shade = tint.darkened(0.12)
 		elif state == "disabled":
 			shade = NAVY
-		button.add_theme_stylebox_override(state,box(shade,10))
+		button.add_theme_stylebox_override(state,box(shade,6,shade.lightened(0.18),3))
 		button.add_theme_color_override("font_"+state+"_color",MUTED if state == "disabled" else fg)
 	button.add_theme_color_override("font_color",fg)
 	button.add_theme_color_override("font_focus_color",fg)
@@ -191,7 +191,7 @@ func build_dock():
 	put(dock,home,612,609,522,95)
 	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
 	following = action(home,"›",48,0,42,42,change_stage.bind(1))
-	action(home,"Team & kitchen",98,0,177,42,g.toggle_collection,MINT)
+	action(home,"Team & camp",98,0,177,42,g.toggle_collection,MINT)
 	action(home,"Build   B",0,51,131,44,g.build_key.bind(KEY_B))
 	action(home,"Models   V",139,51,136,44,g.open_gallery)
 	action(home,"Expedition   ›",284,0,238,57,g.start_wave,GOLD)
@@ -235,7 +235,7 @@ func build_box():
 	put(self,overlay,0,0,1152,720)
 	overlay.color = Color("#091724cf")
 	g.collection_panel = put(overlay,PanelContainer.new(),76,54,1000,612)
-	g.collection_panel.add_theme_stylebox_override("panel",box(INK,22,SLATE,8))
+	g.collection_panel.add_theme_stylebox_override("panel",box(INK,10,GOLD,8))
 	var body = Control.new()
 	g.collection_panel.add_child(body)
 	label(body,"Base camp",28,15,248,46,28)
@@ -246,20 +246,22 @@ func build_box():
 	g.slot_picker = options(body,46,135,281,[])
 	for i in range(3):
 		g.slot_picker.add_item("Slot %d" % (i+1),i)
-	g.slot_picker.item_selected.connect(func(_i): sync_slot())
+	g.slot_picker.item_selected.connect(func(_i):
+		g.socket = -1
+		sync_slot()
+	)
 	detail = label(body,"",46,183,281,100,16)
 	label(body,"MOVE STYLE",46,284,281,22,13,MUTED)
 	g.move_picker = options(body,46,310,281,["Balanced move","Quick move","Heavy move"])
 	g.move_picker.item_selected.connect(g.set_move_style)
-	action(body,"+ Stone",46,365,135,40,g.equip_stone)
-	action(body,"− Stone",192,365,135,40,g.remove_stone)
+	action(body,"Training stones",46,365,281,40,switch_page.bind(3),GOLD)
 	action(body,"Heal team   •   3 food",46,417,281,40,g.cook)
 	if g.sandbox_mode:
 		action(body,"Toggle shiny lead",46,467,281,36,g.toggle_shiny)
 	else:
 		label(body,"Choose a slot before equipping.",46,467,281,34,14,MUTED)
-	for i in range(3):
-		tabs.append(action(body,["Recruits","Evolution","Kitchen"][i],374+i*202,84,192,44,switch_page.bind(i)))
+	for i in range(4):
+		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones"][i],374+i*150,84,145,44,switch_page.bind(i)))
 		pages.append(put(body,Control.new(),374,144,596,375))
 	var recruits = pages[0]
 	label(recruits,"SORT RECRUITS",0,0,262,24,13,MUTED)
@@ -296,16 +298,51 @@ func build_box():
 		action(evolution,"Equip species for testing",0,324,596,44,g.equip_selected)
 	var kitchen = pages[2]
 	label(kitchen,"CHOOSE A RECIPE",0,0,350,24,13,MUTED)
-	g.recipe_picker = options(kitchen,0,31,596,["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Legendary Fruit Feast"])
-	g.recipe_picker.item_selected.connect(func(_i): g.update_recipe_cost())
+	g.recipe_picker = options(kitchen,0,31,596,["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Normal porridge","Fighting hotpot","Flying soufflé","Poison gumbo","Ground roast","Rock crumble","Bug bisque","Ghost pudding","Steel fondue","Psychic parfait","Ice sorbet","Dragon noodles","Dark chili","Fairy shortcake","Legendary Fruit Feast"])
+	g.recipe_picker.item_selected.connect(func(_i):
+		g.update_recipe_cost()
+		update_target()
+	)
 	stew_target = label(kitchen,"",0,327,595,38,15,MUTED,true)
 	plate(kitchen,0,89,596,151,NAVY)
-	label(kitchen,"Regular recipes use 5 food to attract a recruit.\nChoose a stew target in the Evolution tab.\n\nA Legendary Fruit Feast guarantees one legendary.\nEarn one fruit per complete raid after Gen 9.",18,96,560,137,17)
+	label(kitchen,"GENERATIONS    /    Select any combination or leave all off for all unlocked",12,95,575,29,14,MINT)
+	for i in range(9):
+		gen_keys.append(action(kitchen,str(i+1),12+i*57,130,50,44,toggle_gen.bind(i+1)))
+	action(kitchen,"All",527,130,55,44,toggle_gen.bind(0),GOLD)
+	label(kitchen,"5 food for a random recruit of the selected type.\nLegendary Feast costs 5 fruits after clearing Gen 9.",12,178,572,58,16)
+	var stones_page = pages[3]
+	progress_text = label(stones_page,"",0,0,596,34,16,GOLD)
+	for i in range(9):
+		sockets.append(action(stones_page,"",i%3*200,42+int(i/3)*58,194,51,pick_socket.bind(i)))
+	stone_bag = options(stones_page,0,228,596,[])
+	stone_bag.item_selected.connect(func(i): g.selected_gem = i)
+	action(stones_page,"Equip in free slot",0,284,290,52,g.equip_stone,MINT)
+	action(stones_page,"Remove selected",300,284,296,52,g.remove_stone,CORAL)
+	label(stones_page,"Every 10 defeated foes unlock a slot for each surviving teammate.",0,340,596,34,15,MUTED)
 	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
 	menu_note = label(body,"",26,536,942,52,17,GOLD,true)
 	switch_page(0)
 	g.collection_panel.hide()
 	overlay.hide()
+
+var gen_keys = []
+var stone_bag: OptionButton
+var sockets = []
+var progress_text: Label
+
+func toggle_gen(id):
+	if id == 0:
+		g.generations.clear()
+	elif id in g.generations:
+		g.generations.erase(id)
+	elif id <= g.book.unlocked_generation():
+		g.generations.append(id)
+	g.save_game()
+	update_target()
+
+func pick_socket(index):
+	g.socket = index
+	sync_slot()
 
 func filter_owned(enabled):
 	g.owned_only = enabled
@@ -313,18 +350,25 @@ func filter_owned(enabled):
 
 func switch_page(index):
 	choice = index
-	for i in range(3):
+	for i in range(pages.size()):
 		pages[i].visible = i == index
 		paint(tabs[i],MINT if i == index else NAVY)
 
 	if g.collection_open:
+		sync_slot()
 		show_preview()
 		update_target()
 
 func update_target():
+	for i in range(gen_keys.size()):
+		gen_keys[i].disabled = i+1 > g.book.unlocked_generation()
+		paint(gen_keys[i],MINT if i+1 in g.generations else SLATE)
+	if g.recipe_picker.selected > 0:
+		stew_target.text = "Random legendary from selected generations" if g.recipe_picker.selected == g.FRUIT_RECIPE else "Random "+g.TYPES[g.recipe_picker.selected].capitalize()+" recruit   •   Both type slots count"
+		return
 	var id = g.picker.get_selected_id()
 	var species = g.dex.get_species(id)
-	var eligible = not species.is_empty() and not g.restricted_species(species) and int(species.get("generation",1)) <= g.book.unlocked_generation()
+	var eligible = not species.is_empty() and not g.restricted_species(species) and g.eligible_gen(int(species.get("generation",1)))
 	stew_target.text = "Species stew target   •   "+str(species.name) if eligible else "Species stew   •   Random unlocked species"
 
 func show_preview():
@@ -350,6 +394,24 @@ func sync_slot():
 	var member = g.team[maxi(0,g.slot_picker.selected)]
 	g.move_picker.select(int(member.get("move_style",0)))
 	detail.text = "Level %d    •    %s\nHP %d / %d    ATK %d\n%d Power Stones equipped" % [member.level,g.Training.progress(member),member.hp,member.max_hp,member.attack,member.stone]
+
+	if choice != 3:
+		return
+	g.normalize_gems(member)
+	var capacity = g.stone_slots(member)
+	progress_text.text = "%d / %d slots filled    •    %d foes defeated    •    %s" % [member.stone,capacity,member.wins,"Max slots" if capacity >= 9 else "%d to next slot" % (capacity*10-member.wins)]
+	for i in range(9):
+		var key = sockets[i]
+		key.disabled = i >= member.stone
+		key.text = ("+%d HP   +%d ATK" % member.gems[i]) if i < member.stone else ("Free slot" if i < capacity else "Locked   /   %d wins" % (i*10))
+		paint(key,GOLD if i == g.socket else SLATE)
+	stone_bag.clear()
+	for gem in g.bag:
+		stone_bag.add_item("Power stone     +%d HP     +%d ATK" % gem)
+	if g.bag.is_empty():
+		stone_bag.add_item("No spare stones   •   Clear a dungeon to earn one")
+	else:
+		stone_bag.select(clampi(g.selected_gem,0,g.bag.size()-1))
 
 func redraw():
 	var building = g.plots.editing
