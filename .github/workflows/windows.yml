@@ -45,6 +45,24 @@ jobs:
           mkdir -p build
           ./godot --headless --path . --export-release "Windows Desktop" build/QuestUltimate.exe
           test -s build/QuestUltimate.exe
+      - uses: actions/cache@v4
+        with:
+          path: |
+            rumble-cache
+            rumble-models
+          key: rumble-assets-v1-${{ github.run_id }}
+          restore-keys: rumble-assets-v1-
+      - name: Fetch and convert Rumble models
+        if: github.event.repository.private == true
+        run: |
+          set -euo pipefail
+          mkdir -p rumble-cache rumble-models build/models
+          python tools/fetch_rumble.py rumble-cache
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender -b -P tools/import_rumble.py -- rumble-cache rumble-models
+          cp rumble-models/*.glb build/models/
+          find build/models -name '*.glb' | wc -l
       - name: Convert or import optional model pack
         env:
           MODEL_URL: ${{ inputs.model_pack_url }}
