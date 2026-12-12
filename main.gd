@@ -48,6 +48,11 @@ var controlled = 0
 var auto_mode = false
 var captures: Array[Dictionary] = []
 var terrain: Node3D
+var loot = preload("res://field_loot.gd").new()
+var run_food = 0
+var run_recruits = 0
+var shake = 0.0
+var pickup_audio = AudioStreamPlayer.new()
 var effects: Array[Dictionary] = []
 var biome = 0
 var animation_clock = 0.0
@@ -87,12 +92,14 @@ func setup_audio():
 	sound_player = AudioStreamPlayer.new()
 	add_child(sound_player)
 	sound_player.volume_db = -16
-	for key in ["hit","special","recruit","shiny"]:
+	for key in ["hit","special","recruit","shiny","pickup"]:
 		var samples = PackedByteArray()
 		var length = 0.32 if key == "shiny" else 0.12
 		var hz = 180.0 if key == "hit" else (440.0 if key == "special" else 660.0)
 		for i in range(int(22050*length)):
 			var t = float(i)/22050.0
+			if key == "pickup":
+				hz = 880.0 if t < 0.05 else 1320.0
 			var value = sin(TAU*(hz*t+400.0*t*t))*maxf(0,1.0-t/length)
 			samples.append(clampi(int(128+value*100),0,255))
 		var stream = AudioStreamWAV.new()
@@ -141,6 +148,9 @@ func bird(pos: Vector3, gold: bool):
 
 func _ready():
 	rng.randomize()
+	add_child(loot)
+	add_child(pickup_audio)
+	pickup_audio.volume_db = -19
 	setup_audio()
 	var has_data = dex.load_data()
 	sandbox_mode = "--sandbox" in OS.get_cmdline_user_args() or not has_data
@@ -604,17 +614,42 @@ func build_terrain():
 			cube(terrain,Vector3(x,1.0,z),Vector3(0.8,1.6,0.8),c.lightened(0.3))
 
 func pulse(pos: Vector3, color: Color):
-	var n = cube(self,pos+Vector3(0,0.5,0),Vector3(0.5,0.5,0.5),color)
-	effects.append({"node":n,"life":0.35})
+	# Small directional chips leave the ground warning visible.
+	for i in range(6):
+		var angle = TAU*i/6 + animation_clock
+		var n = cube(self,pos+Vector3.UP*0.55,Vector3(0.13,0.18,0.13),color)
+		n.rotation = Vector3(angle,angle,0.65)
+		effects.append({"node":n,"life":0.28,"velocity":Vector3(4*cos(angle),2+i%3,4*sin(angle))})
+
+func impact(actor: Dictionary, strength: float):
+	actor.recoil = 0.18
+	shake = maxf(shake,strength)
 
 func update_effects(delta: float):
+	shake = maxf(0.0,shake-delta*0.75)
+	camera_rig.h_offset = shake*sin(animation_clock*92)
+	camera_rig.v_offset = shake*cos(animation_clock*74)*0.6
 	for i in range(effects.size()-1,-1,-1):
 		var e = effects[i]
 		e.life -= delta
-		e.node.scale += Vector3.ONE * delta * 8.0
+		e.velocity.y -= 17.0*delta
+		e.node.position += e.velocity*delta
+		e.node.rotate_x(delta*9)
+		e.node.scale = Vector3.ONE*maxf(0.01,e.life/0.28)
 		if e.life <= 0:
 			e.node.queue_free()
 			effects.remove_at(i)
+
+func credit_loot(value: Vector2i):
+	if value == Vector2i.ZERO:
+		return
+	food += value.x
+	run_food += value.x
+	stones += value.y
+	pickup_audio.stream = sounds.pickup
+	pickup_audio.pitch_scale = 1.35 if value.y > 0 else 1.0
+	pickup_audio.play()
+	refresh()
 
 func populate_picker():
 	picker.clear()
@@ -1622,6 +1657,8 @@ func start_wave():
 	if active:
 		return
 	wave += 1
+	run_food = 0
+	run_recruits = 0
 	timer = 0.0
 	cooldown = 0.0
 	attack_cd = 0.0
@@ -1730,12 +1767,13 @@ func special_power(p: Dictionary) -> float:
 	return float(base.get("special_attack",50))*2.0*individual_factor(p,"special_attack") + (p.level-1)*5 + p.stone*25
 
 func strike():
-	if attack_cd > 0 or not active:
+	if attack_cd > 0 or not active or enemies.is_empty():
 		return
 	var p = team[controlled]
 	if p.hp <= 0:
 		return
 	attack_cd = 0.35
+	p.swing = 0.2
 	play_sound("hit")
 	pulse(p.node.position,Color.GOLD)
 	for e in enemies:
@@ -1743,6 +1781,7 @@ func strike():
 			var damage: float = p.attack * defense_factor(e.id)
 			e.hp -= damage
 			damage_popup(e.node.position,damage)
+			impact(e,0.045)
 			pulse(e.node.position,Color.GOLD)
 			if e.windup <= 0 and not e.boss:
 				e.node.position += p.node.position.direction_to(e.node.position)*0.55
@@ -1763,7 +1802,7 @@ func elemental_profile(id: int) -> Dictionary:
 		_: return {"name":"Power burst","color":Color.WHITE,"range":4.5,"mult":4.0}
 
 func blast():
-	if cooldown > 0 or not active:
+	if cooldown > 0 or not active or enemies.is_empty():
 		return
 	var style = int(team[controlled].get("move_style",0))
 	cooldown = [3.0,2.0,5.0][style]
@@ -1793,6 +1832,8 @@ func blast():
 			if e.ailment != "":
 				e.ailment_time = 3.0
 		damage_popup(e.node.position,damage)
+		if damage > 0:
+			impact(e,0.07)
 		pulse(e.node.position,profile.color)
 		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
 		if e.windup <= 0:
@@ -1801,12 +1842,15 @@ func blast():
 	cleanup()
 
 func cleanup():
+	if enemies.is_empty():
+		return
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
 			var legendary = enemies[i].boss and wave % 5 == 0 and room == 3
 			if enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
 				var id = enemies[i].id
 				roster[id] = true
+				run_recruits += 1
 				captures.append(roll_individual(id,enemies[i].shiny))
 				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
@@ -1814,9 +1858,16 @@ func cleanup():
 			if is_instance_valid(enemies[i].zone):
 				enemies[i].zone.queue_free()
 			enemies[i].node.queue_free()
-			food += 5 if enemies[i].get("boss",false) else 1
+			loot.scatter(enemies[i].node.position,5 if enemies[i].boss else 1)
 			enemies.remove_at(i)
 	if enemies.is_empty() and active:
+		if room == 3:
+			loot.scatter(Vector3(0,0,-1),1,true)
+		notice = "Gathering rewards…"
+	refresh()
+
+func finish_room():
+	if active and enemies.is_empty() and loot.pending.is_empty():
 		if room < 3:
 			room += 1
 			for i in range(team.size()):
@@ -1824,9 +1875,8 @@ func cleanup():
 			spawn_room()
 			return
 		active = false
-		stones += 1
 		award_xp()
-		notice = "Expedition cleared! XP and Power Stone earned."
+		notice = "Clear! +%d food   +1 stone   +%d XP   %d recruits" % [run_food,50+wave*15,run_recruits]
 		save_game()
 	refresh()
 
@@ -1906,6 +1956,11 @@ func animate_toys(delta: float):
 		var phase = animation_clock*10.0+float(p.id)
 		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z,target,minf(1.0,delta*18.0))
+		p.recoil = maxf(0.0,p.get("recoil",0.0)-delta)
+		p.swing = maxf(0.0,p.get("swing",0.0)-delta)
+		var squash = sin(PI*p.recoil/0.18)
+		visual.scale = Vector3(1+0.12*squash,1-0.21*squash,1+0.12*squash)
+		visual.rotation.x = -0.32*sin(PI*p.swing/0.2)+0.16*squash
 		visual.position.y = absf(sin(visual.rotation.z))*0.32
 
 func _process(delta):
@@ -1919,10 +1974,17 @@ func _process(delta):
 		special_bar.max_value = [3.0,2.0,5.0][int(team[controlled].get("move_style",0))]
 		special_bar.value = special_bar.max_value-cooldown
 	if not active:
+		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
+		camera_rig.look_at(Vector3.ZERO)
 		camp_walk(delta)
 		return
-	timer += delta
 	var lead = team[controlled]
+	credit_loot(loot.tick(delta,lead.node.position,enemies.is_empty()))
+	if enemies.is_empty():
+		if loot.pending.is_empty():
+			finish_room()
+		return
+	timer += delta
 	var focus: Vector3 = lead.node.position * 0.35
 	camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+focus,minf(1.0,delta*4.0))
 	camera_rig.look_at(focus)
@@ -1947,6 +2009,8 @@ func _process(delta):
 			var damage: float = p.attack * defense_factor(target.id)
 			target.hp -= damage
 			damage_popup(destination,damage)
+			p.swing = 0.2
+			impact(target,0.0)
 			pulse(destination,Color.GOLD)
 	follow_formation(delta)
 	for e in enemies:
@@ -1981,7 +2045,10 @@ func _process(delta):
 					else:
 						damage *= defense_factor(target.id)/individual_factor(target,"defense")
 					target.hp = maxf(0,target.hp-damage)
+					impact(target,0.13 if e.boss else 0.075)
+					damage_popup(target.node.position,damage)
 					pulse(target.node.position,Color.RED)
+					refresh()
 				e.attack_wait = 2.1 if e.role == "lob" else 1.2
 				if e.boss:
 					e.role = "rush" if e.role == "slam" else "slam"
@@ -2000,6 +2067,7 @@ func _process(delta):
 					e.zone.queue_free()
 				e.node.queue_free()
 			enemies.clear()
+			credit_loot(loot.bank_all())
 			active = false
 			wave = maxi(0,wave-1)
 			notice = "Team defeated. Retry expedition."
