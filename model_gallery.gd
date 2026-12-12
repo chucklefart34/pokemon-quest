@@ -82,7 +82,6 @@ func _ready():
 	hide()
 
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
-	beveled = true
 	grid = false
 	catalog = ids.duplicate()
 	catalog.sort()
