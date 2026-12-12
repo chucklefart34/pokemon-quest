@@ -12,6 +12,14 @@ Use WASD to move, hold Space or the Attack button to strike, Q for a special, Sh
 
 In manual combat, land three swings with no more than 1.1 seconds between hits. The third swing reaches 20% farther and deals 50% more damage. A swing hitting multiple foes counts once. Changing leaders or rooms resets the chain.
 
+## Training and team changes
+
+A new recruit starts at level 1 plus 65% of your highest cleared dungeon number, rounded down. This reaches level 30 after dungeon 45. The same minimum applies to reserves and older saves, without reducing earned levels or XP. Regular clears still grant XP to the three active teammates. Replays give XP but do not raise the training floor.
+
+In the collection, choose a team slot and use Remove Power Stone to recover one stone for free. Equip it on another slot to transfer its bonus. Training with a duplicate returns its equipped stones. A teammate at level 100 cannot consume a duplicate. Scroll to reach all actions and press Escape to return to camp.
+
+After taking a hit, the leader has 0.38 seconds of protection against overlapping enemy attacks. The dodge indicator shows the remaining protection time.
+
 ## Inspect the models
 
 Press V at camp with menus closed. The viewer opens on your leader when it has a dedicated model. Use left and right to browse all 41 dedicated models, S to compare shiny colors, Space to pause, A and D to rotate, and Escape to return. Browsing changes neither your party nor your collection. Other species still use a shared placeholder. Ordinary placeholder enemies show their names in combat.
