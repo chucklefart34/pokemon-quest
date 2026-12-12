@@ -277,6 +277,18 @@ func check_coast():
 	check_result(restored.loot.bank_all() == Vector2i.ZERO,"Treasure cannot pay twice")
 	check_result(restored.reward_feed.get_child_count() <= 4,"Reward feed stays bounded")
 	check_result(restored.captures.size() > prior_count,"Loot and recruitment can coincide")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(restored.save_path))
+	var replay = preload("res://main.gd").new()
+	replay.save_path = restored.save_path
 	restored.free()
+	root.add_child(replay)
+	replay.book.select(-1)
+	replay.start_wave()
+	for member in replay.team:
+		member.hp = 0
+	replay._process(0.02)
+	check_result(not replay.active and replay.book.cleared == 1,"Replay defeat protects unlock")
+	var saved_run = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
+	check_result(saved_run.wave == 1 and saved_run.selected_wave == 1 and saved_run.best_times.has("1"),"Defeat saves replay and prior record")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
+	replay.free()
 	quit(1 if failed else 0)
