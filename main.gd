@@ -14,6 +14,11 @@ var collection_panel: PanelContainer
 var collection_open = false
 var individual_picker: OptionButton
 var shiny_count = 0
+var sort_picker: OptionButton
+var shiny_filter: CheckButton
+var stat_details: Label
+var sound_player: AudioStreamPlayer
+var sounds: Dictionary = {}
 var wave = 0
 var food = 0
 var cooldown = 0.0
@@ -59,24 +64,62 @@ func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
 	mesh.position = pos
 	return mesh
 
+func toy(parent: Node3D,pos: Vector3,size: Vector3,color: Color):
+	var mesh = MeshInstance3D.new()
+	var sphere = SphereMesh.new()
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	mesh.mesh = sphere
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.55
+	mesh.material_override = mat
+	parent.add_child(mesh)
+	mesh.position = pos
+	mesh.scale = size
+	return mesh
+
+func setup_audio():
+	sound_player = AudioStreamPlayer.new()
+	add_child(sound_player)
+	sound_player.volume_db = -16
+	for key in ["hit","special","recruit","shiny"]:
+		var samples = PackedByteArray()
+		var length = 0.32 if key == "shiny" else 0.12
+		var hz = 180.0 if key == "hit" else (440.0 if key == "special" else 660.0)
+		for i in range(int(22050*length)):
+			var t = float(i)/22050.0
+			var value = sin(TAU*(hz*t+400.0*t*t))*maxf(0,1.0-t/length)
+			samples.append(clampi(int(128+value*100),0,255))
+		var stream = AudioStreamWAV.new()
+		stream.format = AudioStreamWAV.FORMAT_8_BITS
+		stream.mix_rate = 22050
+		stream.data = samples
+		sounds[key] = stream
+
+func play_sound(key: String):
+	sound_player.stream = sounds[key]
+	sound_player.play()
+
 func bird(pos: Vector3, gold: bool):
 	var n = Node3D.new()
 	add_child(n)
 	n.position = pos
 	var c = Color.ORANGE if gold else Color.STEEL_BLUE
-	cube(n,Vector3(0,0.75,0.65),Vector3(0.42,0.35,0.65),c.darkened(0.2))
-	cube(n,Vector3(0,0.72,-0.42),Vector3(0.56,0.65,0.2),Color.FLORAL_WHITE)
-	cube(n, Vector3(0,0.65,0), Vector3(0.85,0.85,1.0), c)
-	cube(n, Vector3(0,1.35,-0.25), Vector3(0.65,0.7,0.65), c)
-	cube(n, Vector3(0,1.2,-0.85), Vector3(0.32,0.28,0.7), Color.GOLD)
+	toy(n,Vector3(0,0.75,0.65),Vector3(0.42,0.35,0.65),c.darkened(0.2))
+	toy(n,Vector3(0,0.72,-0.42),Vector3(0.56,0.65,0.2),Color.FLORAL_WHITE)
+	toy(n, Vector3(0,0.65,0), Vector3(0.85,0.85,1.0), c)
+	toy(n, Vector3(0,1.35,-0.25), Vector3(0.65,0.7,0.65), c)
+	toy(n, Vector3(0,1.2,-0.85), Vector3(0.32,0.28,0.7), Color.GOLD)
 	for side in [-1,1]:
-		cube(n, Vector3(side*0.55,0.65,0), Vector3(0.3,0.65,0.8), c)
-		cube(n, Vector3(side*0.23,0.15,0), Vector3(0.22,0.3,0.4), Color.ORANGE)
-		cube(n, Vector3(side*0.33,1.48,-0.43), Vector3(0.08,0.12,0.12), Color.BLACK)
+		toy(n, Vector3(side*0.55,0.65,0), Vector3(0.3,0.65,0.8), c)
+		toy(n, Vector3(side*0.23,0.15,0), Vector3(0.22,0.3,0.4), Color.ORANGE)
+		toy(n, Vector3(side*0.33,1.48,-0.43), Vector3(0.08,0.12,0.12), Color.BLACK)
 	return n
 
 func _ready():
 	rng.randomize()
+	setup_audio()
 	dex.load_data()
 	var camera = Camera3D.new()
 	add_child(camera)
@@ -200,9 +243,21 @@ func _ready():
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
+	sort_picker = OptionButton.new()
+	for key in ["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"]:
+		sort_picker.add_item(key)
+	panel.add_child(sort_picker)
+	shiny_filter = CheckButton.new()
+	shiny_filter.text = "Shinies only"
+	panel.add_child(shiny_filter)
 	individual_picker = OptionButton.new()
 	individual_picker.fit_to_longest_item = false
 	panel.add_child(individual_picker)
+	stat_details = Label.new()
+	panel.add_child(stat_details)
+	individual_picker.item_selected.connect(func(_i): show_individual())
+	sort_picker.item_selected.connect(func(_i): refresh_individuals())
+	shiny_filter.toggled.connect(func(_v): refresh_individuals())
 	var equip_capture = Button.new()
 	equip_capture.text = "Equip recruited individual"
 	equip_capture.pressed.connect(equip_individual)
@@ -267,14 +322,41 @@ func roll_individual(id: int, rare: bool) -> Dictionary:
 func individual_factor(p: Dictionary,key: String) -> float:
 	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
 
+func rating(p: Dictionary,key: String) -> float:
+	var base = dex.get_species(p.id)
+	if key == "Overall":
+		var total = 0.0
+		for stat in ["hp","attack","defense","special_attack","special_defense","speed"]:
+			total += float(base.get(stat,50))*individual_factor(p,stat)
+		return total
+	return float(base.get(key,50))*individual_factor(p,key)
+
+func show_individual():
+	if individual_picker.selected < 0:
+		stat_details.text = "No matching recruits"
+		return
+	var p = captures[individual_picker.get_selected_id()]
+	stat_details.text = "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
+
 func refresh_individuals():
 	individual_picker.clear()
 	shiny_count = 0
+	var indices: Array[int] = []
 	for i in range(captures.size()):
-		var p = captures[i]
-		if p.shiny:
+		indices.append(i)
+		if captures[i].shiny:
 			shiny_count += 1
+	var key = sort_picker.get_item_text(sort_picker.selected)
+	if key == "Newest":
+		indices.reverse()
+	else:
+		indices.sort_custom(func(a,b): return rating(captures[a],key)>rating(captures[b],key))
+	for i in indices:
+		var p = captures[i]
+		if shiny_filter.button_pressed and not p.shiny:
+			continue
 		individual_picker.add_item("%s%s | Potential %d%%" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",int(p.get("potential",100))],i)
+	show_individual()
 
 func equip_individual():
 	if active or individual_picker.selected < 0:
@@ -415,28 +497,28 @@ func starter_model(n: Node3D,id: int,rare: bool):
 	var c: Color = colors[id]
 	if rare:
 		c = c.lightened(0.25) if id != 133 else Color.SILVER
-	cube(n,Vector3(0,0.55,0.1),Vector3(0.85,0.8,1.0),c)
-	cube(n,Vector3(0,1.1,-0.4),Vector3(0.85,0.75,0.75),c)
+	toy(n,Vector3(0,0.55,0.1),Vector3(0.85,0.8,1.0),c)
+	toy(n,Vector3(0,1.1,-0.4),Vector3(0.85,0.75,0.75),c)
 	for side in [-1,1]:
-		cube(n,Vector3(side*0.24,1.2,-0.79),Vector3(0.13,0.15,0.06),Color.BLACK)
-		cube(n,Vector3(side*0.3,0.17,0),Vector3(0.3,0.34,0.5),c)
+		toy(n,Vector3(side*0.24,1.2,-0.79),Vector3(0.13,0.15,0.06),Color.BLACK)
+		toy(n,Vector3(side*0.3,0.17,0),Vector3(0.3,0.34,0.5),c)
 	match id:
 		1:
-			cube(n,Vector3(0,1.15,0.45),Vector3(0.85,0.9,0.85),Color.FOREST_GREEN)
-			cube(n,Vector3(0,1.65,0.45),Vector3(0.4,0.35,0.4),Color.GREEN)
+			toy(n,Vector3(0,1.15,0.45),Vector3(0.85,0.9,0.85),Color.FOREST_GREEN)
+			toy(n,Vector3(0,1.65,0.45),Vector3(0.4,0.35,0.4),Color.GREEN)
 		4:
-			cube(n,Vector3(0,0.65,0.9),Vector3(0.28,0.3,0.85),c)
-			cube(n,Vector3(0,0.9,1.3),Vector3(0.3,0.55,0.3),Color.ORANGE_RED)
+			toy(n,Vector3(0,0.65,0.9),Vector3(0.28,0.3,0.85),c)
+			toy(n,Vector3(0,0.9,1.3),Vector3(0.3,0.55,0.3),Color.ORANGE_RED)
 		7:
-			cube(n,Vector3(0,0.8,0.55),Vector3(0.95,0.95,0.6),Color.SADDLE_BROWN)
+			toy(n,Vector3(0,0.8,0.55),Vector3(0.95,0.95,0.6),Color.SADDLE_BROWN)
 		25,133:
 			for side in [-1,1]:
-				cube(n,Vector3(side*0.32,1.8,-0.4),Vector3(0.22,0.85,0.25),c)
+				toy(n,Vector3(side*0.32,1.8,-0.4),Vector3(0.22,0.85,0.25),c)
 				if id == 25:
-					cube(n,Vector3(side*0.36,1.0,-0.79),Vector3(0.17,0.17,0.06),Color.RED)
-			cube(n,Vector3(0,0.9,0.95),Vector3(0.35,0.75,0.55),c)
+					toy(n,Vector3(side*0.36,1.0,-0.79),Vector3(0.17,0.17,0.06),Color.RED)
+			toy(n,Vector3(0,0.9,0.95),Vector3(0.35,0.75,0.55),c)
 			if id == 133:
-				cube(n,Vector3(0,0.8,-0.25),Vector3(1.0,0.35,0.8),Color.WHEAT)
+				toy(n,Vector3(0,0.8,-0.25),Vector3(1.0,0.35,0.8),Color.WHEAT)
 
 func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, stone: int = 0):
 	var stats = dex.battle_stats(id)
@@ -593,6 +675,7 @@ func spawn_room():
 	for enemy in enemies:
 		if enemy.shiny:
 			notice += " | SHINY ENCOUNTER!"
+			play_sound("shiny")
 			break
 	refresh()
 
@@ -652,6 +735,7 @@ func strike():
 	if p.hp <= 0:
 		return
 	attack_cd = 0.35
+	play_sound("hit")
 	pulse(p.node.position,Color.GOLD)
 	for e in enemies:
 		if p.node.position.distance_to(e.node.position) < 2.5:
@@ -678,6 +762,7 @@ func blast():
 	if cooldown > 0 or not active:
 		return
 	cooldown = 3.0
+	play_sound("special")
 	var profile = elemental_profile(team[controlled].id)
 	notice = profile.name
 	pulse(team[controlled].node.position,profile.color)
@@ -708,6 +793,7 @@ func cleanup():
 				var id = enemies[i].id
 				roster[id] = true
 				captures.append(roll_individual(id,enemies[i].shiny))
+				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
 			enemies[i].node.queue_free()
