@@ -57,7 +57,8 @@ func arm(origin: Vector3, target: Vector3, kind: String) -> Vector3:
 			var aim = (target-origin).normalized()
 			endpoint = origin+aim*6.0
 			endpoint.x = clampf(endpoint.x,-9,9)
-			endpoint.z = clampf(endpoint.z,-7,7)
+			var center = roundf(origin.z/26.0)*26.0
+			endpoint.z = clampf(endpoint.z,center-7,center+7)
 			length_z = origin.distance_to(endpoint)
 			if length_z > 0.01:
 				position = origin.lerp(endpoint,0.5)
