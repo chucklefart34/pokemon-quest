@@ -54,6 +54,11 @@ var auto_mode = false
 var captures: Array[Dictionary] = []
 var terrain: Node3D
 var loot = preload("res://field_loot.gd").new()
+const Trail = preload("res://route_picker.gd")
+var routes = Trail.new()
+var current_trail = -1
+var scout_id = 0
+var run_stones = 0
 var run_food = 0
 var run_recruits = 0
 var shake = 0.0
@@ -363,6 +368,8 @@ func _ready():
 		button.pressed.connect(pair[1])
 		panel.add_child(button)
 	collection_panel.hide()
+	root.add_child(routes)
+	routes.chosen.connect(enter_trail)
 	if not sandbox_mode:
 		roster.clear()
 		for i in range(3):
@@ -718,6 +725,7 @@ func credit_loot(value: Vector2i):
 	food += value.x
 	run_food += value.x
 	stones += value.y
+	run_stones += value.y
 	pickup_audio.stream = sounds.pickup
 	pickup_audio.pitch_scale = 1.35 if value.y > 0 else 1.0
 	pickup_audio.play()
@@ -1734,6 +1742,8 @@ func start_wave():
 		return
 	wave += 1
 	run_food = 0
+	run_stones = 0
+	current_trail = -1
 	run_recruits = 0
 	timer = 0.0
 	cooldown = 0.0
@@ -1767,9 +1777,14 @@ func spawn_room():
 			if kind in habitats[biome]:
 				encounter_pool.append(int(species.id))
 				break
-	for i in range(mini(2+wave+room,12)):
+	var count = mini(2+wave+room,12)
+	if current_trail == Trail.SCOUT:
+		count += 1
+	for i in range(count):
+		var scout = current_trail == Trail.SCOUT and i == count-1
+		var elite = current_trail == Trail.ELITE and i == 1
 		var boss = room == 3 and i == 0
-		var id = ordinary_species()
+		var id = scout_id if scout else ordinary_species()
 		if boss and wave % 5 == 0 and not dex.species.is_empty():
 			id = LEGENDS[rng.randi_range(0,LEGENDS.size()-1)]
 		var rare = rng.randf() < SHINY_ODDS
@@ -1783,12 +1798,26 @@ func spawn_room():
 			sparkle.position.y = 2.5
 		if boss:
 			n.scale = Vector3.ONE * 2.3
-		var role = "slam" if boss else ["bite","rush","lob","bite"][i%4]
-		enemies.append({"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		if scout or elite:
+			var badge = Label3D.new()
+			badge.text = "RECRUIT" if scout else "ELITE"
+			badge.modulate = Color("#69ffda") if scout else Color("#ffbd48")
+			badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			badge.font_size = 37
+			n.add_child(badge)
+			badge.position.y = 3.1 if rare else 2.35
+			if elite:
+				n.scale = Vector3.ONE*1.4
+		var role = "slam" if boss or elite else ["bite","rush","lob","bite"][i%4]
+		enemies.append({"scout":scout,"elite":elite,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*(6.0 if boss else 1.0),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		if elite:
+			enemies[i].hp *= 2
 		if boss:
 			enemies[0].max_hp = enemies[0].hp
 			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
+	if current_trail >= 0:
+		notice += " | " + Trail.TITLES[current_trail]
 	for enemy in enemies:
 		if enemy.shiny:
 			notice += " | SHINY ENCOUNTER!"
@@ -1926,7 +1955,7 @@ func cleanup():
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
 			var legendary = enemies[i].boss and wave % 5 == 0 and room == 3
-			if enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
+			if enemies[i].scout or enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
 				var id = enemies[i].id
 				roster[id] = true
 				run_recruits += 1
@@ -1940,6 +1969,8 @@ func cleanup():
 			loot.scatter(enemies[i].node.position,5 if enemies[i].boss else 1)
 			enemies.remove_at(i)
 	if enemies.is_empty() and active:
+		if current_trail == Trail.ELITE:
+			loot.scatter(Vector3(-1,0,-1),1,true)
 		if room == 3:
 			loot.scatter(Vector3(0,0,-1),1,true)
 			if plots.level(0) > 0:
@@ -1947,17 +1978,31 @@ func cleanup():
 		notice = "Gathering rewards…"
 	refresh()
 
+func enter_trail(index: int):
+	if not active or room >= 3 or not enemies.is_empty() or not loot.pending.is_empty():
+		return
+	current_trail = index
+	room += 1
+	timer = 0.0
+	for i in range(team.size()):
+		var member = team[i]
+		member.node.position = Vector3(i*2-2,0,5)
+		if index == Trail.REST:
+			member.hp = minf(member.max_hp,member.hp+0.3*member.max_hp)
+	spawn_room()
+
 func finish_room():
 	if active and enemies.is_empty() and loot.pending.is_empty():
 		if room < 3:
-			room += 1
-			for i in range(team.size()):
-				team[i].node.position = Vector3(i*2-2,0,5)
-			spawn_room()
+			if auto_mode:
+				enter_trail(Trail.REST)
+			elif not routes.visible:
+				scout_id = ordinary_species()
+				routes.present(biome_names[biome],room+1,run_food,run_recruits,dex.get_species(scout_id).get("name","Visitor"))
 			return
 		active = false
 		award_xp()
-		notice = "Clear! +%d food   +1 stone   +%d XP   %d recruits" % [run_food,clear_xp(),run_recruits]
+		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
 		save_game()
 	refresh()
 
@@ -2020,6 +2065,11 @@ func build_key(key: int):
 	refresh()
 
 func _input(event):
+	if routes.visible and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo:
+			routes.choose([KEY_1,KEY_2,KEY_3].find(event.physical_keycode))
+		return
 	if search_box and search_box.has_focus():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -2092,6 +2142,8 @@ func update_battle_hud():
 		boss_caption.text = "BOSS   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
 
 func _process(delta):
+	if routes.visible:
+		return
 	update_battle_hud()
 	animate_toys(delta)
 	update_effects(delta)
@@ -2169,7 +2221,7 @@ func _process(delta):
 				e.zone.queue_free()
 				e.zone = null
 				if hit and invulnerable <= 0:
-					var damage: float = (35+wave*8)*(3 if e.boss else 1)
+					var damage: float = (35+wave*8)*(3.0 if e.boss else (1.5 if e.elite else 1.0))
 					if e.boss:
 						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
 					else:
