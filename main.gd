@@ -50,6 +50,9 @@ var captures: Array[Dictionary] = []
 var terrain: Node3D
 var effects: Array[Dictionary] = []
 var biome = 0
+var animation_clock = 0.0
+var recipe_picker: OptionButton
+var recipe_book: Dictionary = {}
 var biome_names = ["Verdant Coast","Amber Desert","Frost Peak","Volcanic Basin"]
 
 func cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color):
@@ -243,6 +246,10 @@ func _ready():
 	for i in range(3):
 		slot_picker.add_item("Team slot %d" % (i+1),i)
 	panel.add_child(slot_picker)
+	recipe_picker = OptionButton.new()
+	for recipe in ["Species stew","Water soup","Fire curry","Grass salad","Electric broth"]:
+		recipe_picker.add_item(recipe)
+	panel.add_child(recipe_picker)
 	sort_picker = OptionButton.new()
 	for key in ["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"]:
 		sort_picker.add_item(key)
@@ -584,18 +591,35 @@ func equip_selected():
 	save_game()
 	refresh()
 
+func recipe_target() -> int:
+	if dex.species.is_empty():
+		return 845
+	var recipe = recipe_picker.selected
+	if recipe <= 0:
+		if picker.selected >= 0 and rng.randf() < 0.5:
+			return picker.get_selected_id()
+		return rng.randi_range(1,1025)
+	var kind = ["","water","fire","grass","electric"][recipe]
+	var candidates: Array[int] = []
+	for species in dex.species:
+		if kind in species.get("types",[]):
+			candidates.append(int(species.id))
+	if candidates.is_empty():
+		return rng.randi_range(1,1025)
+	return candidates[rng.randi_range(0,candidates.size()-1)]
+
 func recruit():
 	if active or food < 5:
 		return
 	food -= 5
-	var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
-	if picker.selected >= 0 and rng.randf() < 0.5:
-		id = picker.get_selected_id()
+	var id = recipe_target()
+	var recipe = recipe_picker.get_item_text(recipe_picker.selected)
+	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
 	roster[id] = true
 	var individual = roll_individual(id,rng.randf()<SHINY_ODDS)
 	captures.append(individual)
 	refresh_individuals()
-	notice = "Recruited " + str(dex.get_species(id).name)
+	notice = recipe + " attracted " + str(dex.get_species(id).name)
 	save_game()
 	refresh()
 
@@ -608,6 +632,7 @@ func load_game():
 	wave = maxi(0,int(d.get("wave",0)))
 	food = maxi(0,int(d.get("food",0)))
 	stones = maxi(0,int(d.get("stones",0)))
+	recipe_book = d.get("recipes",{})
 	for entry in d.get("captures",[]):
 		captures.append(entry)
 	for id in d.get("roster",[]):
@@ -659,6 +684,9 @@ func spawn_room():
 	for i in range(mini(2+wave+room,12)):
 		var boss = room == 3 and i == 0
 		var id = 845 if dex.species.is_empty() else rng.randi_range(1,1025)
+		if boss and wave % 5 == 0 and not dex.species.is_empty():
+			var legends = [144,145,146,150,249,250,384,483,484,487,643,644,716,717,791,792,888,889,1007,1008]
+			id = legends[rng.randi_range(0,legends.size()-1)]
 		var rare = rng.randf() < SHINY_ODDS
 		var n = make_model(id,Vector3(rng.randf_range(-8,8),0,rng.randf_range(-7,-2)),rare)
 		if rare:
@@ -789,7 +817,8 @@ func blast():
 func cleanup():
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
-			if enemies[i].shiny or rng.randf() < (0.65 if enemies[i].boss else 0.35):
+			var legendary = enemies[i].boss and wave % 5 == 0 and room == 3
+			if enemies[i].shiny or rng.randf() < (0.08 if legendary else (0.65 if enemies[i].boss else 0.35)):
 				var id = enemies[i].id
 				roster[id] = true
 				captures.append(roll_individual(id,enemies[i].shiny))
@@ -836,7 +865,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"potential":p.get("potential",100),"iv":p.get("iv",{})})
-		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures}))
+		f.store_string(JSON.stringify({"wave":wave,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func _input(event):
 	if search_box and search_box.has_focus():
@@ -866,7 +895,26 @@ func clamp_position(n: Node3D):
 	n.position.x = clampf(n.position.x,-9,9)
 	n.position.z = clampf(n.position.z,-7,7)
 
+func animate_toys(delta: float):
+	animation_clock += delta
+	for p in team:
+		var n: Node3D = p.node
+		var lift = sin(animation_clock*5.0+float(p.id))*0.045
+		for child in n.get_children():
+			if child is MeshInstance3D:
+				if not child.has_meta("rest_y"):
+					child.set_meta("rest_y",child.position.y)
+				child.position.y = float(child.get_meta("rest_y"))+lift
+	for e in enemies:
+		var n: Node3D = e.node
+		for child in n.get_children():
+			if child is MeshInstance3D:
+				if not child.has_meta("rest_y"):
+					child.set_meta("rest_y",child.position.y)
+				child.position.y = float(child.get_meta("rest_y"))+sin(animation_clock*7.0+float(e.id))*0.06
+
 func _process(delta):
+	animate_toys(delta)
 	update_effects(delta)
 	cooldown = maxf(0,cooldown-delta)
 	attack_cd = maxf(0,attack_cd-delta)
