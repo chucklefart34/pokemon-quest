@@ -2,6 +2,8 @@ extends ColorRect
 
 var catalog: Array = []
 var current = 0
+var grid = false
+var samples: Array[Node3D] = []
 var rare = false
 var spin = true
 var display: Node3D
@@ -58,6 +60,7 @@ func _ready():
 	hide()
 
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
+	grid = false
 	catalog = ids.duplicate()
 	catalog.sort()
 	current = maxi(0,catalog.find(start_id))
@@ -75,41 +78,90 @@ func close():
 	if is_instance_valid(display):
 		display.queue_free()
 	display = null
+	samples.clear()
 
 func rebuild():
 	if is_instance_valid(display):
 		display.queue_free()
+	samples.clear()
+	if grid:
+		build_grid()
+		return
 	var id = int(catalog[current])
 	display = builder.call(id,Vector3.ZERO,rare,stage)
 	yaw = PI-0.45
 	display.rotation.y = yaw
+	var framing = measure(display)
+	height = framing.x
+	lens.size = framing.y
+	lens.position = Vector3(0,height+3,10)
+	lens.look_at(Vector3.UP*height)
+	title.text = "%04d    %s    /    %s    •    %s" % [id,dex.get_species(id).get("name","Model"),"Shiny" if rare else "Standard",display.get_meta("model_source","")]
+	refresh_help()
+
+func measure(subject: Node3D) -> Vector2:
 	# Frame the full swept silhouette, including large ears, tails and wings.
 	var extent = 0.0
 	var low = INF
 	var high = -INF
-	for part in display.find_children("*","MeshInstance3D",true,false):
+	for part in subject.find_children("*","MeshInstance3D",true,false):
 		var bounds: AABB = part.get_aabb()
 		for i in range(8):
 			var point: Vector3 = part.to_global(bounds.get_endpoint(i))
 			extent = maxf(extent,Vector2(point.x,point.z).length())
 			low = minf(low,point.y)
 			high = maxf(high,point.y)
-	height = (low+high)*0.5
-	lens.size = maxf(extent*2.0,high-low+0.62*extent)*1.14
-	lens.position = Vector3(0,height+3,10)
-	lens.look_at(Vector3.UP*height)
-	title.text = "%04d    %s    /    %s" % [id,dex.get_species(id).get("name","Model"),"Shiny" if rare else "Standard"]
+	var mid = (low+high)*0.5
+	var width = maxf(extent*2.0,high-low+0.62*extent)*1.14
+	return Vector2(mid,maxf(0.1,width))
+
+func build_grid():
+	display = Node3D.new()
+	stage.add_child(display)
+	lens.size = 9.6
+	lens.position = Vector3(0,0,15)
+	lens.rotation = Vector3.ZERO
+	yaw = PI-0.45
+	var first = current-current%9
+	var last = mini(first+9,catalog.size())
+	for i in range(first,last):
+		var id = int(catalog[i])
+		var item = builder.call(id,Vector3.ZERO,rare,display)
+		var framing = measure(item)
+		var cell = Node3D.new()
+		display.add_child(cell)
+		item.reparent(cell,false)
+		item.position.y = -framing.x
+		cell.scale = Vector3.ONE*(2.55/framing.y)
+		cell.position = Vector3(((i-first)%3-1)*3.15,3.15-floori(float(i-first)/3.0)*3.15+0.25,0)
+		cell.rotation = Vector3(-0.24,yaw,0)
+		samples.append(cell)
+		var label = Label3D.new()
+		display.add_child(label)
+		label.position = cell.position+Vector3(0,-1.51,3)
+		label.text = "%04d %s" % [id,dex.get_species(id).get("name","")]
+		label.font_size = 25
+		label.pixel_size = 0.011
+		label.modulate = Color("#ffbc80") if item.get_meta("model_source","") == "Placeholder" else Color("#dbfff7")
+	title.text = "Models %d–%d of %d    /    %s" % [first+1,last,catalog.size(),"Shiny" if rare else "Standard"]
 	refresh_help()
 
 func refresh_help():
-	help.text = "%d / %d     ← → Browse     A D Turn     Space %s     S Color     Esc Close" % [current+1,catalog.size(),"Pause" if spin else "Spin"]
+	help.text = "%d / %d     G Grid     ← → Browse     A D Turn     Space %s     S Color     Esc Close" % [current+1,catalog.size(),"Pause" if spin else "Spin"]
 
 func handle_key(key: int):
 	match key:
 		KEY_ESCAPE,KEY_V:
 			close()
+		KEY_G:
+			grid = not grid
+			rebuild()
 		KEY_LEFT,KEY_RIGHT:
-			current = posmod(current+(1 if key == KEY_RIGHT else -1),catalog.size())
+			var step = 1 if key == KEY_RIGHT else -1
+			if grid:
+				current = 9*posmod(floori(float(current)/9.0)+step,ceili(float(catalog.size())/9.0))
+			else:
+				current = posmod(current+step,catalog.size())
 			rebuild()
 		KEY_S:
 			rare = not rare
@@ -126,4 +178,8 @@ func _process(delta):
 		spin = false
 		refresh_help()
 	yaw += delta*(0.46 if spin else turn*2.45)
-	display.rotation.y = yaw
+	if grid:
+		for cell in samples:
+			cell.rotation.y = yaw
+	else:
+		display.rotation.y = yaw
