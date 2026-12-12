@@ -11,7 +11,7 @@ var boss_caption = Label.new()
 var dash_hint = Label.new()
 var status: Label
 var team_cards: Array[Button] = []
-var resource_label: Label
+var ui = preload("res://island_ui.gd").new()
 var move_button: Button
 var collection_panel: PanelContainer
 var collection_open = false
@@ -60,11 +60,9 @@ const BOSS_MOVES = [
 	["cross","slam","ring","rush"]
 ]
 var invulnerable = 0.0
-var camp_controls: Array[Control] = []
 var room = 1
 var search_box: LineEdit
 var owned_only = false
-var health_bar: ProgressBar
 var camera_rig: Camera3D
 var dash_cd = 0.0
 var controlled = 0
@@ -206,207 +204,8 @@ func _ready():
 		team.append({"node":make_model(845,Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
-	var root = Control.new()
-	layer.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = quest_theme()
-	var header = PanelContainer.new()
-	root.add_child(header)
-	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	header.offset_left = 16
-	header.offset_right = -16
-	header.offset_top = 12
-	header.offset_bottom = 70
-	var row = HBoxContainer.new()
-	header.add_child(row)
-	var title = Label.new()
-	title.text = "  QUEST  /  ISLAND ADVENTURE"
-	title.add_theme_font_size_override("font_size",22)
-	row.add_child(title)
-	resource_label = Label.new()
-	resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	resource_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(resource_label)
-	var menu = Button.new()
-	menu.text = "Pokemon"
-	menu.pressed.connect(toggle_collection)
-	row.add_child(menu)
-	root.add_child(boss_meter)
-	boss_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	boss_meter.offset_left = -205
-	boss_meter.offset_right = 205
-	boss_meter.offset_top = 82
-	boss_meter.offset_bottom = 114
-	boss_meter.show_percentage = false
-	boss_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for key in ["background","fill"]:
-		var style = StyleBoxFlat.new()
-		style.bg_color = Color("#25354a") if key == "background" else Color("#c74348")
-		style.set_corner_radius_all(9)
-		boss_meter.add_theme_stylebox_override(key,style)
-	boss_meter.add_child(boss_caption)
-	boss_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	boss_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	boss_caption.add_theme_color_override("font_color",Color.WHITE)
-	boss_caption.add_theme_color_override("font_outline_color",Color("#301e33"))
-	boss_caption.add_theme_constant_override("outline_size",4)
-	boss_meter.hide()
-	root.add_child(stage_label)
-	stage_label.position = Vector2(26,84)
-	stage_label.add_theme_color_override("font_color",Color("#fff5cb"))
-	stage_label.add_theme_color_override("font_outline_color",Color("#172e44"))
-	stage_label.add_theme_constant_override("outline_size",5)
-	stage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dash_hint)
-	dash_hint.add_theme_color_override("font_color",Color.WHITE)
-	dash_hint.position = Vector2(26,83)
-	dash_hint.add_theme_color_override("font_outline_color",Color("#173444"))
-	dash_hint.add_theme_constant_override("outline_size",5)
-	dash_hint.hide()
-	root.add_child(reward_feed)
-	reward_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	reward_feed.offset_left = -335
-	reward_feed.offset_right = -20
-	reward_feed.offset_top = 86
-	reward_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(build_help)
-	build_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	build_help.offset_top = 79
-	build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	build_help.add_theme_font_size_override("font_size",18)
-	build_help.add_theme_color_override("font_color",Color.WHITE)
-	build_help.add_theme_color_override("font_outline_color",Color("#1a3240"))
-	build_help.add_theme_constant_override("outline_size",6)
-	build_help.hide()
-	var footer = PanelContainer.new()
-	root.add_child(footer)
-	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	footer.offset_left = 16
-	footer.offset_right = -16
-	footer.offset_top = -155
-	footer.offset_bottom = -12
-	var bottom = VBoxContainer.new()
-	footer.add_child(bottom)
-	status = Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bottom.add_child(status)
-	var cards = HBoxContainer.new()
-	bottom.add_child(cards)
-	for i in range(3):
-		var card = Button.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size.y = 52
-		card.pressed.connect(select_fighter.bind(i))
-		cards.add_child(card)
-		team_cards.append(card)
-	var actions = HBoxContainer.new()
-	bottom.add_child(actions)
-	health_bar = ProgressBar.new()
-	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	health_bar.custom_minimum_size = Vector2(100,24)
-	actions.add_child(health_bar)
-	special_bar = ProgressBar.new()
-	special_bar.max_value = 3
-	special_bar.show_percentage = false
-	special_bar.custom_minimum_size = Vector2(65,12)
-	actions.add_child(special_bar)
-	for pair in [["Expedition",start_wave],["Attack",strike],["Special",blast],["Auto",toggle_auto]]:
-		var button = Button.new()
-		button.text = pair[0]
-		if pair[0] == "Attack":
-			attack_button = button
-			button.focus_mode = Control.FOCUS_NONE
-			button.button_down.connect(strike)
-			button.tooltip_text = "Hold Space or this button. Every third connected swing hits 50% harder."
-		else:
-			button.pressed.connect(pair[1])
-		actions.add_child(button)
-		if pair[0] == "Auto":
-			auto_button = button
-		if pair[0] == "Special":
-			move_button = button
-	collection_panel = PanelContainer.new()
-	root.add_child(collection_panel)
-	collection_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	collection_panel.offset_left = -410
-	collection_panel.offset_right = -16
-	collection_panel.offset_top = -267
-	collection_panel.offset_bottom = 174
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	collection_panel.add_child(scroll)
-	var panel = VBoxContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(panel)
-	var heading = Label.new()
-	heading.text = "POKEMON BOX"
-	heading.add_theme_font_size_override("font_size",24)
-	panel.add_child(heading)
-	search_box = LineEdit.new()
-	search_box.placeholder_text = "Search name or number"
-	search_box.text_changed.connect(func(_value): populate_picker())
-	panel.add_child(search_box)
-	var filter = CheckButton.new()
-	filter.text = "Collection only"
-	filter.toggled.connect(func(value):
-		owned_only = value
-		populate_picker()
-	)
-	panel.add_child(filter)
-	picker = OptionButton.new()
-	picker.fit_to_longest_item = false
-	panel.add_child(picker)
-	slot_picker = OptionButton.new()
-	for i in range(3):
-		slot_picker.add_item("Team slot %d" % (i+1),i)
-	panel.add_child(slot_picker)
-	recipe_picker = OptionButton.new()
-	for recipe in ["Species stew","Water soup","Fire curry","Grass salad","Electric broth","Legendary Fruit Feast"]:
-		recipe_picker.add_item(recipe)
-	panel.add_child(recipe_picker)
-	recipe_picker.item_selected.connect(func(_index): update_recipe_cost())
-	sort_picker = OptionButton.new()
-	for key in ["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"]:
-		sort_picker.add_item(key)
-	panel.add_child(sort_picker)
-	shiny_filter = CheckButton.new()
-	shiny_filter.text = "Shinies only"
-	panel.add_child(shiny_filter)
-	individual_picker = OptionButton.new()
-	individual_picker.fit_to_longest_item = false
-	panel.add_child(individual_picker)
-	stat_details = Label.new()
-	panel.add_child(stat_details)
-	move_picker = OptionButton.new()
-	for style in ["Balanced move","Quick move","Heavy move"]:
-		move_picker.add_item(style)
-	panel.add_child(move_picker)
-	move_picker.item_selected.connect(set_move_style)
-	for pair in [["Favorite / lock recruit",lock_recruit],["Train with recruit",train_recruit]]:
-		var action = Button.new()
-		action.text = pair[0]
-		action.pressed.connect(pair[1])
-		panel.add_child(action)
-	individual_picker.item_selected.connect(func(_i): show_individual())
-	sort_picker.item_selected.connect(func(_i): refresh_individuals())
-	shiny_filter.toggled.connect(func(_v): refresh_individuals())
-	var equip_capture = Button.new()
-	equip_capture.text = "Equip recruited individual"
-	equip_capture.pressed.connect(equip_individual)
-	panel.add_child(equip_capture)
-	for pair in [["Equip (testing)",equip_selected],["Cook & recruit (5 food)",recruit],["Equip Power Stone",equip_stone],["Remove Power Stone",remove_stone],["Evolve",evolve],["Heal (3 food)",cook],["Toggle shiny lead",toggle_shiny]]:
-		if not sandbox_mode and pair[0] in ["Equip (testing)","Toggle shiny lead"]:
-			continue
-		var button = Button.new()
-		button.text = pair[0]
-		button.pressed.connect(pair[1])
-		if pair[0] == "Cook & recruit (5 food)":
-			cook_button = button
-		panel.add_child(button)
-	collection_panel.hide()
-	root.add_child(gallery)
+	layer.add_child(ui)
+	ui.mount(self)
 	if not sandbox_mode:
 		roster.clear()
 		for i in range(3):
@@ -425,45 +224,6 @@ func _ready():
 	refresh_individuals()
 	populate_picker()
 	refresh()
-
-func quest_theme() -> Theme:
-	var t = Theme.new()
-	t.default_font_size = 16
-	t.set_color("font_color","Label",Color("#284b56"))
-	t.set_color("font_color","Button",Color("#ffffff"))
-	var panel = StyleBoxFlat.new()
-	panel.bg_color = Color("#fff5dc")
-	panel.border_color = Color("#e1c99b")
-	panel.set_border_width_all(3)
-	panel.set_corner_radius_all(12)
-	panel.content_margin_left = 12
-	panel.content_margin_right = 12
-	panel.content_margin_top = 8
-	panel.content_margin_bottom = 8
-	t.set_stylebox("panel","PanelContainer",panel)
-	var button = StyleBoxFlat.new()
-	button.bg_color = Color("#319e9a")
-	button.shadow_color = Color("#246c70")
-	button.shadow_size = 3
-	button.set_corner_radius_all(8)
-	button.content_margin_left = 12
-	button.content_margin_right = 12
-	button.content_margin_top = 6
-	button.content_margin_bottom = 6
-	t.set_stylebox("normal","Button",button)
-	var hover = button.duplicate()
-	hover.bg_color = Color("#e59b42")
-	t.set_stylebox("hover","Button",hover)
-	t.set_stylebox("pressed","Button",hover)
-	var fill = StyleBoxFlat.new()
-	fill.bg_color = Color("#70c85d")
-	fill.set_corner_radius_all(5)
-	t.set_stylebox("fill","ProgressBar",fill)
-	var track = StyleBoxFlat.new()
-	track.bg_color = Color("#36525b")
-	track.set_corner_radius_all(5)
-	t.set_stylebox("background","ProgressBar",track)
-	return t
 
 var next_uid = 1
 var sandbox_mode = false
@@ -611,10 +371,18 @@ func equip_individual():
 func toggle_collection():
 	if active or plots.editing:
 		return
-	refresh_individuals()
 	collection_open = not collection_open
-	collection_panel.visible = collection_open
-	stage_label.visible = not collection_open
+	if collection_open:
+		refresh_individuals()
+		notice = ""
+		ui.switch_page(0)
+	else:
+		search_box.release_focus()
+	refresh()
+
+func open_gallery():
+	if not active and not plots.editing and not collection_open:
+		gallery.open(model_pack.ids(model_catalog),team[controlled].id,team[controlled].shiny,make_model,dex)
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
@@ -669,7 +437,7 @@ func create_camp():
 		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
 		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
-	camp_hint.text = "E interact   B build   V models"
+	camp_hint.text = ""
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
 	camp.add_child(camp_hint)
@@ -1940,29 +1708,11 @@ func load_game():
 
 func refresh():
 	update_recipe_cost()
-	stage_label.visible = not active and not plots.editing and not collection_open
-	stage_label.text = "[  ]   %s   •   %s   •   Legendary Fruits %d/5" % [book.stage_name(book.selected),book.summary(),book.fruits]
 	if camp:
 		camp.visible = not active
-	for control in camp_controls:
-		control.visible = not active
-	if health_bar and not team.is_empty():
-		health_bar.max_value = team[controlled].max_hp
-		health_bar.value = team[controlled].hp
 	if active:
 		collection_open = false
-	if collection_panel:
-		collection_panel.visible = collection_open and not active
-	resource_label.text = "Food %d    Stones %d    Collection %d / 1025   ★ %d  " % [food,stones,roster.size(),shiny_count]
-	for i in range(team.size()):
-		var p = team[i]
-		team_cards[i].text = ("%s%s  Lv.%d\nHP %d / %d" % [str(dex.get_species(p.id).get("name","Pokemon")), " ★" if p.shiny else "",p.level,int(p.hp),int(p.max_hp)])
-		if not active:
-			team_cards[i].text += "   •   "+Training.progress(p)
-		team_cards[i].modulate = Color.WHITE if i == controlled else Color(0.76,0.85,0.85)
-	status.text = ("%s  /  Room %d of 3  /  %d foes" % [book.stage_name(wave),room,enemies.size()] if active else ("TEST CAMP" if sandbox_mode else "BASE CAMP")) + "   |   " + notice
-	auto_button.text = "Auto: On" if auto_mode else "Auto: Off"
-	move_button.text = str(elemental_profile(team[controlled].id).name) + " [Q]"
+	ui.redraw()
 
 func start_wave():
 	if active or plots.editing or collection_open:
@@ -2133,7 +1883,7 @@ func special_power(p: Dictionary) -> float:
 func reset_chain():
 	chain_hits = 0
 	chain_left = 0.0
-	attack_button.text = "Attack"
+	attack_button.text = "Attack   Space"
 
 func update_attack(delta: float, held: bool):
 	if chain_left > 0:
@@ -2385,12 +2135,14 @@ func dodge(direction: Vector3):
 
 func _input(event):
 	if gallery.visible:
+		if not event is InputEventKey:
+			return
 		if event is InputEventKey and event.pressed and not event.echo:
 			gallery.handle_key(event.physical_keycode)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
-		gallery.open(model_pack.ids(model_catalog),team[controlled].id,team[controlled].shiny,make_model,dex)
+		open_gallery()
 		get_viewport().set_input_as_handled()
 		return
 	if search_box and search_box.has_focus():
@@ -2400,7 +2152,7 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if collection_open:
-			if event.physical_keycode == KEY_ESCAPE:
+			if event.physical_keycode in [KEY_ESCAPE,KEY_C]:
 				toggle_collection()
 				get_viewport().set_input_as_handled()
 			return
@@ -2415,6 +2167,7 @@ func _input(event):
 					notice = ""
 					refresh()
 			KEY_E: interact_camp()
+			KEY_C: toggle_collection()
 			KEY_SPACE:
 				if active:
 					get_viewport().set_input_as_handled()
@@ -2491,6 +2244,7 @@ func _process(delta):
 	if special_bar:
 		special_bar.max_value = [3.0,2.0,5.0][int(team[controlled].get("move_style",0))]
 		special_bar.value = special_bar.max_value-cooldown
+	ui.tick()
 	if not active:
 		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
 		camera_rig.look_at(Vector3.ZERO)
