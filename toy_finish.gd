@@ -2,17 +2,18 @@ extends RefCounted
 
 # Preserve the exact box envelope so face planes and joint anchors stay put.
 var cache = {}
+var core = Vector3.ZERO
 
 func apply(root: Node3D):
 	for part in root.get_children():
-		if not part is MeshInstance3D or not part.mesh is BoxMesh:
+		if part.has_meta("dot_eye") or not part is MeshInstance3D or not part.mesh is BoxMesh:
 			continue
 		var dims: Vector3 = part.mesh.size * part.scale.abs()
 		var short = minf(dims.x,minf(dims.y,dims.z))
-		if short < 0.20 or maxf(dims.x,maxf(dims.y,dims.z)) < 0.38:
+		if short < 0.12 or maxf(dims.x,maxf(dims.y,dims.z)) < 0.24:
 			continue
 		if not cache.has(dims):
-			cache[dims] = bevel(dims,minf(short*0.13,0.065))
+			cache[dims] = bevel(dims,minf(short*0.19,0.095))
 		part.mesh = cache[dims]
 		part.scale = Vector3.ONE
 		if part.material_override is StandardMaterial3D:
@@ -21,10 +22,11 @@ func apply(root: Node3D):
 func triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3):
 	var normal = (b-a).cross(c-a).normalized()
 	var flip = normal.dot(a) > 0.0
-	st.set_normal(normal if flip else -normal)
-	st.add_vertex(a)
-	st.add_vertex(c if flip else b)
-	st.add_vertex(b if flip else c)
+	for point in [a,c if flip else b,b if flip else c]:
+		# Smooth only the rim. Every vertex of a broad face has the same normal.
+		var vertex: Vector3 = point
+		st.set_normal((vertex-vertex.clamp(-core,core)).normalized())
+		st.add_vertex(vertex)
 
 func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3):
 	triangle(st,a,b,c)
@@ -35,6 +37,7 @@ func bevel(dims: Vector3, cut: float) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var outer = dims*0.5
 	var inner = outer-Vector3.ONE*cut
+	core = inner
 	var axes = [Vector3.RIGHT,Vector3.UP,Vector3.BACK]
 	for i in range(3):
 		var x: Vector3 = axes[i]
