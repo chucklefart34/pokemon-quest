@@ -1,6 +1,9 @@
 extends Node3D
 
 # The same locked coordinates drive both the warning and the hit test.
+var pattern = ""
+var inner = 2.5
+var half_width = 0.95
 var radius: float
 var length_z: float
 var duration: float
@@ -30,11 +33,19 @@ func layer(tint: Color, y: float) -> MeshInstance3D:
 	return piece
 
 func arm(origin: Vector3, target: Vector3, kind: String) -> Vector3:
+	pattern = kind
 	var endpoint = origin
 	position = origin
 	radius = 2.2
 	duration = 0.55
 	match kind:
+		"ring":
+			radius = 6.2
+			duration = 1.25
+		"cross":
+			position = target
+			radius = 5.0
+			duration = 1.15
 		"slam":
 			radius = 3.8
 			duration = 1.1
@@ -55,17 +66,44 @@ func arm(origin: Vector3, target: Vector3, kind: String) -> Vector3:
 				length_z = 0.0
 			radius = 1.1
 			duration = 0.8
+	if kind in ["ring","cross"]:
+		pattern_layer()
+		progress(duration)
+		return endpoint
 	layer(Color(0.95,0.1,0.12,0.34),0.04)
 	fill = layer(Color(1,0.52,0.07,0.72),0.07)
 	progress(duration)
 	return endpoint
 
+func pattern_layer():
+	fill = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2.ONE*radius*2
+	fill.mesh = plane
+	fill.position.y = 0.065
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint = ShaderMaterial.new()
+	paint.shader = preload("res://danger.gdshader")
+	paint.set_shader_parameter("ring",pattern == "ring")
+	paint.set_shader_parameter("inner_ratio",inner/radius)
+	paint.set_shader_parameter("arm_ratio",half_width/radius)
+	fill.material_override = paint
+	add_child(fill)
+
 func progress(remaining: float):
 	var fraction = clampf(1.0-remaining/duration,0.01,1.0)
-	fill.scale = Vector3(fraction,1,fraction)
+	if pattern in ["ring","cross"]:
+		(fill.material_override as ShaderMaterial).set_shader_parameter("elapsed",fraction)
+	else:
+		fill.scale = Vector3(fraction,1,fraction)
 
 func contains_point(world: Vector3) -> bool:
 	var point = to_local(world)
+	if pattern == "ring":
+		var distance = Vector2(point.x,point.z).length()
+		return distance >= inner and distance <= radius
+	if pattern == "cross":
+		return maxf(absf(point.x),absf(point.z)) <= radius and minf(absf(point.x),absf(point.z)) <= half_width
 	if length_z > 0:
 		return absf(point.x) <= radius and absf(point.z) <= length_z/2
 	return Vector2(point.x,point.z).length() <= radius
