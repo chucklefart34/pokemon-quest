@@ -62,6 +62,8 @@ var auto_mode = false
 var captures: Array[Dictionary] = []
 var terrain: Node3D
 var loot = preload("res://field_loot.gd").new()
+var treasure_chance = 0.08
+var reward_feed = VBoxContainer.new()
 var stone_chance = 0.02
 var boss_stone_chance = 0.10
 var run_stones = 0
@@ -254,6 +256,12 @@ func _ready():
 	dash_hint.add_theme_color_override("font_outline_color",Color("#173444"))
 	dash_hint.add_theme_constant_override("outline_size",5)
 	dash_hint.hide()
+	root.add_child(reward_feed)
+	reward_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	reward_feed.offset_left = -335
+	reward_feed.offset_right = -20
+	reward_feed.offset_top = 86
+	reward_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(build_help)
 	build_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	build_help.offset_top = 79
@@ -725,6 +733,25 @@ func update_effects(delta: float):
 			e.node.queue_free()
 			effects.remove_at(i)
 
+func reward_line(message: String, tint: Color):
+	while reward_feed.get_child_count() >= 4:
+		var oldest = reward_feed.get_child(0)
+		reward_feed.remove_child(oldest)
+		oldest.queue_free()
+	var line = Label.new()
+	line.text = message
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_font_size_override("font_size",18)
+	line.add_theme_color_override("font_color",tint)
+	line.add_theme_color_override("font_outline_color",Color("#172e44"))
+	line.add_theme_constant_override("outline_size",6)
+	reward_feed.add_child(line)
+	var fade = line.create_tween()
+	fade.tween_interval(2.5)
+	fade.tween_property(line,"modulate:a",0.0,0.45)
+	fade.tween_callback(line.queue_free)
+
 func credit_loot(value: Vector2i):
 	if value == Vector2i.ZERO:
 		return
@@ -732,6 +759,8 @@ func credit_loot(value: Vector2i):
 	run_food += value.x
 	stones += value.y
 	run_stones += value.y
+	if value.y > 0:
+		reward_line("+%d Power Stone%s" % [value.y,"s" if value.y > 1 else ""],Color("#89faff"))
 	pickup_audio.stream = sounds.pickup
 	pickup_audio.pitch_scale = 1.35 if value.y > 0 else 1.0
 	pickup_audio.play()
@@ -1807,6 +1836,17 @@ func spawn_room():
 			enemies[0].max_hp = enemies[0].hp
 			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else "")
+	if rng.randf() < treasure_chance:
+		# Promote an existing ordinary foe without changing the encounter count.
+		var carrier = enemies[rng.randi_range(1 if room == 3 else 0,enemies.size()-1)]
+		carrier.chest = preload("res://treasure_marker.gd").new()
+		carrier.node.add_child(carrier.chest)
+		carrier.chest.position.y = 2.85
+		if carrier.shiny:
+			for child in carrier.node.get_children():
+				if child is Label3D:
+					child.position.y = 3.65
+		reward_line("Treasure carrier spotted!",Color("#ffd672"))
 	for enemy in enemies:
 		if enemy.shiny:
 			notice += " | SHINY ENCOUNTER!"
@@ -1952,9 +1992,16 @@ func cleanup():
 				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
+				reward_line(("★ " if enemies[i].shiny else "")+notice,Color.GOLD if enemies[i].shiny else Color("#9fffc0"))
 			if is_instance_valid(enemies[i].zone):
 				enemies[i].zone.queue_free()
 			var location = enemies[i].node.position
+			if enemies[i].has("chest"):
+				enemies[i].chest.burst(self)
+				pulse(location+Vector3.UP*2,Color.GOLD)
+				loot.scatter(location,4)
+				loot.scatter(location,1,true)
+				reward_line("Treasure! +4 bonus food",Color("#ffd672"))
 			loot.scatter(location,5 if enemies[i].boss else 1)
 			# A recruit and a rare drop can both come from the same enemy.
 			if rng.randf() < (boss_stone_chance if enemies[i].boss else stone_chance):
@@ -2102,7 +2149,7 @@ func animate_toys(delta: float):
 			visual.name = "WobbleVisual"
 			n.add_child(visual)
 			for child in n.get_children():
-				if child is Node3D and child != visual and not child is Label3D:
+				if child is Node3D and child != visual and child != p.get("chest") and not child is Label3D:
 					child.reparent(visual,false)
 		var phase = animation_clock*10.0+float(p.id)
 		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
