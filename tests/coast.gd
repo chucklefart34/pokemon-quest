@@ -24,6 +24,20 @@ func check_coast():
 	check_result(zone.contains_point(Vector3(4,0,0)), "Lob target")
 	check_result(not zone.contains_point(Vector3.ZERO), "Lob origin")
 	zone.free()
+	zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	zone.arm(Vector3.ZERO,Vector3.RIGHT,"ring")
+	check_result(not zone.contains_point(Vector3(2,0,0)), "Safe inside ring")
+	check_result(zone.contains_point(Vector3(0,0,4)), "Inside ring band")
+	check_result(not zone.contains_point(Vector3(7,0,0)), "Outside ring")
+	zone.free()
+	zone = preload("res://attack_zone.gd").new()
+	root.add_child(zone)
+	zone.arm(Vector3.ZERO,Vector3(2,0,1),"cross")
+	check_result(zone.contains_point(Vector3(2,0,5)), "Vertical cross arm")
+	check_result(zone.contains_point(Vector3(-2,0,1)), "Horizontal cross arm")
+	check_result(not zone.contains_point(Vector3(4,0,3)), "Safe diagonal")
+	zone.free()
 	var game = preload("res://main.gd").new()
 	game.save_path = "user://coast-test-%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
@@ -64,6 +78,24 @@ func check_coast():
 	for stage in range(1,4):
 		check_result(second.room == stage,"Room progression")
 		check_result(second.team[1].hp == 0,"No free revival between fights")
+		if stage == 3:
+			var boss = second.enemies[0]
+			boss.attack_wait = 0
+			boss.hp = boss.max_hp*0.5
+			second._process(0.02)
+			check_result(boss.role == "cross" and boss.windup > 0,"Coast boss opens with cross")
+			second.cooldown = 2.0
+			var position_before = p.node.position
+			second.dodge(Vector3.RIGHT)
+			check_result(second.cooldown > 0,"Early dash preserves cooldown")
+			p.node.position = position_before
+			second.dash_cd = 0
+			boss.windup = 0.15
+			second.dodge(Vector3(1,0,1))
+			check_result(second.cooldown == 0 and second.perfect_feedback > 0,"Perfect dodge refreshes special")
+			var hp_before = p.hp
+			second._process(0.16)
+			check_result(p.hp == hp_before and boss.role == "rush" and boss.attack_wait < 1,"Fury recovery and dodge")
 		for enemy in second.enemies:
 			enemy.hp = 0
 		second.cleanup()
