@@ -123,6 +123,12 @@ func check_coast():
 	check_result(game.gallery.samples.size() == 5,"Final sheet wraps correctly")
 	game.gallery.handle_key(KEY_S)
 	check_result(game.gallery.samples.size() == 5,"Color switch preserves page")
+	game.gallery.handle_key(KEY_N)
+	check_result(game.gallery.samples.size()==9 and game.gallery.catalog==game.gallery.FEATURED,"Comparison sheet shows all nine additions")
+	for entry in game.gallery.catalog:
+		check_result(game.model_catalog.has(entry),"Featured model registered")
+	game.gallery.handle_key(KEY_N)
+	check_result(game.gallery.samples.size()==5 and game.gallery.catalog.size()==50,"Comparison sheet restores prior grid")
 	game.gallery.close()
 	var pack = preload("res://model_pack.gd").new()
 	pack.paths = {"0001":"a","1025_shiny":"b","1025":"c"}
