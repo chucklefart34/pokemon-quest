@@ -91,7 +91,7 @@ func check_coast():
 		push_error("Generate dex.json before testing")
 		quit(1)
 		return
-	check_result(game.model_catalog.size() == 1008,"All custom models registered")
+	check_result(game.model_catalog.size() == 1025,"All custom models registered")
 	var party_node = game.team[0].node
 	for johto_id in range(152,252):
 		check_result(game.model_catalog.has(johto_id),"Johto model %d registered" % johto_id)
@@ -104,7 +104,7 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
-			if number in range(152,1009):
+			if number in range(1,1026):
 				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
@@ -130,15 +130,15 @@ func check_coast():
 	game.gallery.handle_key(KEY_G)
 	check_result(game.gallery.samples.size() == 9,"Nine models on first sheet")
 	game.gallery.handle_key(KEY_LEFT)
-	check_result(game.gallery.samples.size() == 9,"Final sheet wraps correctly")
+	check_result(game.gallery.samples.size() == 8,"Final sheet wraps correctly")
 	game.gallery.handle_key(KEY_S)
-	check_result(game.gallery.samples.size() == 9,"Color switch preserves page")
+	check_result(game.gallery.samples.size() == 8,"Color switch preserves page")
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.samples.size()==9 and game.gallery.catalog==range(1,152),"Kanto gallery includes every first-generation ID")
 	for entry in game.gallery.catalog:
 		check_result(game.model_catalog.has(entry),"Featured model registered")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.samples.size()==9 and game.gallery.catalog.size()==1008,"Comparison sheet restores prior grid")
+	check_result(game.gallery.samples.size()==8 and game.gallery.catalog.size()==1025,"Comparison sheet restores prior grid")
 	game.gallery.handle_key(KEY_J)
 	check_result(game.gallery.catalog==range(152,252),"Johto includes each ID from 152 through 251")
 	for variant in [false,true]:
@@ -152,7 +152,7 @@ func check_coast():
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.catalog==range(1,152),"Direct switch back to Kanto")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.catalog.size()==1008 and game.gallery.samples.size()==9,"Restore full selection")
+	check_result(game.gallery.catalog.size()==1025 and game.gallery.samples.size()==8,"Restore full selection")
 	game.gallery.handle_key(KEY_P)
 	check_result(game.gallery.catalog==range(906,1026),"Complete Gen 9 selection")
 	for page in range(14):
@@ -271,7 +271,7 @@ func check_coast():
 	game.ui.sharp.pressed.emit()
 	check_result(not game.rounded_edges and not game.gallery.beveled,"Sharp setting updates camp and previews")
 	var raw_model = game.make_model(1009,Vector3.ZERO,false)
-	check_result(raw_model.get_child(0).mesh is BoxMesh,"Sharp generated body")
+	check_result(raw_model.get_child(0).mesh is BoxMesh,"Sharp Walking Wake body")
 	raw_model.free()
 	var second = preload("res://main.gd").new()
 	second.save_path = game.save_path
@@ -280,7 +280,7 @@ func check_coast():
 	check_result(not second.rounded_edges,"Sharp edges persist across reload")
 	second.set_edges(true)
 	var rounded_model = second.make_model(1009,Vector3.ZERO,false)
-	check_result(rounded_model.get_child(0).mesh is ArrayMesh,"Generated model uses smooth edges")
+	check_result(rounded_model.get_child(0).mesh is ArrayMesh,"Walking Wake uses smooth edges")
 	for piece in rounded_model.get_children():
 		if piece.has_meta("dot_eye"):
 			check_result(piece.mesh is BoxMesh,"Rounded models keep square eyes")
@@ -591,20 +591,8 @@ func check_coast():
 	var before_mix = replay.captures.size()
 	replay.mix_fruit()
 	check_result(replay.captures.size()==before_mix+1 and replay.pantry==[3,1,3,0,3] and replay.pot.is_empty(),"Custom pot charges exactly five fruit")
-	var shapes = {}
 	for num in range(1,1026):
-		if replay.model_catalog.has(num):
-			continue
-		var built = Node3D.new()
-		replay.quest_basic(built,num,false)
-		var geometry = []
-		for part in built.get_children():
-			if part is MeshInstance3D and part.mesh is BoxMesh:
-				geometry.append([part.transform,part.mesh.size])
-		var signature = str(geometry)
-		check_result(not shapes.has(signature),"Unique generated geometry %d" % num)
-		shapes[signature] = true
-		built.free()
+		check_result(replay.model_catalog.has(num),"Custom geometry registered after reload %d" % num)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
 	replay.free()
 	await process_frame
