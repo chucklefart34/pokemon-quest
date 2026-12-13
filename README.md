@@ -4,7 +4,7 @@
 
 Use the arrows at camp to choose a dungeon. The gold Expedition button starts it. During combat the three room markers show progress, the team cards show health, and the two thin action bars show attack and special readiness. Click a teammate to change leaders. Hold Attack or Space for a combo.
 
-Open **Team & kitchen** with C. The selected slot on the left determines who receives a recruit, move style, training or stone. The Recruits page shows the selected individual in 3D. Use Evolution to search species or set a stew target and Kitchen to cook. Escape closes the panel.
+Open **Team & kitchen** with C. The selected slot on the left determines who receives a recruit, move style, training or stone. Choose a teammate by portrait. Recruits and Evolution display nine portraits per page. Tap a tile for details and use the arrows to change pages. Use Evolution to search species or set a stew target and Kitchen to cook. Escape closes the panel.
 
 Click Build or press B to reveal construction controls. Models or V opens the gallery. Mouse controls and keyboard shortcuts are available in both modes.
 
@@ -48,11 +48,13 @@ Vanguard, pincer, crescent and column formations rotate without repeating back t
 
 Each of the nine generations has five three-room dungeons. The first four draw from that generation's habitat pools. The fifth draws from the entire generation's ordinary species. Complete it to unlock the next generation. Ordinary cooking and evolution respect unlocked generations. Existing cleared stages carry over.
 
-Clear dungeon 45 to unlock a repeatable Legendary Raid at the gate. The final boss has a 10% chance of being legendary. Boss recruitment is 65% regardless of legendary status. Ordinary enemies retain 35% recruitment, and shinies always join.
+Clear dungeon 45 to unlock a repeatable Legendary Raid at the gate. The final boss has a 10% chance of being legendary. Boss recruitment is 20% regardless of legendary status. Ordinary enemies have 10% recruitment, and shinies always join.
 
 Defeat every enemy in all three rooms to receive one Legendary Fruit, even with an ordinary boss. Losing keeps regular drops but gives no fruit. At camp, select Legendary Fruit Feast in the recipe list and press Summon legendary or interact with the pot. Five fruits guarantee one random legendary recruit and cost no regular food. The feast can give duplicates. Refresh the species data with the import command above for the current legendary classification.
 
 ## Dungeon rewards
+
+After the final pickup, the results screen shows the clear time, previous best, room times excluding travel, boss, drops and team progress. Combat shows each teammate's damage (excluding overkill), KOs, hits, peak hit, specials, finishers, dodges and remaining HP before healing. DPS uses total expedition time. Loot shows the food breakdown and individual stone rolls. Select a portrait in Recruits to inspect it or manage it in camp. Rewards save before you choose Camp, Replay or Next dungeon.
 
 Rooms advance automatically after loot is collected. HP carries over between fights. Each defeated enemy rolls recruitment and bonus loot independently. Regular enemies have a 2% chance of dropping a Power Stone and bosses have a 10% chance. The final clear still awards one guaranteed stone. Defeat keeps earned loot and recruits, while the expedition remains uncleared.
 
