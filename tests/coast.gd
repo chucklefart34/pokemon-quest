@@ -104,17 +104,6 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
-			if not alternate:
-				var data = PackedByteArray()
-				for part in field.get_children():
-					if not part is MeshInstance3D: continue
-					var tint = part.material_override.albedo_color if part.material_override is StandardMaterial3D else Color.BLACK
-					var dims = part.get_aabb().size*part.scale.abs()
-					for v in [part.position,dims,part.rotation]:
-						for k in range(3):
-							data.append(clampi(roundi(v[k]*34)+128,0,255))
-					data.append_array(PackedByteArray([tint.r8,tint.g8,tint.b8,int(part.has_meta("dot_eye"))]))
-				print("TOY#",number,"#",data.hex_encode())
 			if number in range(1,1026):
 				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
@@ -604,8 +593,33 @@ func check_coast():
 	check_result(replay.captures.size()==before_mix+1 and replay.pantry==[3,1,3,0,3] and replay.pot.is_empty(),"Custom pot charges exactly five fruit")
 	for num in range(1,1026):
 		check_result(replay.model_catalog.has(num),"Custom geometry registered after reload %d" % num)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
+	replay.open_station(5)
+	replay.set_edges(false)
+	replay.save_game()
+	var slot = replay.save_path
+	var before_reset = FileAccess.get_file_as_string(slot)
+	check_result(not replay.reset_account(),"Reset must be opened first")
+	replay.ui.reset_button.pressed.emit()
+	check_result(replay.ui.reset_panel.is_visible_in_tree() and replay.ui.reset_confirm.disabled,"Ask before erasing")
+	replay.ui.reset_code.text = "RESE"
+	replay.ui.confirm_reset()
+	replay.ui.back()
+	check_result(not replay.ui.reset_panel.visible and FileAccess.get_file_as_string(slot)==before_reset,"Cancel and partial confirmation preserve progress")
+	replay.ui.reset_button.pressed.emit()
+	replay.ui.reset_code.text = "RESET"
+	replay.ui.reset_code.text_changed.emit("RESET")
+	check_result(not replay.ui.reset_confirm.disabled,"Explicit confirmation unlocks erase")
+	replay.ui.reset_confirm.pressed.emit()
+	check_result(not FileAccess.file_exists(slot),"Erase only the active test slot")
 	replay.free()
+	var fresh = preload("res://main.gd").new()
+	fresh.save_path = slot
+	root.add_child(fresh)
+	check_result(fresh.book.cleared==0 and fresh.book.selected==1 and fresh.book.fruits==0 and fresh.captures.size()==3,"New campaign after reset")
+	check_result(not fresh.rounded_edges and fresh.team[0].id==1 and fresh.team[1].id==4 and fresh.team[2].id==7,"Reset preserves display preferences and restores starters")
+	check_result(FileAccess.file_exists(slot),"Fresh game saved")
+	fresh.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	await process_frame
 	await process_frame
 	quit(1 if failed else 0)
