@@ -85,9 +85,9 @@ func redraw():
 			caption = ("★ " if rare else "")+"Lv.%d" % p.get("level",1)
 			if p.get("locked",false):
 				caption += "  •"
-		var border = ui.MINT if at==selected else (ui.GOLD if rare else ui.SLATE)
-		tile.add_theme_stylebox_override("normal",ui.box(Color("#28504e") if at==selected else ui.NAVY,9,border))
+		var border = ui.MINT if at==selected else (ui.GOLD if rare else ui.EDGE)
+		tile.add_theme_stylebox_override("normal",ui.card(Color("#fff1c4") if at==selected else Color("#fffaf0"),12,ui.ORANGE if at==selected else border,5 if at==selected else 4))
 		captions[i].text = caption
-		captions[i].add_theme_color_override("font_color",ui.GOLD if rare else ui.CREAM)
+		captions[i].add_theme_color_override("font_color",ui.tone(ui.GOLD) if rare else ui.CREAM)
 		tile.tooltip_text = str(ui.g.dex.get_species(id).get("name","Visitor"))
 		images[i].show_toy(ui.g,id,rare)

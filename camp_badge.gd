@@ -14,8 +14,14 @@ const ART = [
 var kind = 0
 
 func _draw():
-	for y in range(9):
-		for x in range(9):
-			var bit = ART[kind][y][x]
-			if bit!=".":
-				draw_rect(Rect2(x*5,y*5,5,5),Color("#72f0ce") if bit=="a" else Color("#ffda70"))
+	# Outline pass first so each badge reads like a little pixel sticker.
+	for pass_index in range(2):
+		for y in range(9):
+			for x in range(9):
+				var bit = ART[kind][y][x]
+				if bit == ".":
+					continue
+				if pass_index == 0:
+					draw_rect(Rect2(x*5-2,y*5-2,9,9),Color("#6b4a31"))
+				else:
+					draw_rect(Rect2(x*5,y*5,5,5),Color("#5cbf4e") if bit=="a" else Color("#ffad3b"))

@@ -1,14 +1,25 @@
 extends Control
 
-const INK = Color("#073945")
-const NAVY = Color("#105360")
-const SLATE = Color("#187482")
-const CREAM = Color("#f6fff6")
-const MUTED = Color("#bceae1")
-const MINT = Color("#70efd0")
-const GOLD = Color("#ffda70")
-const CORAL = Color("#ff9b7c")
-const SKY = Color("#8de8fb")
+# Quest camp palette: warm paper panels, cocoa ink and chunky candy buttons.
+const INK = Color("#fff5df")     # panel paper
+const NAVY = Color("#f4e1bb")    # inset card / sand
+const SLATE = Color("#fbefd6")   # plain button
+const CREAM = Color("#4b3121")   # main text
+const MUTED = Color("#9a7a5a")   # secondary text
+const MINT = Color("#63c555")
+const GOLD = Color("#ffc93e")
+const CORAL = Color("#ff7a5a")
+const SKY = Color("#58b6ef")
+const ORANGE = Color("#ff962c")
+const EDGE = Color("#e3c48d")
+const LIP = Color("#c99f62")
+const TEXT_TONES = {"63c555ff":"3d9333","ffc93eff":"d0820c","ff7a5aff":"db4d36","58b6efff":"2a85c4","ff962cff":"e06d10"}
+
+static func tone(tint: Color) -> Color:
+	return Color(TEXT_TONES.get(tint.to_html(),tint.to_html()))
+
+static func light(tint: Color) -> bool:
+	return tint.s < 0.42 or (tint.h > 0.1 and tint.h < 0.19)
 var g
 const Portrait = preload("res://toy_sprite.gd")
 const Grid = preload("res://portrait_grid.gd")
@@ -50,15 +61,26 @@ var guide: Label
 var portrait: TextureRect
 var stew_target: Label
 
-func box(color: Color, radius = 12, border = Color.TRANSPARENT, depth = 0) -> StyleBoxFlat:
+func box(color: Color, radius = 14, border = Color.TRANSPARENT, depth = 0) -> StyleBoxFlat:
 	var style = StyleBoxFlat.new()
 	style.bg_color = color
 	style.set_corner_radius_all(radius)
+	style.corner_detail = 10
+	style.anti_aliasing_size = 0.8
 	style.border_color = border
-	style.set_border_width_all(2 if border.a > 0 else 0)
+	style.set_border_width_all(3 if border.a > 0 else 0)
 	style.shadow_size = depth
-	style.shadow_offset = Vector2(0,3)
-	style.shadow_color = Color(0.03,0.08,0.14,0.24)
+	style.shadow_offset = Vector2(0,depth*0.6)
+	style.shadow_color = Color(0.29,0.17,0.07,0.22)
+	return style
+
+# A card with a thicker bottom edge, like a pressed paper cut-out.
+func card(color: Color, radius = 18, edge = EDGE, lip = 6) -> StyleBoxFlat:
+	var style = box(color,radius,edge,0)
+	style.border_width_bottom = lip
+	style.shadow_size = 6
+	style.shadow_offset = Vector2(0,4)
+	style.shadow_color = Color(0.29,0.17,0.07,0.16)
 	return style
 
 func put(parent, item, x, y, w, h):
@@ -69,15 +91,23 @@ func put(parent, item, x, y, w, h):
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return item
 
+func sew(parent,x,y,w,h,radius = 14):
+	var line = put(parent,preload("res://stitch.gd").new(),x,y,w,h)
+	line.radius = radius
+	return line
+
 func plate(parent,x,y,w,h,color = INK):
 	var node = put(parent,Panel.new(),x,y,w,h)
-	node.add_theme_stylebox_override("panel",box(color,14,Color.TRANSPARENT,4))
+	if color == INK:
+		node.add_theme_stylebox_override("panel",card(INK,20,EDGE,6))
+	else:
+		node.add_theme_stylebox_override("panel",card(color,14,color.darkened(0.09),3))
 	return node
 
 func label(parent, value, x,y,w,h, font_size = 16, tint = CREAM, centered = false):
 	var node = put(parent,Label.new(),x,y,w,h)
 	node.add_theme_font_size_override("font_size",font_size)
-	node.add_theme_color_override("font_color",tint)
+	node.add_theme_color_override("font_color",tone(tint))
 	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT
 	node.clip_text = true
@@ -85,27 +115,49 @@ func label(parent, value, x,y,w,h, font_size = 16, tint = CREAM, centered = fals
 	node.text = value
 	return node
 
+# White text with a thick coloured outline, used for titles and over the 3D world.
+func shout(node: Control, outline: Color, size = 7, fill = Color.WHITE):
+	node.add_theme_color_override("font_color",fill)
+	node.add_theme_color_override("font_outline_color",outline)
+	node.add_theme_constant_override("outline_size",size)
+
+func pill(tint: Color, lip: Color, drop: int, radius = 14) -> StyleBoxFlat:
+	var style = box(tint,radius,lip,0)
+	style.set_border_width_all(2)
+	style.border_width_bottom = drop
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 2+(6-drop)
+	style.content_margin_bottom = 2
+	return style
+
 func paint(button, tint):
-	var fg = INK if tint.get_luminance() > 0.38 else CREAM
-	for state in ["normal","pressed","hover","disabled","hover_pressed"]:
-		var shade = tint
-		if state == "hover":
-			shade = tint.lightened(0.11)
-		elif state in ["pressed","hover_pressed"]:
-			shade = tint.darkened(0.12)
-		elif state == "disabled":
-			shade = NAVY
-		button.add_theme_stylebox_override(state,box(shade,12,shade.lightened(0.13),4))
-		button.add_theme_color_override("font_"+state+"_color",MUTED if state == "disabled" else fg)
-	button.add_theme_color_override("font_color",fg)
-	button.add_theme_color_override("font_focus_color",fg)
+	var soft = light(tint)
+	var lip = LIP if tint.s < 0.42 else tint.darkened(0.3)
+	var fg = CREAM if soft else Color.WHITE
+	var line = Color.TRANSPARENT if soft else tint.darkened(0.42)
+	var looks = {
+		"normal":pill(tint,lip,6),
+		"hover":pill(tint.lightened(0.1),lip,6),
+		"pressed":pill(tint.darkened(0.06),lip,2),
+		"hover_pressed":pill(tint.darkened(0.06),lip,2),
+		"disabled":pill(Color("#efe4cf"),Color("#dccba9"),4),
+		"focus":StyleBoxEmpty.new()
+	}
+	for state in looks:
+		button.add_theme_stylebox_override(state,looks[state])
+	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,fg)
+	button.add_theme_color_override("font_disabled_color",Color("#ad9574"))
+	button.add_theme_color_override("font_outline_color",line)
+	button.add_theme_constant_override("outline_size",0 if soft else 6)
 
 func action(parent,value,x,y,w,h,fn,tint = SLATE):
 	var button = put(parent,Button.new(),x,y,w,h)
 	button.focus_mode = Control.FOCUS_NONE
 	button.clip_text = true
 	button.text = value
-	button.add_theme_font_size_override("font_size",16)
+	button.add_theme_font_size_override("font_size",17)
 	paint(button,tint)
 	if fn.is_valid():
 		button.pressed.connect(g.play_sound.bind("tap"))
@@ -116,54 +168,153 @@ func meter(parent,x,y,w,h,tint):
 	var bar = ProgressBar.new()
 	bar.show_percentage = false
 	put(parent,bar,x,y,w,h)
-	bar.add_theme_stylebox_override("background",box(Color("#0c1d30"),5))
-	bar.add_theme_stylebox_override("fill",box(tint,5))
+	var back = box(Color("#6b4a31"),h)
+	back.set_border_width_all(2)
+	back.border_color = Color("#6b4a31")
+	bar.add_theme_stylebox_override("background",back)
+	var fill = box(tint,h)
+	fill.border_width_top = 0
+	bar.add_theme_stylebox_override("fill",fill)
 	return bar
 
 func options(parent,x,y,w,items):
 	var field = OptionButton.new()
 	field.fit_to_longest_item = false
-	put(parent,field,x,y,w,38)
+	put(parent,field,x,y,w,42)
 	field.clip_text = true
 	paint(field,SLATE)
 	field.add_theme_constant_override("h_separation",9)
+	field.add_theme_icon_override("arrow",glyph("arrow"))
 	for item in items:
 		field.add_item(item)
 	return field
+
+# Small hand-drawn controls, rendered once at 3x and scaled down for smooth edges.
+var glyph_cache = {}
+func glyph(kind: String) -> Texture2D:
+	if glyph_cache.has(kind):
+		return glyph_cache[kind]
+	var dims = {"arrow":Vector2i(18,12),"box_on":Vector2i(26,26),"box_off":Vector2i(26,26),"switch_on":Vector2i(46,26),"switch_off":Vector2i(46,26),"knob":Vector2i(24,24)}[kind]
+	var k = 3
+	var img = Image.create(dims.x*k,dims.y*k,false,Image.FORMAT_RGBA8)
+	img.fill(Color(0,0,0,0))
+	var w = dims.x*k
+	var h = dims.y*k
+	var blob = func(cx,cy,r,c):
+		for py in range(maxi(0,cy-r),mini(h,cy+r+1)):
+			for px in range(maxi(0,cx-r),mini(w,cx+r+1)):
+				if (px-cx)*(px-cx)+(py-cy)*(py-cy) <= r*r:
+					img.set_pixel(px,py,c)
+	var rounded = func(x0,y0,x1,y1,r,c):
+		for py in range(y0,y1):
+			for px in range(x0,x1):
+				var dx = maxi(0,maxi(x0+r-px,px-(x1-1-r)))
+				var dy = maxi(0,maxi(y0+r-py,py-(y1-1-r)))
+				if dx*dx+dy*dy <= r*r:
+					img.set_pixel(px,py,c)
+	match kind:
+		"arrow":
+			for py in range(h):
+				var half = int((h-py)*0.75)
+				for px in range(w/2-half,w/2+half):
+					if px >= 0 and px < w and py < h-6:
+						img.set_pixel(px,py+6,CREAM)
+		"box_on","box_off":
+			var on = kind == "box_on"
+			rounded.call(0,0,w,h,21,LIP if not on else MINT.darkened(0.3))
+			rounded.call(6,6,w-6,h-6,16,Color("#fffaf0") if not on else MINT)
+			if on:
+				for t in range(40):
+					var f = t/40.0
+					var px = int(lerpf(18,32,f)) if t < 15 else int(lerpf(32,60,(t-15)/25.0))
+					var py = int(lerpf(40,54,f*40.0/15.0)) if t < 15 else int(lerpf(54,22,(t-15)/25.0))
+					blob.call(px,py,5,Color.WHITE)
+		"switch_on","switch_off":
+			var on = kind == "switch_on"
+			rounded.call(0,0,w,h,h/2,LIP if not on else MINT.darkened(0.3))
+			rounded.call(5,5,w-5,h-5,h/2-5,Color("#efdcb6") if not on else MINT)
+			blob.call(w-h/2 if on else h/2,h/2,h/2-10,Color.WHITE)
+		"knob":
+			blob.call(w/2,h/2,w/2-1,ORANGE.darkened(0.3))
+			blob.call(w/2,h/2-2,w/2-6,Color.WHITE)
+	img.resize(dims.x,dims.y,Image.INTERPOLATE_LANCZOS)
+	glyph_cache[kind] = ImageTexture.create_from_image(img)
+	return glyph_cache[kind]
 
 func mount(game):
 	g = game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Theme.new()
-	ui_font = preload("res://tide_font.gd").make()
+	ui_font = load("res://fonts/Fredoka-SemiBold.ttf")
+	title_font = load("res://fonts/Fredoka-Bold.ttf")
 	theme.default_font = ui_font
-	theme.default_font_size = 16
-	theme.set_color("font_color","CheckBox",CREAM)
-	theme.set_color("font_color","PopupMenu",CREAM)
-	theme.set_stylebox("panel","PopupMenu",box(INK,12,SLATE))
-	theme.set_stylebox("hover","PopupMenu",box(SLATE,7))
-	theme.set_color("font_color","Label",CREAM)
-	theme.set_color("font_color","CheckButton",CREAM)
-	theme.set_color("font_color","LineEdit",CREAM)
+	theme.default_font_size = 17
+	for kind in ["Label","CheckBox","CheckButton","PopupMenu","TooltipLabel","LineEdit","Button","OptionButton"]:
+		theme.set_color("font_color",kind,CREAM)
+	for kind in ["CheckBox","CheckButton"]:
+		for state in ["font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+			theme.set_color(state,kind,CREAM)
+		theme.set_stylebox("focus",kind,StyleBoxEmpty.new())
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			theme.set_stylebox(state,kind,box(Color(1,1,1,0),12))
+	theme.set_icon("checked","CheckBox",glyph("box_on"))
+	theme.set_icon("unchecked","CheckBox",glyph("box_off"))
+	theme.set_icon("checked","CheckButton",glyph("switch_on"))
+	theme.set_icon("unchecked","CheckButton",glyph("switch_off"))
+	theme.set_stylebox("panel","PopupMenu",card(INK,14,EDGE,4))
+	theme.set_stylebox("hover","PopupMenu",box(GOLD,10))
+	theme.set_color("font_hover_color","PopupMenu",CREAM)
+	theme.set_constant("v_separation","PopupMenu",10)
+	theme.set_stylebox("panel","TooltipPanel",card(INK,10,EDGE,3))
 	theme.set_color("font_placeholder_color","LineEdit",MUTED)
-	var input = box(SLATE,10)
-	input.content_margin_left = 12
+	theme.set_color("caret_color","LineEdit",ORANGE)
+	theme.set_color("selection_color","LineEdit",Color("#ffd98a"))
+	var input = box(Color("#fffbf2"),12,EDGE)
+	input.content_margin_left = 14
+	input.border_width_bottom = 4
 	theme.set_stylebox("normal","LineEdit",input)
+	var typing = input.duplicate()
+	typing.border_color = ORANGE
+	theme.set_stylebox("focus","LineEdit",typing)
+	var track = box(Color("#e6cd9d"),6)
+	track.content_margin_top = 5
+	track.content_margin_bottom = 5
+	theme.set_stylebox("slider","HSlider",track)
+	theme.set_stylebox("grabber_area","HSlider",box(ORANGE,6))
+	theme.set_stylebox("grabber_area_highlight","HSlider",box(ORANGE.lightened(0.1),6))
+	theme.set_icon("grabber","HSlider",glyph("knob"))
+	theme.set_icon("grabber_highlight","HSlider",glyph("knob"))
 	build_header()
 	build_dock()
 	build_editor()
 	build_box()
 	add_child(g.gallery)
+	style_gallery()
 	put(self,report,0,0,1152,720)
 	report.mount(self)
+
+func style_gallery():
+	var gallery = g.gallery
+	gallery.color = Color("#f9e7c2")
+	gallery.title.add_theme_font_override("font",title_font)
+	shout(gallery.title,ORANGE.darkened(0.45),9)
+	gallery.title.add_theme_font_size_override("font_size",32)
+	gallery.help.add_theme_color_override("font_color",MUTED)
+	for item in gallery.find_children("*","Button",true,false):
+		item.add_theme_font_size_override("font_size",17)
+		item.custom_minimum_size.y = 46
+		paint(item,ORANGE if item.text == "Close" else (NAVY if gallery.region_buttons.values().has(item) else SLATE))
 
 func build_header():
 	put(self,top,0,0,1152,720)
 	plate(top,18,16,474,76)
+	sew(top,25,22,460,60,13)
 	context = label(top,"",36,23,420,21,13,MINT)
 	put(top,g.stage_label,36,44,450,36)
-	g.stage_label.add_theme_font_size_override("font_size",21)
+	g.stage_label.add_theme_font_size_override("font_size",23)
+	g.stage_label.add_theme_font_override("font",title_font)
+	g.stage_label.add_theme_color_override("font_color",CREAM)
 	g.stage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	room_info = label(top,"",36,44,322,35,19)
 	for i in range(3):
@@ -188,20 +339,19 @@ func build_header():
 	g.dash_hint.hide()
 	put(top,g.boss_meter,388,102,376,30)
 	g.boss_meter.show_percentage = false
-	g.boss_meter.add_theme_stylebox_override("background",box(INK,10))
-	g.boss_meter.add_theme_stylebox_override("fill",box(Color("#c64a47"),10))
+	g.boss_meter.add_theme_stylebox_override("background",box(Color("#6b4a31"),15,Color("#fff5df")))
+	g.boss_meter.add_theme_stylebox_override("fill",box(Color("#e5523f"),15,Color("#fff5df")))
 	put(g.boss_meter,g.boss_caption,0,0,376,30)
 	g.boss_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.boss_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	g.boss_caption.add_theme_color_override("font_outline_color",INK)
-	g.boss_caption.add_theme_constant_override("outline_size",4)
+	shout(g.boss_caption,Color("#6b2a1f"),6)
 	g.boss_meter.hide()
 	put(top,g.reward_feed,782,93,346,20)
 	g.reward_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func build_dock():
 	put(self,dock,0,0,1152,720)
-	var banner = plate(dock,18,562,1116,37,Color("#06404ce8"))
+	var banner = plate(dock,18,560,1116,40)
 	banner.name = "Banner"
 	g.status = label(dock,"",32,562,1088,37,16,CREAM,true)
 	for i in range(3):
@@ -221,10 +371,12 @@ func build_dock():
 	action(home,"My team",98,0,177,42,g.open_station.bind(6),MINT)
 	action(home,"Build",0,51,131,44,g.build_key.bind(KEY_B))
 	action(home,"Gallery",139,51,136,44,g.open_gallery)
-	action(home,"Expedition   ›",284,0,238,57,g.start_wave,GOLD)
+	var go = action(home,"Expedition  ›",284,0,238,57,g.start_wave,ORANGE)
+	go.add_theme_font_override("font",title_font)
+	go.add_theme_font_size_override("font_size",24)
 	summary = label(home,"",284,60,238,32,14,CREAM,true)
 	summary.add_theme_color_override("font_outline_color",INK)
-	summary.add_theme_constant_override("outline_size",5)
+	summary.add_theme_constant_override("outline_size",7)
 	put(dock,fight,612,609,522,95)
 	switch_type = action(fight,"",210,-584,310,57,g.swap_attack,MINT)
 	switch_type.tooltip_text = "Tap or press R to change basic attack type. Specials stay the same."
@@ -247,8 +399,7 @@ func change_stage(step):
 func build_editor():
 	put(self,construction,0,0,1152,720)
 	guide = label(construction,"",18,521,1116,38,17,GOLD,true)
-	guide.add_theme_color_override("font_outline_color",INK)
-	guide.add_theme_constant_override("outline_size",5)
+	shout(guide,Color("#9a5a12"),8)
 	plate(construction,18,565,1116,139)
 	put(construction,g.build_help,30,574,1092,56)
 	g.build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -269,6 +420,7 @@ var compact = false
 var motion = true
 var numbers = true
 var ui_font
+var title_font
 var directory = 7
 var tools_page
 var help_text = [
@@ -441,13 +593,20 @@ func build_settings(page):
 
 func build_box():
 	put(self,overlay,0,0,1152,720)
-	overlay.color = Color("#032f39cc")
+	overlay.color = Color("#3a22108c")
 	g.collection_panel = put(overlay,PanelContainer.new(),76,54,1000,612)
-	g.collection_panel.add_theme_stylebox_override("panel",box(INK,22,SLATE,8))
+	g.collection_panel.add_theme_stylebox_override("panel",card(INK,28,EDGE,9))
 	var body = Control.new()
 	g.collection_panel.add_child(body)
+	sew(body,8,8,978,584,22)
 	back_key = action(body,"‹ Menu",29,23,136,48,back,MINT)
-	heading = label(body,"",184,15,626,64,32,CREAM,true)
+	var ribbon = put(body,Panel.new(),300,4,394,70)
+	ribbon.add_theme_stylebox_override("panel",pill(ORANGE,ORANGE.darkened(0.3),7,20))
+	ribbon.pivot_offset = Vector2(197,35)
+	ribbon.rotation_degrees = -1.6
+	heading = label(ribbon,"",0,0,394,62,34,CREAM,true)
+	heading.add_theme_font_override("font",title_font)
+	shout(heading,ORANGE.darkened(0.45),9)
 	action(body,"Close  ×",835,23,133,48,g.toggle_collection)
 	roster_note = label(body,"",35,84,925,32,17,MINT,true)
 	party_panel = put(body,Control.new(),23,126,320,369)
@@ -753,7 +912,7 @@ func redraw():
 		room_info.text = "%s   •   %d foes" % [g.biome_names[g.biome],g.enemies.size()]
 	for i in range(3):
 		step_marks[i].visible = g.active
-		step_marks[i].color = MINT if i < g.room-1 else (GOLD if i == g.room-1 else SLATE)
+		step_marks[i].color = MINT if i < g.room-1 else (ORANGE if i == g.room-1 else EDGE)
 		if building:
 			paint(build_buttons[i],MINT if i == g.plots.selected else SLATE)
 	var counts = [str(g.food),str(g.stones),str(g.book.fruits),"%d / 1025" % g.roster.size()]
@@ -765,11 +924,13 @@ func redraw():
 		var species = str(g.dex.get_species(member.id).get("name","Visitor"))
 		var card = g.team_cards[i]
 		card_names[i].text = ("★ " if member.shiny else "") + species
-		card_names[i].add_theme_color_override("font_color",GOLD if member.shiny else CREAM)
+		card_names[i].add_theme_color_override("font_color",tone(GOLD) if member.shiny else CREAM)
 		card_info[i].text = "Lv.%d   •   %s" % [member.level,("%d / %d HP" % [member.hp,member.max_hp]) if g.active else g.Training.progress(member)]
 		bars[i].max_value = member.max_hp
 		bars[i].value = member.hp
-		card.add_theme_stylebox_override("normal",box(NAVY,12,MINT if i == g.controlled else SLATE,3))
+		var lead = i == g.controlled and g.active
+		card.add_theme_stylebox_override("normal",card(Color("#fffaf0") if lead else INK,16,MINT if lead else EDGE,6))
+		card.add_theme_stylebox_override("hover",card(Color("#fffcf5"),16,MINT if lead else LIP,6))
 		card.modulate = Color.WHITE if member.hp > 0 or not g.active else Color("#98a5ac")
 		card.tooltip_text = "%s   •   %d HP   •   %d attack" % [species,member.hp,member.attack]
 		card_icons[i].show_toy(g,member.id,member.shiny)
@@ -842,7 +1003,7 @@ func refresh_moves():
 		var incoming = danger.zone.element if danger.zone.element!="" else g.enemy_type(danger)
 		var multiplier = g.type_multiplier(incoming,p.id)
 		g.status.text = "%s   •   %s %s   •   %.1fs" % ["Dodge" if multiplier>0 else "Safe", incoming.capitalize(),g.factor_text(multiplier),danger.windup]
-		g.status.add_theme_color_override("font_color",CORAL if multiplier>0 else MINT)
+		g.status.add_theme_color_override("font_color",tone(CORAL) if multiplier>0 else tone(MINT))
 	elif nearest!=null:
 		var species = g.dex.get_species(nearest.id)
 		var types = PackedStringArray()

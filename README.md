@@ -96,3 +96,7 @@ The Windows prototype workflow exports an embedded executable. Branch builds pro
 ## iOS (unsigned IPA)
 
 The **iOS unsigned IPA** workflow runs on every push to `alpha-02-coast` (or manually from the Actions tab). It exports the Godot Xcode project with the `iOS` preset, builds it with `xcodebuild` with code signing disabled, and uploads `QuestUltimate-unsigned.ipa` as a workflow artifact. Sign it yourself (e.g. AltStore, Sideloadly or your own certificate) before installing on a device.
+
+## Interface
+
+The camp UI uses warm paper panels, candy-coloured buttons with a pressable lip, pixel sticker icons and the rounded [Fredoka](https://fonts.google.com/specimen/Fredoka) typeface (SIL Open Font License, see `fonts/Fredoka-OFL.txt`). `tools/build_font.py` cuts the static weights and adds the ★ → ← ◆ ✓ symbols the game uses.

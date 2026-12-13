@@ -526,10 +526,12 @@ func create_camp():
 				for i in range(3):
 					cube(station,Vector3(0,0.04,i*0.53),Vector3(1.56,0.09,0.45),Color("#c68751"))
 		var label = Label3D.new()
-		label.font = ui.ui_font
+		label.font = ui.title_font
+		label.outline_modulate = Color("#4b3121")
+		label.outline_size = 14
 		label.text = entry[0]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.font_size = 42
+		label.font_size = 64
 		station.add_child(label)
 		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
 		stations.append({"node":station,"name":entry[0],"label":label})
@@ -702,7 +704,7 @@ func reward_line(message: String, tint: Color):
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_font_size_override("font_size",18)
 	line.add_theme_color_override("font_color",tint)
-	line.add_theme_color_override("font_outline_color",Color("#172e44"))
+	line.add_theme_color_override("font_outline_color",Color("#4b3121"))
 	line.add_theme_constant_override("outline_size",6)
 	reward_feed.add_child(line)
 	var fade = line.create_tween()
@@ -2260,10 +2262,11 @@ func spawn_room():
 		n.look_at(team[controlled].node.position,Vector3.UP)
 		if n.get_meta("model_source","") == "Placeholder" and not boss:
 			var tag = Label3D.new()
-			tag.font = ui.ui_font
+			tag.font = ui.title_font
 			tag.text = str(dex.get_species(id).get("name","Visitor"))
-			tag.font_size = 29
-			tag.outline_size = 6
+			tag.font_size = 40
+			tag.outline_size = 8
+			tag.outline_modulate = Color("#4b3121")
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.position.y = 1.85
 			n.add_child(tag)
@@ -2332,7 +2335,8 @@ func damage_popup(pos: Vector3, amount: float, factor=1.0, incoming=false):
 	if not ui.numbers:
 		return
 	var label = Label3D.new()
-	label.font = ui.ui_font
+	label.font = ui.title_font
+	label.outline_modulate = Color("#4b3121")
 	label.text = ("−" if incoming else "")+str(maxi(1,roundi(amount))) if amount>0 else "Immune"
 	if factor!=1.0 and amount>0:
 		label.text += "  "+factor_text(factor)
@@ -2340,7 +2344,7 @@ func damage_popup(pos: Vector3, amount: float, factor=1.0, incoming=false):
 	if factor<1 and not incoming:
 		label.modulate = Color("#9ddefa")
 	label.font_size = 48 if factor>1 else 39
-	label.outline_size = 8
+	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
 	label.position = pos + Vector3(0,2.0 if not incoming else 2.58,0)

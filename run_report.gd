@@ -31,7 +31,7 @@ var recruit_view
 func mount(owner_ui):
 	ui = owner_ui
 	g = ui.g
-	color = Color("#0b1022ed")
+	color = Color("#3a2210a6")
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	hide()
 	begin()
