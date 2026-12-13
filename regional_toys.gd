@@ -468,7 +468,14 @@ func build_region(game,parent,id,shiny):
 	body(entry[2])
 	for i in range(3,entry.size()):
 		detail(entry[i])
-	if id == 282:
+	refine_region(id)
+	if id == 279:
+		eyes(y+0.265,z,0.24,0,0.112)
+	elif id in [449,450]:
+		eyes(y+0.206,z,0.26,0,0.108)
+	elif id == 544:
+		eyes(y+0.045,-0.785,0.204,0,0.105)
+	elif id == 282:
 		eyes(y+0.03,z-0.015,0.19,0,0.104)
 	elif id == 376:
 		eyes(y+0.01,z,0.47)
@@ -476,6 +483,66 @@ func build_region(game,parent,id,shiny):
 		g.dot_eye(n,Vector3(0,y,z-0.02),0.17)
 	elif id not in [344,355,356,374,377,378,379,415,442,462,477,486,524,584,599,600,601,634,635]:
 		eyes(y+0.06,z,width*0.5,0,clampf(width*0.26,0.088,0.144))
+
+func refine_region(id):
+	match id:
+		266,268:
+			for j in range(-1,2):
+				pair(0.49,y+0.31*j,0,0.43,0.09,0.1,pale,j*0.58)
+			b(0,y-0.27,-0.47,0.88,0.12,0.12,pale,-0.24)
+		279:
+			b(0,y+0.51,0.04,0.59,0.23,0.62,BLUE)
+			pair(0.64,0.67,0.14,0.21,0.53,0.77,c,0.29)
+			pair(0.14,y+0.097,z-0.61,0.062,0.023,0.091,FUR)
+		287:
+			pair(0.43,0.21,-0.79,0.26,0.22,0.32,dark)
+			b(0,y-0.14,z-0.02,0.29,0.14,0.13,FUR)
+		320,321:
+			b(0,0.54,0.02,width*2.02,0.31,1.32 if id==320 else 2.41,IVORY)
+			for j in range(-2,3):
+				b(j*0.19,0.54,z-0.016,0.022,0.26,0.024,STEEL)
+			if id==321:
+				b(0,1.36,0.83,0.17,0.34,0.34,c,0,0.49)
+				pair(0.32,0.91,1.55,0.79,0.14,0.39,c,0.27)
+		343:
+			b(0,1.99,0,0.36,0.41,0.36,c,0.7)
+			limbs(0.39,1.27,0,0.61,-0.1,0,0.18,c)
+			pair(0.84,1.21,0,0.11,0.21,0.21,RED)
+			bead(0,0.43,0,0.31,c)
+		345,346:
+			for j in range(-2,3):
+				b(j*0.23,1.91-abs(j)*0.067,0,0.17,0.63,0.21,PINK,-j*0.51)
+			if id==346:
+				pair(0.43,0.61,0.21,0.47,0.89,0.59,c,0.36)
+				pair(0.43,0.27,0.09,0.39,0.12,0.51,GOLD)
+		351:
+			pair(0.39,0.81,0.05,0.61,0.53,0.72,pale)
+			bead(0,1.91,0,0.34,c)
+			bead(0.13,2.14,0,0.21,c)
+		361:
+			b(0,y+0.54,0,0.67,0.29,0.76,c)
+			b(0,y+0.76,0,0.34,0.19,0.42,c)
+			pair(0.51,0.69,0,0.29,1.09,0.91,c,0.31)
+			for j in range(-2,3):
+				bead(0.11*j,y-0.16,z-0.04,0.093,IVORY)
+		376:
+			pair(0.87,0.42,-0.67,0.51,0.44,0.53,dark)
+			for j in range(3):
+				pair(0.72+j*0.15,0.22,-0.96,0.12,0.29,0.32,STEEL,0,0.36)
+		393,396:
+			pair(0.37,0.41,0,0.16,0.42,0.47,c,0.29)
+			pair(0.14,y+0.08,z,0.28,0.31,0.055,SNOW)
+			b(0,y+0.23,z,0.13,0.17,0.08,c)
+		449,450:
+			pair(0.29,y+0.34,-0.71,0.21,0.24,0.23,dark)
+			pair(0.21,y-0.03,z-0.32,0.11,0.07,0.06,BLACK)
+		544:
+			b(0,y,-0.734,0.56,0.26,0.11,RED)
+		574,575,576:
+			pair(0.11,y-0.14,z-0.02,0.13,0.059,0.06,IVORY,0.32)
+			pair(0.17,y+0.39,0,0.32,0.24,0.22,IVORY,0.43)
+		577,578,579:
+			b(0,y-0.11,z-0.034,0.21,0.074,0.083,PINK)
 
 func body(kind):
 	match kind:
@@ -861,8 +928,8 @@ func detail(key):
 		"bluebars":
 			pair(1.21,0.91,0,0.23,0.14,0.57,BLUE,0.12)
 		"pouchbeak":
-			b(0,y-0.13,z-0.39,0.91,0.59,1.02,GOLD)
-			b(0,y,z-0.91,0.9,0.04,0.03,FUR)
+			b(0,y-0.174,z-0.31,0.91,0.54,0.87,GOLD)
+			b(0,y-0.033,z-0.75,0.89,0.035,0.03,FUR)
 		"bluewings":
 			pair(0.64,0.59,0.08,0.28,0.64,0.49,BLUE,0.36)
 		"bowl","bob":
@@ -889,7 +956,7 @@ func detail(key):
 			pair(0.76,y-0.31,0.22,0.69,0.69,0.06,c,0.78)
 		"spots","sandspots","dorsalspots","backstuds":
 			for i in range(3):
-				pair(0.34,1.01 if key!="dorsalspots" else 1.32,-0.21+i*0.31,0.17,0.17,0.16,pale if key=="dorsalspots" else dark)
+				pair(0.34,0.706 if species_id==449 else (1.01 if key!="dorsalspots" else 1.32),-0.21+i*0.31,0.17,0.17,0.16,pale if key=="dorsalspots" else dark)
 		"mushroom":
 			b(0,y+0.39,z+0.37,1.39,0.21,1.07,foliage)
 			b(0,y+0.57,z+0.37,0.89,0.27,0.79,foliage)
@@ -898,7 +965,7 @@ func detail(key):
 			tail(0.71,foliage)
 			bead(0,1.09,1.33,0.42,foliage)
 		"blades","sickles":
-			pair(0.63,y*0.57,-0.42,0.15,0.23,0.99,IVORY,0,-0.57)
+			pair(0.466 if species_id==287 else 0.63,y*0.57,-0.42,0.15,0.23,0.99,IVORY,0,-0.57)
 		"redcrest","crest1","feather":
 			plume(0,y+0.39,z+0.41,GOLD if key!="redcrest" else RED)
 		"pig":
@@ -1297,7 +1364,7 @@ func detail(key):
 				bead(0.54+0.41*sin(j*0.6),0.47+j*0.27,0.52,0.58,c)
 				bead(0.54+0.41*sin(j*0.6),0.47+j*0.27,0.22,0.19,BLUE)
 		"float","lifering":
-			collar(y-0.36,z+0.31,0.59,GOLD)
+			collar(y-0.36,0,0.47,GOLD)
 			if key=="lifering":
 				pair(0.43,0.91,0.13,0.26,1.13,0.36,GOLD)
 		"laketails":
@@ -1334,7 +1401,7 @@ func detail(key):
 			b(-0.31,y+0.67,0,0.26,0.94,0.26,c,0.31)
 			b(0.46,y+0.41,0,0.67,0.28,0.27,c,-0.39)
 		"wool":
-			pair(0.29,0.31,0,0.42,0.36,0.49,IVORY)
+			pair(0.29,0.77,0,0.49,0.49,0.59,IVORY)
 			pair(0.49,y+0.81,0,0.37,0.42,0.36,IVORY)
 		"rubies":
 			for i in range(-1,2):
@@ -1447,6 +1514,7 @@ func detail(key):
 		"leafears","iceears":
 			pair(0.41,y+0.56,z+0.44,0.27,0.83,0.19,foliage if key=="leafears" else TEAL,-0.62)
 		"leaftail","icetail":
+			stalk(0,0.61,0.27,0,0.02,0.57,0.11,dark)
 			b(0,0.99,1.01,0.43,1.13,0.19,foliage if key=="leaftail" else BLUE,0,0.51)
 		"diamondhat":
 			b(0,y+0.31,z-0.03,0.41,0.41,0.07,TEAL,0.78)
@@ -1791,7 +1859,13 @@ func detail(key):
 		"bigcog":
 			cog(0.41,1.21,0.24,0.78,dark)
 		"spikering":
-			collar(0.49,0,0.91,STEEL)
+			for j in range(20):
+				var a = j*TAU/20
+				b(0.91*sin(a),0.49,0.91*cos(a),0.34,0.14,0.17,STEEL).rotation.y = a
+				if j%4==0:
+					bead(0.91*sin(a),0.64,0.91*cos(a),0.19,dark)
+			stalk(0,0.49,0,0,0.44,0,0.18,dark)
+			b(0,0.49,0,1.81,0.11,0.11,STEEL)
 			b(0,0.53,0,0.39,0.39,0.39,RED)
 		"sucker":
 			ring(0,y-0.13,z-0.09,0.21,RED)
