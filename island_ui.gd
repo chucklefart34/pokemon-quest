@@ -210,7 +210,8 @@ func build_dock():
 		bars.append(meter(card,12,68,165,10,MINT))
 	put(dock,camp_tools,18,110,148,172)
 	action(camp_tools,"Menu",0,0,146,52,g.open_station.bind(7),MINT)
-	action(camp_tools,"Settings",0,64,146,48,g.open_station.bind(5))
+	action(camp_tools,"Dungeons",0,62,146,48,g.open_station.bind(9))
+	action(camp_tools,"Settings",0,120,146,48,g.open_station.bind(5))
 	put(dock,home,612,609,522,95)
 	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
 	following = action(home,"›",48,0,42,42,change_stage.bind(1))
@@ -256,6 +257,7 @@ func build_editor():
 
 var heading: Label
 var party_panel
+var team_options
 var back_key
 var code_box: LineEdit
 var compact = false
@@ -266,16 +268,52 @@ var directory = 7
 var tools_page
 var help_text = [
 	"Choose a teammate on the left, then tap a recruit.",
-	"Search for a species or choose a suggested evolution.",
+	"Search by name or number to set a stew target.",
 	"Choose a dish and the regions it can attract.",
 	"Tap a teammate to see their available slots.",
 	"Tap five fruits, then cook. Tap a fruit in the pot to remove it.",
 	"Settings apply immediately.",
 	"Select a teammate to change their move style.",
 	"Choose a destination.",
-	"Choose an evolution to see its level requirement."
+	"Choose an evolution to see its level requirement.",
+	"Choose an unlocked dungeon, then start your expedition."
 ]
-const TITLES = ["Recruits","Species","Kitchen","Training stones","Mix fruit","Settings","My team","Camp menu","Evolution"]
+const TITLES = ["Recruits","Species","Kitchen","Training stones","Mix fruit","Settings","My team","Camp menu","Evolution","Dungeons"]
+
+var region_view = 1
+
+func map_region(step):
+	region_view = clampi(region_view+step,1,g.book.unlocked_generation())
+	draw_map()
+
+func draw_map():
+	var page = pages[9]
+	for child in page.get_children():
+		page.remove_child(child)
+		child.queue_free()
+	action(page,"‹",0,0,74,44,map_region.bind(-1)).disabled = region_view==1
+	action(page,"›",522,0,74,44,map_region.bind(1)).disabled = region_view>=g.book.unlocked_generation()
+	var region = ["Kanto","Johto","Hoenn","Sinnoh","Unova","Kalos","Alola","Galar","Paldea"][region_view-1]
+	label(page,region+"   /   Gen "+str(region_view),80,0,436,44,23,MINT,true)
+	for i in range(25):
+		var stage = (region_view-1)*25+i+1
+		var title = ("★ " if stage==g.book.selected else "")+str(i+1)
+		var tint = GOLD if stage==g.book.selected else (MINT if stage<=g.book.cleared else SLATE)
+		var tile = action(page,title,i%5*120,55+floori(i/5.0)*53,112,46,pick_stage.bind(stage),tint)
+		tile.disabled = stage>g.book.limit()
+		if g.book.best.has(str(stage)):
+			tile.tooltip_text = "Best   %.2fs" % g.book.best[str(stage)]
+	if g.book.limit()==g.book.RAID:
+		action(page,"Legendary Raid",0,326,596,46,pick_stage.bind(g.book.RAID),GOLD)
+	else:
+		label(page,"Cleared   %d / 25" % clampi(g.book.cleared-(region_view-1)*25,0,25),0,325,596,46,18,CREAM,true)
+
+func pick_stage(stage):
+	g.book.selected = stage
+	g.toggle_collection()
+	g.notice = g.book.stage_name(stage)+"   •   Ready to explore"
+	g.save_game()
+	g.refresh()
 
 func back():
 	if choice==directory:
@@ -372,7 +410,7 @@ func build_box():
 		slots.append(key)
 		slot_icons.append(put(key,Portrait.new(),4,2,83,81))
 	detail = label(party_panel,"",14,158,292,118,16,CREAM,true)
-	action(party_panel,"Team options",20,293,280,49,switch_page.bind(6),MINT)
+	team_options = action(party_panel,"Team options",20,293,280,49,switch_page.bind(6),MINT)
 	for i in range(TITLES.size()):
 		pages.append(put(body,Control.new(),365 if i in [0,1,3,6,8] else 200,126,596,375))
 	var team_page = pages[6]
@@ -391,8 +429,11 @@ func build_box():
 	for i in range(8):
 		var dest = [6,0,8,3,2,4,1,5][i]
 		var tile = action(hub,"",i%2*448,floori(i/2.0)*92,430,79,switch_page.bind(dest),NAVY)
-		label(tile,TITLES[dest],24,8,359,33,21,MINT)
-		label(tile,["Moves and healing","Browse your collection","Grow a teammate","Customize stats","Cook a recipe","Make your own dish","Browse and target stew","Audio and display"][i],24,44,373,24,15,MUTED)
+		var badge = put(tile,preload("res://camp_badge.gd").new(),18,18,45,45)
+		badge.kind = i
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label(tile,TITLES[dest],82,8,284,33,21,MINT)
+		label(tile,["Moves and healing","Browse your collection","Grow a teammate","Customize stats","Cook a recipe","Make your own dish","Browse and target stew","Audio and display"][i],82,44,299,24,15,MUTED)
 		label(tile,"›",375,8,44,59,33,GOLD,true)
 	var recruits = pages[0]
 	g.sort_picker = options(recruits,0,0,272,["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"])
@@ -531,9 +572,12 @@ func switch_page(index):
 	back_key.visible = index!=directory
 	party_panel.visible = index in [0,1,3,6,8] and (index!=1 or g.sandbox_mode)
 	pages[1].position.x = 365 if g.sandbox_mode else 200
-	party_panel.get_child(party_panel.get_child_count()-1).visible = index!=6
+	team_options.visible = index!=6
 	for i in range(pages.size()):
 		pages[i].visible = i==index
+	if index==9:
+		region_view = g.book.generation(g.book.selected)
+		draw_map()
 	if g.collection_open:
 		g.refresh()
 		update_target()
@@ -685,7 +729,7 @@ func redraw():
 	g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
 	if g.collection_open:
 		sync_slot()
-		roster_note.text = ["%d recruits   •   %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food   •   %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths"][choice]
+		roster_note.text = ["%d recruits   •   %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food   •   %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Gold marks the selected dungeon"][choice]
 		menu_note.text = g.notice if not g.notice.is_empty() else help_text[choice]
 		menu_note.tooltip_text = menu_note.text
 
