@@ -284,7 +284,37 @@ func check_coast():
 	check_result(second.enemies.size() == 4,"First encounter")
 	for foe in second.enemies:
 		check_result(int(second.dex.get_species(foe.id).generation) == 1 and not second.restricted_species(second.dex.get_species(foe.id)),"Generation one encounters")
+	check_result(second.type_multiplier("water",4)==2.0 and second.type_multiplier("fire",7)==0.5,"Weakness and resistance")
+	check_result(second.type_multiplier("ice",149)==4.0 and second.type_multiplier("grass",6)==0.25,"Double weakness and double resistance")
+	check_result(second.type_multiplier("electric",260)==0.0 and second.type_multiplier("fire",130)==0.5,"Dual-type immunity and resistance")
+	check_result(second.type_multiplier("grass",130)==1.0 and second.type_multiplier("normal",92)==0.0,"Neutral dual type and Ghost immunity")
+	check_result(second.elemental_profile(845).kind=="water","Water pulse resolves Water damage")
+	check_result(second.MoveEffect.MOVES.size()==18,"Every battle type has an animation")
+	for element in second.MoveEffect.MOVES:
+		var fx = second.MoveEffect.new()
+		second.add_child(fx)
+		fx.launch(element,Vector3(1,0,1),Vector3.ZERO,true,false,true)
+		for f in [0.0,0.3,0.66,0.97]:
+			fx.draw_frame(f)
+			check_result(fx.batch.visible_instance_count>0 and fx.batch.visible_instance_count<80,"Visible effect within budget for "+element)
+		fx._process(0.65)
+		check_result(fx.is_queued_for_deletion(),"Effect expires")
 	var dummy = second.enemies[0]
+	var old_id = dummy.id
+	dummy.id = 7
+	var initial_hp = dummy.hp
+	second.basic_hit(0,dummy,false,false)
+	check_result(absf(initial_hp-dummy.hp-p.attack*second.defense_factor(7)*2.0)<0.01,"Grass strike receives 2x against Water")
+	dummy.hp = initial_hp
+	second.swap_attack()
+	check_result(second.basic_type(0)=="poison" and second.elemental_profile(p.id).kind=="grass","Coverage toggle keeps special type")
+	dummy.id = 81
+	check_result(not second.basic_hit(0,dummy,true,false) and dummy.hp==initial_hp,"Steel immune to Poison finisher")
+	second.basic_hit(0,dummy,false,true)
+	check_result(dummy.hp<initial_hp,"Auto can select an unblocked move")
+	dummy.hp = initial_hp
+	second.swap_attack()
+	dummy.id = old_id
 	var old_hp = dummy.hp
 	var old_pos = dummy.node.position
 	second.update_attack(0.01,true)
@@ -314,6 +344,18 @@ func check_coast():
 	dummy.hp = old_hp
 	dummy.node.position = old_pos
 	second.attack_cd = 0
+	var defender_id = p.id
+	p.id = 27
+	var immune_hp = p.hp
+	var warning = preload("res://attack_zone.gd").new()
+	second.add_child(warning)
+	warning.arm(dummy.node.position,p.node.position,"lob")
+	warning.telegraph("electric",dummy.node.position,second.ui.ui_font)
+	warning.progress(0.24)
+	check_result(warning.glow.batch.visible_instance_count>0 and warning.contains_point(p.node.position),"Charged zone and hit share locked target")
+	second.enemy_impact({"zone":warning,"node":dummy.node,"role":"lob","boss":false,"id":25},p)
+	check_result(p.hp==immune_hp and second.invulnerable==0,"Immune player loses no HP and gains no free invulnerability")
+	p.id = defender_id
 	var hp_prior = p.hp
 	for foe in [second.enemies[0],second.enemies[1]]:
 		foe.role = "lob"
@@ -322,7 +364,7 @@ func check_coast():
 		foe.zone.arm(foe.node.position,p.node.position,"lob")
 		foe.windup = 0.01
 	second._process(0.02)
-	var expected_damage = 43.0*second.defense_factor(p.id)/second.individual_factor(p,"defense")
+	var expected_damage = 43.0*second.defense_factor(p.id)/second.individual_factor(p,"defense")*second.type_multiplier(second.enemy_type(second.enemies[0]),p.id)
 	check_result(absf(hp_prior-p.hp-expected_damage) < 0.001,"Only one hit during overlapping attacks")
 	second.invulnerable = 0
 	var start_food = second.food
