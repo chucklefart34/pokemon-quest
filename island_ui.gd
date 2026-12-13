@@ -10,6 +10,14 @@ const GOLD = Color("#ffc542")
 const CORAL = Color("#ff846e")
 const SKY = Color("#85cefa")
 var g
+const Portrait = preload("res://toy_sprite.gd")
+const Grid = preload("res://portrait_grid.gd")
+var report = preload("res://run_report.gd").new()
+var card_icons = []
+var slots = []
+var slot_icons = []
+var species_icon
+var species_caption
 var charge: ProgressBar
 var top = Control.new()
 var dock = Control.new()
@@ -37,7 +45,6 @@ var dodge_button: Button
 var choice = 0
 var guide: Label
 var portrait: TextureRect
-var preview_key = ""
 var stew_target: Label
 
 func box(color: Color, radius = 12, border = Color.TRANSPARENT, depth = 0) -> StyleBoxFlat:
@@ -138,6 +145,8 @@ func mount(game):
 	build_editor()
 	build_box()
 	add_child(g.gallery)
+	put(self,report,0,0,1152,720)
+	report.mount(self)
 
 func build_header():
 	put(self,top,0,0,1152,720)
@@ -185,8 +194,9 @@ func build_dock():
 	for i in range(3):
 		var card = action(dock,"",18+i*197,609,189,95,g.select_fighter.bind(i),NAVY)
 		g.team_cards.append(card)
-		card_names.append(label(card,"",12,7,165,26,16))
-		card_info.append(label(card,"",12,35,165,23,14,MUTED))
+		card_icons.append(put(card,Portrait.new(),4,4,54,54))
+		card_names.append(label(card,"",59,6,126,25,15))
+		card_info.append(label(card,"",57,34,128,23,12,MUTED))
 		bars.append(meter(card,12,68,165,10,MINT))
 	put(dock,camp_tools,18,110,148,172)
 	action(camp_tools,"Mix fruit",0,0,146,48,g.open_station.bind(4),GOLD)
@@ -248,13 +258,17 @@ func build_box():
 	plate(body,24,84,327,436,NAVY)
 	label(body,"ACTIVE TEAM",46,103,281,21,14,MINT)
 	g.slot_picker = options(body,46,135,281,[])
+	g.slot_picker.hide()
 	for i in range(3):
 		g.slot_picker.add_item("Slot %d" % (i+1),i)
+		var key = action(body,"",46+i*95,127,89,64,choose_slot.bind(i))
+		slots.append(key)
+		slot_icons.append(put(key,Portrait.new(),5,2,79,60))
 	g.slot_picker.item_selected.connect(func(_i):
 		g.socket = -1
 		sync_slot()
 	)
-	detail = label(body,"",46,183,281,100,16)
+	detail = label(body,"",46,193,281,91,15)
 	label(body,"MOVE STYLE",46,284,281,22,13,MUTED)
 	g.move_picker = options(body,46,310,281,["Balanced move","Quick move","Heavy move"])
 	g.move_picker.item_selected.connect(g.set_move_style)
@@ -268,38 +282,37 @@ func build_box():
 		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones","Mix fruit","Settings"][i],374+i*100,84,96,44,switch_page.bind(i)))
 		pages.append(put(body,Control.new(),374,144,596,375))
 	var recruits = pages[0]
-	label(recruits,"SORT RECRUITS",0,0,262,24,13,MUTED)
-	g.sort_picker = options(recruits,0,28,272,["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"])
-	g.shiny_filter = put(recruits,CheckButton.new(),320,28,230,38)
+	g.sort_picker = options(recruits,0,0,272,["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"])
+	g.shiny_filter = put(recruits,CheckButton.new(),317,0,245,40)
 	g.shiny_filter.text = "Shinies only"
-	g.individual_picker = options(recruits,0,79,596,[])
+	g.individual_picker = put(recruits,Grid.new(),0,48,298,327)
+	g.individual_picker.setup(self,"recruits",298,327)
 	g.individual_picker.item_selected.connect(func(_i): g.show_individual())
 	g.sort_picker.item_selected.connect(func(_i): g.refresh_individuals())
 	g.shiny_filter.toggled.connect(func(_v): g.refresh_individuals())
-	plate(recruits,0,131,596,116,NAVY)
-	portrait = TextureRect.new()
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	put(recruits,portrait,6,134,122,110)
-	g.stat_details = label(recruits,"",144,137,441,102,17)
-	action(recruits,"Lock / unlock",0,262,290,44,g.lock_recruit)
-	action(recruits,"Train with duplicate",302,262,294,44,g.train_recruit,CORAL).tooltip_text = "Consumes one unlocked, non-shiny duplicate for 150 XP."
-	action(recruits,"Equip in selected slot",0,320,596,52,g.equip_individual,MINT)
+	plate(recruits,311,48,285,177,NAVY)
+	portrait = put(recruits,Portrait.new(),405,50,98,74)
+	g.stat_details = label(recruits,"",315,126,277,96,14,CREAM,true)
+	action(recruits,"Lock / unlock",311,232,285,43,g.lock_recruit)
+	action(recruits,"Train with duplicate",311,281,285,43,g.train_recruit,CORAL).tooltip_text = "Consumes one unlocked, non-shiny duplicate for 150 XP."
+	action(recruits,"Equip in selected slot",311,330,285,45,g.equip_individual,MINT)
 	var evolution = pages[1]
-	label(evolution,"SPECIES SEARCH",0,0,260,24,13,MUTED)
-	g.search_box = put(evolution,LineEdit.new(),0,32,324,44)
+	g.search_box = put(evolution,LineEdit.new(),0,0,318,41)
 	g.search_box.placeholder_text = "Search name or number"
 	g.search_box.text_changed.connect(func(_v): g.populate_picker())
-	var owned = put(evolution,CheckButton.new(),352,32,244,44)
+	var owned = put(evolution,CheckButton.new(),352,0,244,42)
 	owned.text = "Owned only"
 	owned.toggled.connect(filter_owned)
-	g.picker = options(evolution,0,93,596,[])
-	plate(evolution,0,147,596,101,NAVY)
-	label(evolution,"Choose an evolution for the selected teammate.\nRequires level 16 and an unlocked generation.\nYour choice also sets the target for Species stew.",17,151,562,93,16)
-	action(evolution,"Evolve selected teammate",0,263,596,50,g.evolve,GOLD)
+	g.picker = put(evolution,Grid.new(),0,48,298,327)
+	g.picker.setup(self,"species",298,327)
+	g.picker.item_selected.connect(func(_i): show_species())
+	plate(evolution,311,48,285,219,NAVY)
+	species_icon = put(evolution,Portrait.new(),386,49,135,117)
+	species_caption = label(evolution,"",314,165,279,31,18,MINT,true)
+	label(evolution,"Evolution needs Lv.16 and an unlocked\ngeneration. This selection also sets\nyour Species stew target.",315,198,277,65,14,MUTED,true)
+	action(evolution,"Evolve selected teammate",311,277,285,46,g.evolve,GOLD)
 	if g.sandbox_mode:
-		action(evolution,"Equip species for testing",0,324,596,44,g.equip_selected)
+		action(evolution,"Equip species for testing",311,330,285,44,g.equip_selected)
 	var settings = pages[5]
 	plate(settings,0,0,596,190,NAVY)
 	label(settings,"MODEL EDGES",22,14,540,28,15,MINT)
@@ -422,23 +435,29 @@ func update_target():
 	var eligible = not species.is_empty() and not g.restricted_species(species) and g.eligible_gen(int(species.get("generation",1)))
 	stew_target.text = "Species stew target   •   "+str(species.name) if eligible else "Species stew   •   Random unlocked species"
 
+func choose_slot(i):
+	g.slot_picker.select(i)
+	g.socket = -1
+	sync_slot()
+
+func show_species():
+	if not g.picker or not species_icon:
+		return
+	var id = g.picker.get_selected_id()
+	species_icon.visible = id>0
+	species_caption.text = "No matches"
+	if id>0 and choice==1 and g.collection_open:
+		species_icon.show_toy(g,id,false)
+		species_caption.text = str(g.dex.get_species(id).get("name","Visitor"))
+	update_target()
+
 func show_preview():
-	if not g.collection_open or choice != 0 or g.individual_picker.selected < 0:
-		if not preview_key.is_empty():
-			g.gallery.close()
-			preview_key = ""
-		portrait.hide()
-		return
-	var entry = g.captures[g.individual_picker.get_selected_id()]
-	var key = str(entry.id)+"-"+str(entry.shiny)
-	if key == preview_key:
-		return
-	preview_key = key
-	g.gallery.beveled = g.rounded_edges
-	g.gallery.open([int(entry.id)],int(entry.id),entry.shiny,g.make_model,g.dex)
-	g.gallery.hide()
-	portrait.texture = g.gallery.stage.get_texture()
-	portrait.show()
+	portrait.visible = g.collection_open and choice==0 and g.individual_picker.selected>=0
+	if portrait.visible:
+		var entry = g.captures[g.individual_picker.get_selected_id()]
+		portrait.show_toy(g,entry.id,entry.shiny)
+	if choice==1 and g.collection_open:
+		show_species()
 
 func sync_slot():
 	paint(soft,MINT if g.rounded_edges else SLATE)
@@ -449,7 +468,10 @@ func sync_slot():
 		return
 	var member = g.team[maxi(0,g.slot_picker.selected)]
 	g.move_picker.select(int(member.get("move_style",0)))
-	detail.text = "Level %d    •    %s\nHP %d / %d    ATK %d\n%d Power Stones equipped" % [member.level,g.Training.progress(member),member.hp,member.max_hp,member.attack,member.stone]
+	for i in range(3):
+		paint(slots[i],MINT if i==g.slot_picker.selected else SLATE)
+		slot_icons[i].show_toy(g,g.team[i].id,g.team[i].shiny)
+	detail.text = str(g.dex.get_species(member.id).name)+"\nLevel %d    •    %s\nHP %d / %d    ATK %d\n%d Power Stones equipped" % [member.level,g.Training.progress(member),member.hp,member.max_hp,member.attack,member.stone]
 
 	if choice != 3:
 		return
@@ -512,7 +534,8 @@ func redraw():
 		card.add_theme_stylebox_override("normal",box(NAVY,12,MINT if i == g.controlled else SLATE,3))
 		card.modulate = Color.WHITE if member.hp > 0 or not g.active else Color("#98a5ac")
 		card.tooltip_text = "%s   •   %d HP   •   %d attack" % [species,member.hp,member.attack]
-		g.slot_picker.set_item_text(i,"%d   %s" % [i+1,species])
+		card_icons[i].show_toy(g,member.id,member.shiny)
+		slots[i].tooltip_text = species
 	g.status.text = g.notice if not g.notice.is_empty() else "Tap ground to move    •    Tap a station to use it    •    WASD also works"
 	g.status.tooltip_text = g.status.text
 	g.auto_button.text = "Auto on" if g.auto_mode else "Auto off"
@@ -524,8 +547,6 @@ func redraw():
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
-	if g.collection_open and not preview_key.is_empty() and is_instance_valid(g.gallery.display):
-		g.gallery.display.rotation.y = PI+sin(g.animation_clock*1.2)*0.58
 	if not g.active:
 		return
 	charge.value = maxf(0.0,0.35-g.attack_cd)
