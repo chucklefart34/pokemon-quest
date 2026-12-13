@@ -306,7 +306,8 @@ func sculpt_galar(id):
 					pair(0.54,0.29,d,0.26,0.51,0.51,BLACK,0,0.68)
 				coal_pile(1.13,0.48)
 			else:
-				coal_pile(1.96,0.64)
+				b(0,1.74,0.14,1.16,0.39,1.21,dark)
+				coal_pile(1.96,0.58)
 				pair(0.74,0.71,-0.11,0.53,0.71,0.63,dark)
 				belly(0.94,-0.32,0.74,0.24,RED)
 		840,841,842:
@@ -519,11 +520,12 @@ func sculpt_galar(id):
 			for j in range(12):
 				var a = TAU*j/12
 				if big or cos(a)>-0.21:
-					var r = 1.33 if big else 0.87
+					var r = (1.33 if cos(a)>-0.4 else 0.83) if big else 0.87
 					stalk(0.31*sin(a),y+0.21*cos(a),0,(r-0.31)*sin(a),(r-0.21)*cos(a),0,0.16,c)
 			if big:
 				bib_patch(IVORY)
 				b(0,y-0.19,z-0.11,0.24,0.13,0.19,PINK)
+				stalk(0,y,0.41,0,0,0.41,0.18,dark)
 				b(0,y,0.81,0.31,0.71,0.17,IVORY,0.78)
 			else:
 				pair(0.083,y-0.09,z-0.09,0.17,0.21,0.19,GOLD,0.41)
@@ -613,6 +615,7 @@ func sculpt_galar(id):
 			pair(0.75,0.89,-0.15,0.43,0.94,0.51,STEEL,0.31,-0.48)
 			b(0,1.72,0,0.69,1.03,0.68,c,0,-0.23)
 			head(2.13,-0.79,0.69,0.51,0.94)
+			pair(0.48,1.36,0.31,0.18,0.83,0.36,dark,-0.25,0.31)
 			mask_patch(STEEL)
 			b(0,2.48,0.02,0.32,0.26,0.27,RED)
 			for j in range(3):
