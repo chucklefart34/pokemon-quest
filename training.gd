@@ -4,7 +4,7 @@ const CAP = 100
 
 # Only first clears matter. Replaying an early dungeon never reduces the floor.
 static func minimum_level(cleared: int) -> int:
-	return 1 + floori(clampi(cleared,0,45)*0.65)
+	return 1 + floori(mini(cleared,25)*0.64+maxi(0,cleared-25)*0.27)
 
 static func catch_up(member: Dictionary, minimum: int) -> bool:
 	if int(member.get("level",1)) >= minimum:
