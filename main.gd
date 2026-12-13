@@ -829,6 +829,7 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	if model_catalog.has(id):
 		n.set_meta("model_source","Built-in")
 		model_catalog[id].call(n,id,is_shiny)
+		toy_finish.polish(self,n)
 	else:
 		n.set_meta("model_source","Placeholder")
 		quest_basic(n,id,is_shiny)
