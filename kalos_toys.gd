@@ -184,7 +184,8 @@ func sculpt_kalos(id):
 			if big:
 				limbs(1.07,y+1.04,0,0.35,-0.47,0,0.38,c)
 				pair(1.43,y+0.57,0,0.49,0.42,0.51,FUR)
-				collar(0.61,0,0.61,GOLD)
+				b(0,0.61,0,1.17,0.28,1.13,GOLD)
+				collar(0.61,0,0.59,GOLD)
 			else:
 				pair(0.31,y+0.69,-0.17,0.14,0.49,0.04,PINK,-0.37)
 			detail("buckteeth")
@@ -259,7 +260,7 @@ func sculpt_kalos(id):
 			var cloth = BLACK if not rare else FUR
 			pair(width,y+0.31,z+0.43,0.34,0.34,0.31,cloth,0.59)
 			belly(y,z+0.005,width*1.94,0.63,IVORY)
-			pair(width*0.49,y+0.03,z-0.002,0.25,0.19,0.009,Color("#504753"),0.35)
+			pair(width*0.49,y+0.03,z-0.017,0.27,0.21,0.026,Color("#504753"),0.35)
 			b(0.31,y-0.21,z-0.14,0.38,0.083,0.15,LEAF,0.42)
 			if id==675:
 				b(0,0.89,0.53,1.59,1.23,0.32,cloth)
