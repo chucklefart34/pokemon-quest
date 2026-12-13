@@ -41,7 +41,7 @@ func legacy_stage(old: int) -> int:
 	var local = 1+(old-1)%5
 	return floori((old-1)/5.0)*PER_GENERATION+(PER_GENERATION if local==5 else local)
 
-func remap(records):
+func migrate_records(records):
 	var result = {}
 	for key in records:
 		result[str(legacy_stage(int(key)))] = records[key]
@@ -55,7 +55,7 @@ func restore(data: Dictionary):
 			data.selected_wave = legacy_stage(int(data.selected_wave))
 		for key in ["best_times","stage_clears"]:
 			if data.get(key) is Dictionary:
-				data[key] = remap(data[key])
+				data[key] = migrate_records(data[key])
 	cleared = clampi(int(data.get("wave",0)),0,FINAL_STAGE)
 	fruits = maxi(0,int(data.get("legendary_fruits",0)))
 	selected = clampi(int(data.get("selected_wave",cleared+1)),1,limit())
