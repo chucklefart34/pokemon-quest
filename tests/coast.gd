@@ -344,6 +344,7 @@ func check_coast():
 	check_result(summary.recruits.size()==second.run_recruits and summary.boss>0,"Recruits and boss recorded")
 	for tab in range(4):
 		summary.switch_tab(tab)
+	check_result(summary.members[0].damage>0 and summary.members[0].perfect==1,"Battle counters survive returning to camp")
 	summary.leave(0)
 	check_result(not summary.visible and not second.active,"Dismiss report")
 	# Four enemies, then five, then five plus a boss worth five.
@@ -433,6 +434,7 @@ func check_coast():
 	for raid_room in range(1,4):
 		check_result(replay.room == raid_room and replay.book.fruits == 4,"No partial fruit payout")
 		for foe in replay.enemies:
+			foe.shiny = true
 			foe.hp = 0
 		replay.cleanup()
 		replay.credit_loot(replay.loot.bank_all())
@@ -444,7 +446,17 @@ func check_coast():
 	replay.finish_room()
 	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
 	check_result(replay.ui.report.visible and replay.ui.report.stage==46,"Raid report")
-	replay.ui.report.leave(0)
+	var report = replay.ui.report
+	check_result(report.recruits.size()==36 and report.shiny_seen==36,"Guaranteed shiny encounters across three raid rooms")
+	report.switch_tab(3)
+	report.turn(1)
+	check_result(report.grid.selected==9 and report.grid.get_selected_id()==report.recruits[9],"Second page selects the tenth recruit")
+	report.manage()
+	check_result(replay.collection_open and replay.individual_picker.get_selected_id()==report.recruits[9],"Manage selected reward in camp")
+	replay.toggle_collection()
+	replay.open_gallery()
+	check_result(replay.gallery.grid and replay.gallery.samples.size()==9,"Default gallery shows nine toys")
+	replay.gallery.close()
 	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
 	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 45,"Raid saves fruit and campaign completion")
 	var count_before = replay.captures.size()
