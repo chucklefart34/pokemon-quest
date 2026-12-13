@@ -30,7 +30,7 @@ After taking a hit, the leader has 0.38 seconds of protection against overlappin
 
 ## Inspect the models
 
-Press V at camp to browse all 1,025 entries. Choose **Kanto** or press N to browse all 151 first-generation models. Choose **Johto** or press J to browse numbers 152–251. Choose **Hoenn** (O) for 252–386 or **Sinnoh** (I) for 387–493. Back restores your previous view. Press S for shiny colors, G for the grid, H to compare edges, Space to pause and A or D to rotate. Team → Settings saves your preferred edge finish. The roster includes 495 custom models and 530 generated designs.
+Press V at camp to browse all 1,025 entries. Choose **Kanto** or press N to browse all 151 first-generation models. Choose **Johto** or press J to browse numbers 152–251. Choose **Hoenn** (O) for 252–386, **Sinnoh** (I) for 387–493, or **Unova** (U) for 494–649. Back restores your previous view. Press S for shiny colors, G for the grid, H to compare edges, Space to pause and A or D to rotate. Team → Settings saves your preferred edge finish. The roster includes 651 custom models and 374 generated designs.
 
 Press G in the viewer for nine rotating models per page. Left and right flip pages, S compares color variants, and A or D turns the group. Amber labels identify missing variants.
 
