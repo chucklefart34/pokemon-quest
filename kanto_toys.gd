@@ -237,7 +237,16 @@ func build(game,parent,id,shiny):
 				b(s*0.51,y+0.53,z+0.375,0.24,h*0.72,0.025,Color("#377d82") if id>=32 else VIOLET,-s*0.56)
 				b(s*0.44,0.61,0.21,0.05,0.23,0.22,dark)
 				b(s*0.21,y-0.25,z-0.06,0.09,0.17,0.1,IVORY)
-			b(0,y+0.33,z-0.03,0.16,0.21+tier*0.16,0.19,IVORY if tier==2 else c,0,-0.75)
+			var horn = (0.19 if id<32 else 0.45)+tier*0.15
+			b(0,y+0.32,z-0.03,0.16,horn,0.19,IVORY if tier==2 else c,0,-0.75)
+			if id>=32:
+				for s in SIDES:
+					b(s*0.5,y+0.1,z+0.19,0.27,0.19,0.25,c,-s*0.66)
+					b(s*0.47,y-0.23,z+0.38,0.16,0.12,0.12,dark)
+			if id==34:
+				b(0,1.02,-0.04,1.54,0.32,0.61,c)
+				for s in SIDES:
+					b(s*0.72,1.24,0,0.22,0.46,0.22,IVORY,-s*0.41)
 		35,36,40:
 			b(0,0.73,0,1.21,1.19 if id!=40 else 1.42,0.98,c)
 			eyes(0.88,-0.49,0.31)
@@ -446,7 +455,7 @@ func build(game,parent,id,shiny):
 		72,73:
 			var big = id==73
 			b(0,1.18,0,1.29 if big else 0.91,0.68,0.94,c)
-			b(0,0.89,-0.09,1.07,0.37,0.84,BLACK if big else pale)
+			b(0,0.89,-0.09,1.07,0.37,0.84,Color("#45415b") if big else pale)
 			eyes(0.92,-0.51,0.31)
 			for s in SIDES:
 				b(s*0.35,1.46,-0.24,0.41,0.44,0.51,LEAF if rare else RED)
@@ -463,6 +472,8 @@ func build(game,parent,id,shiny):
 					flame(s*0.29,0.4,z+0.15)
 			flame(0,0.71,1.05)
 			if id==78:
+				for j in range(3):
+					flame(0,1.28-j*0.14,0.61+j*0.3)
 				b(0,1.77,-1,0.12,0.72,0.14,dark,0,-0.49)
 		79,80:
 			if id==79:
@@ -529,16 +540,19 @@ func build(game,parent,id,shiny):
 			if id==91:
 				fan(8,1.04,0.13,0.82,dark,0.56)
 			b(0,1,0,1.29,1.18,0.97,c)
-			b(0,0.94,-0.51,0.88,0.64,0.19,BLACK)
+			b(0,0.94,-0.51,0.88,0.64,0.19,Color("#51485c"))
 			eyes(1.01,-0.61)
 			if id==90:
 				b(0,0.49,-0.69,0.38,0.19,0.65,PINK,0,-0.55)
 			else:
 				b(0,1.45,-0.62,0.21,0.69,0.23,dark,0,-0.58)
 		92,93,109,110:
-			b(0,1,0,1.06,1.02,1.03,BLACK if id==92 else c)
+			b(0,1,0,1.06,1.02,1.03,Color("#45395b") if id==92 else c)
 			eyes(1.11,-0.52)
 			b(0,0.86,-0.53,0.6,0.09,0.035,PINK)
+			if id in [92,93]:
+				for s in SIDES:
+					b(s*0.24,1.13,-0.517,0.35,0.2,0.013,IVORY,s*0.28)
 			for s in SIDES:
 				b(s*0.21,0.8,-0.55,0.095,0.17,0.05,IVORY)
 				if id==93:
@@ -561,8 +575,8 @@ func build(game,parent,id,shiny):
 		95,147,148:
 			var stone = id==95
 			for j in range(9):
-				var w = (0.79 if stone else 0.5)-j*0.036
-				b(sin(j*0.69)*0.42,maxf(w*0.51,1.47-j*0.31),j*0.29-0.5,w,w,w,c.darkened(0.08*(j%2)),j*0.24)
+				var w = (0.79-j*0.046) if stone else (0.54-j*0.033)
+				b(sin(j*0.69)*0.42,maxf(w*0.51,1.47-j*0.31),j*0.276-0.5,w,w,maxf(w,0.34),c.darkened(0.08*(j%2)),j*0.24)
 			face(1.76,-0.59,0.99 if stone else 0.76,0.73,0.74)
 			b(0,2.23,-0.61,0.19,0.61 if stone else 0.27,0.17,c if stone else IVORY,0,0.21)
 			if not stone:
@@ -570,7 +584,7 @@ func build(game,parent,id,shiny):
 				for s in SIDES:
 					b(s*0.46,1.89,-0.53,0.24,0.55 if id==148 else 0.32,0.23,IVORY,-s*0.67)
 				if id==148:
-					b(0,1.34,-0.81,0.31,0.32,0.26,Color.MIDNIGHT_BLUE)
+					b(0,1.34,-0.76,0.31,0.32,0.26,Color.MIDNIGHT_BLUE)
 					b(-0.32,0.24,1.65,0.34,0.34,0.34,Color.MIDNIGHT_BLUE)
 		96,97,108:
 			upright(1.05)
