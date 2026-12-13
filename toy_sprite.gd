@@ -39,11 +39,23 @@ func show_toy(game,id,rare):
 	else:
 		toy.free()
 	toy = game.make_model(id,Vector3.ZERO,rare,viewport_3d)
-	var frame = game.gallery.measure(toy)
-	var lens = viewport_3d.get_child(0)
-	lens.size = frame.y
-	var center = Vector3.UP*frame.x
-	lens.position = center+Vector3(0,2.3,8)
-	lens.look_at(center)
 	toy.rotation.y = PI-0.39
+	var lens = viewport_3d.get_child(0)
+	# Unlike a spinning gallery toy this portrait only needs to fit one angle.
+	lens.position = Vector3(0,2.3,8)
+	lens.look_at(Vector3.ZERO)
+	var low = Vector2(INF,INF)
+	var high = -low
+	var view = lens.global_transform.affine_inverse()
+	for part in toy.find_children("*","MeshInstance3D",true,false):
+		var bounds: AABB = part.get_aabb()
+		var camera_space = view*part.global_transform
+		for i in range(8):
+			var p: Vector3 = camera_space*bounds.get_endpoint(i)
+			low = low.min(Vector2(p.x,p.y))
+			high = high.max(Vector2(p.x,p.y))
+	if low.is_finite() and high.is_finite():
+		var center = (low+high)*0.5
+		lens.translate_object_local(Vector3(center.x,center.y,0))
+		lens.size = maxf(0.1,maxf(high.x-low.x,high.y-low.y)*1.13)
 	viewport_3d.render_target_update_mode = SubViewport.UPDATE_ONCE
