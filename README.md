@@ -4,7 +4,9 @@
 
 Use the arrows at camp to choose a dungeon. The gold Expedition button starts it. During combat the three room markers show progress, the team cards show health, and the two thin action bars show attack and special readiness. Click a teammate to change leaders. Hold Attack or Space for a combo.
 
-Open **Team & kitchen** with C. The selected slot on the left determines who receives a recruit, move style, training or stone. Choose a teammate by portrait. Recruits and Evolution display nine portraits per page. Tap a tile for details and use the arrows to change pages. Use Evolution to search species or set a stew target and Kitchen to cook. Escape closes the panel.
+Tap **Menu** for the camp directory. Recruits (C) and Species show nine portraits per page. Use Species to set a stew target, Kitchen to choose a recipe, or Mix fruit to make your own. My team handles move styles and healing. Evolution shows only valid paths for the selected teammate. The first evolution requires level 12 and the next requires level 24. Escape returns to the directory, then to camp.
+
+Tap **Dungeons** to browse unlocked regions, then select a numbered stage. Gold marks the selected stage. Use Expedition to start. Settings controls music, effects, camera shake, damage numbers, compact HUD and model edges. The Tidepool font, camp badges and two soundtracks are generated in-game. A dedicated chime plays on shiny spawns and shiny cooking results.
 
 Click Build or press B to reveal construction controls. Models or V opens the gallery. Mouse controls and keyboard shortcuts are available in both modes.
 
@@ -22,7 +24,7 @@ In manual combat, land three swings with no more than 1.1 seconds between hits. 
 
 ## Training and team changes
 
-A new recruit starts at level 1 plus 65% of your highest cleared dungeon number, rounded down. This reaches level 30 after dungeon 45. The same minimum applies to reserves and older saves, without reducing earned levels or XP. Regular clears still grant XP to the three active teammates. Replays give XP but do not raise the training floor.
+New recruits and reserves catch up based on first clears. The minimum reaches level 17 at dungeon 25 and 71 at dungeon 225. Replaying grants XP without raising the minimum. Levels and XP already earned are kept.
 
 In the collection, choose a team slot and use − Stone to recover one stone for free. Equip it on another slot to transfer its bonus. Training with a duplicate returns its equipped stones. A teammate at level 100 cannot consume a duplicate. Press Escape to return to camp.
 
@@ -30,7 +32,7 @@ After taking a hit, the leader has 0.38 seconds of protection against overlappin
 
 ## Inspect the models
 
-Press V at camp to browse all 1,025 entries. Choose **Kanto** or press N to browse all 151 first-generation models. Choose **Johto** or press J to browse numbers 152–251. Choose **Hoenn** (O) for 252–386, **Sinnoh** (I) for 387–493, or **Unova** (U) for 494–649. Back restores your previous view. Press S for shiny colors, G for the grid, H to compare edges, Space to pause and A or D to rotate. Team → Settings saves your preferred edge finish. The roster includes 651 custom models and 374 generated designs.
+Press V at camp to browse all 1,025 entries. Choose **Kanto** or press N to browse all 151 first-generation models. Choose **Johto** or press J to browse numbers 152–251. Choose **Hoenn** (O) for 252–386, **Sinnoh** (I) for 387–493, or **Unova** (U) for 494–649. Back restores your previous view. Press S for shiny colors, G for the grid, H to compare edges, Space to pause and A or D to rotate. Camp → Settings saves your preferred edge finish. The roster includes 651 custom models and 374 generated designs.
 
 Press G in the viewer for nine rotating models per page. Left and right flip pages, S compares color variants, and A or D turns the group. Amber labels identify missing variants.
 
@@ -46,9 +48,9 @@ Vanguard, pincer, crescent and column formations rotate without repeating back t
 
 ## Generations and Legendary Raids
 
-Each of the nine generations has five three-room dungeons. The first four draw from that generation's habitat pools. The fifth draws from the entire generation's ordinary species. Complete it to unlock the next generation. Ordinary cooking and evolution respect unlocked generations. Existing cleared stages carry over.
+Each generation has 25 three-room dungeons. First evolutions appear from local dungeon 9 and second evolutions from 18. The finale draws from the entire region's ordinary pool. Old saves retain completed generations, partial progress, unlocked raids and stage records.
 
-Clear dungeon 45 to unlock a repeatable Legendary Raid at the gate. The final boss has a 10% chance of being legendary. Boss recruitment is 20% regardless of legendary status. Ordinary enemies have 10% recruitment, and shinies always join.
+Clear dungeon 225 to unlock Legendary Raids. Each raid has a 10% chance of a legendary boss. Recruitment rates are 10% for unevolved species with a future evolution, 5% after one evolution, 2.5% after two, and 4% for standalone species. Bosses double these rates. Defeated shinies always join. Cooking keeps its own rules.
 
 Defeat every enemy in all three rooms to receive one Legendary Fruit, even with an ordinary boss. Losing keeps regular drops but gives no fruit. At camp, select Legendary Fruit Feast in the recipe list and press Summon legendary or interact with the pot. Five fruits guarantee one random legendary recruit and cost no regular food. The feast can give duplicates. Refresh the species data with the import command above for the current legendary classification.
 
@@ -68,7 +70,7 @@ Each garden level adds three food to the final room. Each training yard level ad
 
 ## Save profiles
 
-The campaign uses `user://coast_progress.json`. To use the old boosted test team and equipment shortcuts, launch `QuestUltimate.exe -- --sandbox` with the database installed. This uses the previous `user://progress.json` and upgrades recruit records on save. Back up that file before testing legacy progress. Without a database the game enters an isolated test profile.
+Enter **SEAFOAM845** under Settings to switch to a separate developer profile. Choose Return to regular play to switch back. The campaign uses `user://coast_progress.json`. To use the old boosted test team and equipment shortcuts, launch `QuestUltimate.exe -- --sandbox` with the database installed. This uses the previous `user://progress.json` and upgrades recruit records on save. Back up that file before testing legacy progress. Without a database the game enters an isolated test profile.
 
 ## Verification
 
