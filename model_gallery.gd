@@ -2,7 +2,7 @@ extends ColorRect
 
 var catalog: Array = []
 var region_buttons = {}
-const REGIONS = {KEY_N:["Kanto",1,152], KEY_J:["Johto",152,252], KEY_O:["Hoenn",252,387], KEY_I:["Sinnoh",387,494], KEY_U:["Unova",494,650], KEY_K:["Kalos",650,722], KEY_L:["Alola",722,810], KEY_E:["Galar",810,906]}
+const REGIONS = {KEY_N:["Kanto",1,152], KEY_J:["Johto",152,252], KEY_O:["Hoenn",252,387], KEY_I:["Sinnoh",387,494], KEY_U:["Unova",494,650], KEY_K:["Kalos",650,722], KEY_L:["Alola",722,810], KEY_E:["Galar",810,906], KEY_P:["Paldea",906,1026]}
 var region_key = 0
 var prior_ids = []
 var prior_index = 0
@@ -72,13 +72,13 @@ func _ready():
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation",8)
 	stack.add_child(tools)
-	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Johto",KEY_J],["Hoenn",KEY_O],["Sinnoh",KEY_I],["Unova",KEY_U],["Kalos",KEY_K],["Alola",KEY_L],["Galar",KEY_E],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
+	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Johto",KEY_J],["Hoenn",KEY_O],["Sinnoh",KEY_I],["Unova",KEY_U],["Kalos",KEY_K],["Alola",KEY_L],["Galar",KEY_E],["Paldea",KEY_P],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
 		var item = Button.new()
 		item.text = pair[0]
 		if REGIONS.has(pair[1]):
 			region_buttons[pair[1]] = item
 		item.focus_mode = Control.FOCUS_NONE
-		item.custom_minimum_size = Vector2(123,44)
+		item.custom_minimum_size = Vector2(108 if REGIONS.has(pair[1]) else 123,44)
 		item.pressed.connect(handle_key.bind(pair[1]))
 		var style = StyleBoxFlat.new()
 		style.set_corner_radius_all(10)
@@ -195,7 +195,7 @@ func handle_key(key: int):
 	match key:
 		KEY_ESCAPE,KEY_V:
 			close()
-		KEY_N,KEY_J,KEY_O,KEY_I,KEY_U,KEY_K,KEY_L,KEY_E:
+		KEY_N,KEY_J,KEY_O,KEY_I,KEY_U,KEY_K,KEY_L,KEY_E,KEY_P:
 			if region_key == key:
 				catalog = prior_ids
 				prior_ids = []
