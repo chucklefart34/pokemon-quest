@@ -742,6 +742,11 @@ const AlolaToys = preload("res://alola_toys.gd")
 
 const GalarToys = preload("res://galar_toys.gd")
 
+const PaldeaToys = preload("res://paldea_toys.gd")
+
+func make_paldea(parent,id,shiny):
+	PaldeaToys.new().build_paldea(self,parent,id,shiny)
+
 func make_galar(parent,id,shiny):
 	GalarToys.new().build_galar(self,parent,id,shiny)
 
@@ -769,6 +774,7 @@ func register_models():
 		[make_kalos,KalosToys.KALOS.keys()],
 		[make_alola,AlolaToys.ALOLA.keys()],
 		[make_galar,GalarToys.GALAR.keys()],
+		[make_paldea,PaldeaToys.PALDEA.keys()],
 		[quest_batch,[4,7,133,10,11,13,14,39,54,129,132,81]],
 		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
 		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
