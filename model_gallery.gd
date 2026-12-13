@@ -1,12 +1,12 @@
 extends ColorRect
 
 var catalog: Array = []
-var johto_button: Button
+var region_buttons = {}
+const REGIONS = {KEY_N:["Kanto",1,152], KEY_J:["Johto",152,252], KEY_O:["Hoenn",252,387], KEY_I:["Sinnoh",387,494]}
 var region_key = 0
 var prior_ids = []
 var prior_index = 0
 var prior_grid = false
-var featured_button: Button
 var current = 0
 var beveled = true
 var grid = false
@@ -68,15 +68,13 @@ func _ready():
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation",8)
 	stack.add_child(tools)
-	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Johto",KEY_J],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
+	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Johto",KEY_J],["Hoenn",KEY_O],["Sinnoh",KEY_I],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
 		var item = Button.new()
 		item.text = pair[0]
-		if pair[1] == KEY_N:
-			featured_button = item
-		elif pair[1] == KEY_J:
-			johto_button = item
+		if REGIONS.has(pair[1]):
+			region_buttons[pair[1]] = item
 		item.focus_mode = Control.FOCUS_NONE
-		item.custom_minimum_size = Vector2(104,44)
+		item.custom_minimum_size = Vector2(89,44)
 		item.pressed.connect(handle_key.bind(pair[1]))
 		var style = StyleBoxFlat.new()
 		style.set_corner_radius_all(10)
@@ -95,8 +93,8 @@ func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
 	grid = false
 	prior_ids = []
 	region_key = 0
-	johto_button.text = "Johto"
-	featured_button.text = "Kanto"
+	for k in REGIONS:
+		region_buttons[k].text = REGIONS[k][0]
 	catalog = ids.duplicate()
 	catalog.sort()
 	current = maxi(0,catalog.find(start_id))
@@ -189,7 +187,7 @@ func handle_key(key: int):
 	match key:
 		KEY_ESCAPE,KEY_V:
 			close()
-		KEY_N,KEY_J:
+		KEY_N,KEY_J,KEY_O,KEY_I:
 			if region_key == key:
 				catalog = prior_ids
 				prior_ids = []
@@ -202,11 +200,11 @@ func handle_key(key: int):
 					prior_index = current
 					prior_grid = grid
 				region_key = key
-				catalog = range(1,152) if key == KEY_N else range(152,252)
+				catalog = range(REGIONS[key][1],REGIONS[key][2])
 				current = 0
 				grid = true
-			featured_button.text = "Back" if region_key == KEY_N else "Kanto"
-			johto_button.text = "Back" if region_key == KEY_J else "Johto"
+			for k in REGIONS:
+				region_buttons[k].text = "Back" if region_key == k else REGIONS[k][0]
 			rebuild()
 		KEY_H:
 			beveled = not beveled
