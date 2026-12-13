@@ -1,7 +1,7 @@
 """Cut static Fredoka weights and add the game's extra symbols (★ → ← ◆ ✓).
 
 Usage: python tools/build_font.py path/to/Fredoka[wdth,wght].ttf
-Writes fonts/Fredoka-SemiBold.ttf and fonts/Fredoka-Bold.ttf.
+Writes fonts/Fredoka-SemiBold.ttf, used as a fallback for symbols Cubeworks lacks.
 """
 import math, pathlib, sys
 from fontTools.ttLib import TTFont
@@ -61,7 +61,7 @@ def add_symbols(font):
 
 def main(source):
     OUT.mkdir(exist_ok=True)
-    for weight, label in [(600, "SemiBold"), (700, "Bold")]:
+    for weight, label in [(600, "SemiBold")]:
         font = instancer.instantiateVariableFont(TTFont(source), {"wght": weight, "wdth": 100})
         add_symbols(font)
         font.save(OUT / f"Fredoka-{label}.ttf")

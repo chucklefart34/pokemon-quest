@@ -95,7 +95,6 @@ func progress(remaining: float):
 	var fraction = clampf(1.0-remaining/duration,0.01,1.0)
 	if glow:
 		glow.wind(fraction,cast_from,Vector3.ZERO,pattern)
-		badge.position.y = cast_from.y+2.58+0.18*fraction
 	if pattern in ["ring","cross"]:
 		(fill.material_override as ShaderMaterial).set_shader_parameter("elapsed",fraction)
 	else:
@@ -115,7 +114,6 @@ func contains_point(world: Vector3) -> bool:
 var element = ""
 var glow
 var cast_from: Vector3
-var badge: Label3D
 
 func telegraph(kind,origin,font):
 	element = kind
@@ -123,13 +121,4 @@ func telegraph(kind,origin,font):
 	glow = preload("res://move_effect.gd").new()
 	add_child(glow)
 	glow.prepare(kind)
-	badge = Label3D.new()
-	badge.font = font
-	badge.font_size = 36
-	badge.outline_size = 8
-	badge.modulate = glow.tint.lightened(0.21)
-	badge.text = kind.capitalize()
-	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	badge.position = cast_from+Vector3.UP*2.58
-	add_child(badge)
 	progress(duration)

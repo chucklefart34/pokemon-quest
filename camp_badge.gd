@@ -22,6 +22,6 @@ func _draw():
 				if bit == ".":
 					continue
 				if pass_index == 0:
-					draw_rect(Rect2(x*5-2,y*5-2,9,9),Color("#6b4a31"))
+					draw_rect(Rect2(x*5-2,y*5-2,9,9),Color("#062a32"))
 				else:
-					draw_rect(Rect2(x*5,y*5,5,5),Color("#5cbf4e") if bit=="a" else Color("#ffad3b"))
+					draw_rect(Rect2(x*5,y*5,5,5),Color("#72f0ce") if bit=="a" else Color("#ffda70"))

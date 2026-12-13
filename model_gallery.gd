@@ -184,8 +184,8 @@ func build_grid():
 		label.font = get_theme_default_font()
 		label.font_size = 25
 		label.pixel_size = 0.011
-		label.modulate = Color("#c0621a") if item.get_meta("model_source","") == "Placeholder" else Color("#4b3121")
-		label.outline_modulate = Color("#fff5df")
+		label.modulate = Color("#ffbc80") if item.get_meta("model_source","") == "Placeholder" else Color("#dbfff7")
+		label.outline_modulate = Color("#062a32")
 		label.outline_size = 10
 	title.text = "Models %d–%d of %d    /    %s" % [first+1,last,catalog.size(),"Shiny" if rare else "Standard"]
 	refresh_help()

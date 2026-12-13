@@ -1,7 +1,7 @@
 extends Control
 
 # Dashed "sewn" line drawn just inside a panel's edge.
-var tint = Color("#e8cf9f")
+var tint = Color("#70efd059")
 var radius = 18.0
 var dash = 9.0
 var gap = 7.0

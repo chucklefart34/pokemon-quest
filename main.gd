@@ -125,6 +125,7 @@ var run_recruits = 0
 var shake = 0.0
 var effects: Array[Dictionary] = []
 var biome = 0
+var world_env: Environment
 var animation_clock = 0.0
 const TYPES = ["","water","fire","grass","electric","normal","fighting","flying","poison","ground","rock","bug","ghost","steel","psychic","ice","dragon","dark","fairy"]
 const FRUIT_RECIPE = 19
@@ -271,6 +272,7 @@ func _ready():
 	light.light_energy = 0.85
 	var world = WorldEnvironment.new()
 	var env = Environment.new()
+	world_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#9ee7e0")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -282,7 +284,7 @@ func _ready():
 	add_child(terrain)
 	build_terrain()
 	for i in range(3):
-		team.append({"node":make_model(845,Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
+		team.append({"node":field_model(845,Vector3(i*2-2,0,5),i==1),"hp":9999.0,"attack":500.0,"max_hp":9999.0,"id":845,"shiny":i==1,"level":1,"xp":0,"stone":0})
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(ui)
@@ -527,7 +529,7 @@ func create_camp():
 					cube(station,Vector3(0,0.04,i*0.53),Vector3(1.56,0.09,0.45),Color("#c68751"))
 		var label = Label3D.new()
 		label.font = ui.title_font
-		label.outline_modulate = Color("#4b3121")
+		label.outline_modulate = Color("#062a32")
 		label.outline_size = 14
 		label.text = entry[0]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -611,31 +613,17 @@ func return_home():
 	build_terrain()
 
 func trail():
-	var grass = [Color("#5cb77b"),Color("#ce8751"),Color("#80c7cd"),Color("#5a4969")][biome]
-	var soil = [Color("#dfad75"),Color("#e8b976"),Color("#d6edf5"),Color("#ad6350")][biome]
-	cube(terrain,Vector3(0,-0.36,-26),Vector3(54,0.7,90),grass)
-	for row in range(-34,7):
-		var z = row*2.0
-		var d = absf(z-roundf(z/SPAN)*SPAN)
-		var width = lerpf(10.5,3.6,smoothstep(6.0,12.0,d))
-		cube(terrain,Vector3(0,-0.11,z),Vector3(width*2,0.22,2),soil.lightened(0.025*cos(row*2.1)+0.025))
-		for side in [-1,1]:
-			var edge = side*(width+1.5)
-			cube(terrain,Vector3(edge,0.16,z),Vector3(3,0.36,2),soil.darkened(0.43))
-			cube(terrain,Vector3(edge,0.41,z),Vector3(3,0.16,2),grass.lightened(0.09))
-			var trunk = Vector3(edge+side*(0.5+cos(row*4.2)),0,z)
-			if row%2 == 0:
-				cube(terrain,trunk+Vector3.UP,Vector3(0.72,2,0.74),Color("#684431"))
-				for tier in range(3):
-					var size = 3.4-tier*0.8
-					cube(terrain,trunk+Vector3.UP*(1.9+tier*0.86),Vector3(size,1.35,size),grass.darkened(0.35-tier*0.14)).rotation.y = row*0.3+tier*0.4
-			else:
-				for j in range(3):
-					cube(terrain,trunk+Vector3(j*0.4,0.68,j*0.35),Vector3.ONE*(0.68+j*0.08),grass.lightened(j*0.09)).rotation.y = row
-			cube(terrain,Vector3(side*(width-0.7+0.3*sin(row)),0.012,z),Vector3(0.42,0.02,0.23),soil.darkened(0.12)).rotation.y = row
-	for z in [-13,-39]:
-		for side in [-1,1]:
-			cube(terrain,Vector3(side*0.45,0.03,z),Vector3(1.2,0.03,0.26),Color("#ffe28a")).rotation.y = -side*0.62
+	var stage = preload("res://rumble_stage.gd").new()
+	terrain.add_child(stage)
+	stage.build(biome,SPAN)
+	world_env.background_color = stage.sky()
+	world_env.fog_enabled = true
+	world_env.fog_light_color = stage.fog()
+	world_env.fog_density = 0.0045
+	world_env.fog_sky_affect = 0.0
+	world_env.adjustment_enabled = true
+	world_env.adjustment_saturation = 1.12
+	world_env.adjustment_contrast = 1.06
 
 func walk_trail(delta):
 	var end = trail_center()-SPAN+5
@@ -663,6 +651,9 @@ func build_terrain():
 	if active:
 		trail()
 	else:
+		world_env.background_color = Color("#9ee7e0")
+		world_env.fog_enabled = false
+		world_env.adjustment_enabled = false
 		terrain.add_child(preload("res://coast.gd").new())
 
 func pulse(pos: Vector3, color: Color):
@@ -704,7 +695,7 @@ func reward_line(message: String, tint: Color):
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_font_size_override("font_size",18)
 	line.add_theme_color_override("font_color",tint)
-	line.add_theme_color_override("font_outline_color",Color("#4b3121"))
+	line.add_theme_color_override("font_outline_color",Color("#062a32"))
 	line.add_theme_constant_override("outline_size",6)
 	reward_feed.add_child(line)
 	var fade = line.create_tween()
@@ -812,12 +803,20 @@ func set_edges(enabled: bool):
 	gallery.beveled = enabled
 	for member in team:
 		var old = member.node
-		var fresh = make_model(member.id,old.position,member.shiny)
+		var fresh = field_model(member.id,old.position,member.shiny)
 		fresh.transform = old.transform
 		member.node = fresh
 		old.queue_free()
 	save_game()
 	refresh()
+
+const TypeRing = preload("res://type_ring.gd")
+
+# Models that stand in the world get a glowing ring in their type colours.
+func field_model(id: int, pos: Vector3, is_shiny: bool):
+	var n = make_model(id,pos,is_shiny)
+	TypeRing.attach(n,dex.get_species(id).get("types",["normal"]))
+	return n
 
 func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	var n = Node3D.new()
@@ -1939,7 +1938,7 @@ func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, ston
 	var old = team[slot].node
 	var pos = old.position
 	old.queue_free()
-	team[slot] = {"node":make_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny,"level":level,"xp":xp,"stone":stone}
+	team[slot] = {"node":field_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny,"level":level,"xp":xp,"stone":stone}
 	apply_stats(team[slot])
 
 func apply_stats(p: Dictionary):
@@ -2258,7 +2257,7 @@ func spawn_room():
 		var rare = rng.randf() < SHINY_ODDS
 		if rare:
 			play_sound("shiny")
-		var n = make_model(id,book.spawn_point(i,count,room == 3)+Vector3.BACK*trail_center(),rare)
+		var n = field_model(id,book.spawn_point(i,count,room == 3)+Vector3.BACK*trail_center(),rare)
 		n.look_at(team[controlled].node.position,Vector3.UP)
 		if n.get_meta("model_source","") == "Placeholder" and not boss:
 			var tag = Label3D.new()
@@ -2266,7 +2265,7 @@ func spawn_room():
 			tag.text = str(dex.get_species(id).get("name","Visitor"))
 			tag.font_size = 40
 			tag.outline_size = 8
-			tag.outline_modulate = Color("#4b3121")
+			tag.outline_modulate = Color("#062a32")
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.position.y = 1.85
 			n.add_child(tag)
@@ -2336,7 +2335,7 @@ func damage_popup(pos: Vector3, amount: float, factor=1.0, incoming=false):
 		return
 	var label = Label3D.new()
 	label.font = ui.title_font
-	label.outline_modulate = Color("#4b3121")
+	label.outline_modulate = Color("#062a32")
 	label.text = ("−" if incoming else "")+str(maxi(1,roundi(amount))) if amount>0 else "Immune"
 	if factor!=1.0 and amount>0:
 		label.text += "  "+factor_text(factor)
