@@ -755,17 +755,18 @@ func refresh_moves():
 	next_refresh = g.animation_clock+0.08
 	var p = g.team[g.controlled]
 	var strike = g.basic_type(g.controlled)
-	var alt = g.primary_type(p.id) if g.type_changes.get(g.controlled,false) else g.other_type(p.id)
+	var alt = g.primary_type(p.id) if g.type_changes.get(g.controlled,false) else g.coverage[g.controlled]
 	var profile = g.elemental_profile(p.id)
 	var signature = strike+profile.kind+alt
 	if signature!=last_type:
 		last_type = signature
-		switch_type.text = "Switch hit to "+alt.capitalize()+"   R"
+		switch_type.text = "Switch to "+alt.capitalize()+"   R"
 		paint(switch_type,MINT)
 		charge.add_theme_stylebox_override("fill",box(g.MoveEffect.profile(strike).color,6))
 		g.special_bar.add_theme_stylebox_override("fill",box(profile.color,6))
 	var nearest = null
 	var danger = null
+	var priority = INF
 	var dist = INF
 	for foe in g.enemies:
 		if foe.hp<=0:
@@ -775,13 +776,18 @@ func refresh_moves():
 			dist = d
 			nearest = foe
 		if foe.windup>0 and is_instance_valid(foe.zone) and foe.zone.contains_point(p.node.position):
-			if danger==null or foe.windup<danger.windup:
+			var move = foe.zone.element if foe.zone.element!="" else g.enemy_type(foe)
+			var eta = foe.windup+(10.0 if g.type_multiplier(move,p.id)==0 else 0.0)
+			if eta<priority:
+				priority = eta
 				danger = foe
 	var hit_text = strike.capitalize()
 	var cast_text = profile.kind.capitalize()
 	if nearest!=null:
 		hit_text += " "+g.factor_text(g.type_multiplier(strike,nearest.id))
 		cast_text += " "+g.factor_text(g.type_multiplier(profile.kind,nearest.id))
+	if nearest!=null:
+		switch_type.text = "Switch to "+alt.capitalize()+"  "+g.factor_text(g.type_multiplier(alt,nearest.id))+"   R"
 	g.attack_button.text = ("Finisher!" if g.chain_hits==2 else "Attack   Space")+"\n"+hit_text
 	g.move_button.text = ("%.1fs" % g.cooldown if g.cooldown>0 else profile.name+"   Q")+"\n"+cast_text
 	if danger!=null:
