@@ -133,6 +133,20 @@ var bag = []
 var selected_gem = 0
 var socket = -1
 
+# Only discard the active slot. Keep the per-slot edge preference through startup.
+func reset_account() -> bool:
+	if active or not collection_open or ui.choice != 5 or not ui.reset_panel.visible:
+		return false
+	if FileAccess.file_exists(save_path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path)) != OK:
+		return false
+	get_tree().root.set_meta("reset_edges",rounded_edges)
+	if get_tree().current_scene == self:
+		if get_tree().reload_current_scene() != OK:
+			get_tree().root.remove_meta("reset_edges")
+			save_game()
+			return false
+	return true
+
 func change_mode():
 	save_game()
 	get_tree().root.set_meta("dev_session",not sandbox_mode)
@@ -224,6 +238,9 @@ func bird(pos: Vector3, gold: bool):
 	return n
 
 func _ready():
+	if get_tree().root.has_meta("reset_edges"):
+		rounded_edges = get_tree().root.get_meta("reset_edges")
+		get_tree().root.remove_meta("reset_edges")
 	rng.randomize()
 	register_models()
 	var base_folder = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
@@ -2723,6 +2740,11 @@ func dodge(direction: Vector3):
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if collection_open and ui.reset_panel.visible:
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			ui.back()
+			get_viewport().set_input_as_handled()
+		return
 	if collection_open and event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE and not search_box.has_focus() and not ui.code_box.has_focus():
 		ui.back()
 		get_viewport().set_input_as_handled()
