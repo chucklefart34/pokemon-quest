@@ -1,7 +1,7 @@
 extends ColorRect
 
 var catalog: Array = []
-const FEATURED = [50,51,69,74,75,76,82,100,134]
+var kanto_ids = range(1,152)
 var prior_ids = []
 var prior_index = 0
 var prior_grid = false
@@ -67,7 +67,7 @@ func _ready():
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation",8)
 	stack.add_child(tools)
-	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["New 9",KEY_N],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
+	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
 		var item = Button.new()
 		item.text = pair[0]
 		if pair[1] == KEY_N:
@@ -91,7 +91,7 @@ func _ready():
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
 	grid = false
 	prior_ids = []
-	featured_button.text = "New 9"
+	featured_button.text = "Kanto"
 	catalog = ids.duplicate()
 	catalog.sort()
 	current = maxi(0,catalog.find(start_id))
@@ -189,7 +189,7 @@ func handle_key(key: int):
 				prior_ids = catalog
 				prior_index = current
 				prior_grid = grid
-				catalog = FEATURED.duplicate()
+				catalog = kanto_ids.duplicate()
 				current = 0
 				grid = true
 				featured_button.text = "Back"
@@ -198,7 +198,7 @@ func handle_key(key: int):
 				prior_ids = []
 				current = prior_index
 				grid = prior_grid
-				featured_button.text = "New 9"
+				featured_button.text = "Kanto"
 			rebuild()
 		KEY_H:
 			beveled = not beveled
