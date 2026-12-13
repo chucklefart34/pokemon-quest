@@ -329,7 +329,7 @@ func build(game,parent,id,shiny):
 				var w = 0.81 if id==99 and s==1 else (0.56 if id>=98 else 0.38)
 				b(s*0.67,0.48,-0.46,0.23,0.19,0.8,c)
 				for j in [-1,1]:
-					b(s*0.73+j*w*0.28,0.61,-0.86,w*0.46,w*0.85,w,c,-j*0.26)
+					b(s*(0.91 if id==99 else 0.73)+j*w*0.28,0.61,-0.86,w*0.46,w*0.85,w,c,-j*0.26)
 			if id<48:
 				for x in ([0.0] if id==47 else [-0.3,0.3]):
 					var w = 1.64 if id==47 else 0.61
@@ -489,7 +489,8 @@ func build(game,parent,id,shiny):
 			if id==80:
 				for i in range(3):
 					b(0,0.78+i*0.26,1.43,0.81-i*0.18,0.29,0.77-i*0.17,VIOLET.lightened(i*0.12))
-				eyes(0.77,1.04,0.21)
+				for s in SIDES:
+					g.dot_eye(n,Vector3(s*0.21,0.77,1.83),0.125)
 			else:
 				b(0,1.12,1.38,0.26,0.32,0.26,IVORY)
 		83,84,85:
