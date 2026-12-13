@@ -244,6 +244,162 @@ const DESIGNS = {
 	491:["#313140","#493655","wraith","whiteplume","redcollar","claws"], # Darkrai
 	492:["#f4f0e8","#e9f0ed","squat","meadow","flowers"], # Shaymin
 	493:["#eeeeed","#f4df91","deity","haloaxis","goldhooves","longcrest"], # Arceus
+	494:["#f7dfa2","#fffaf0","pixie","victory","cheekfins","smallwings"], # Victini
+	495:["#61ae67","#409e91","lizard","ivorybib","goldcollar","fanleaf"], # Snivy
+	496:["#65b465","#48bca1","runner","ivorybib","goldcollar","leafarms","fanleaf"], # Servine
+	497:["#589960","#46a494","serpent","regal","goldspots","leaffans"], # Serperior
+	498:["#f99546","#f7cf5e","squat","pig","earsblack","hindblack","curlball"], # Tepig
+	499:["#df8840","#f5ac43","bear","pig","earsblack","blackpants","zigbelt"], # Pignite
+	500:["#c65132","#505069","titan","pig","firebeard","blackpants","swirls","blackgloves"], # Emboar
+	501:["#fcfcf5","#fff3dd","child","otterears","nose","ottercoat","scallop"], # Oshawott
+	502:["#63b4ce","#72a6bf","upright","otterears","whiskers","navykilt","shells"], # Dewott
+	503:["#376588","#354471","beast","shellhelm","moustache","legarmor","tailfin"], # Samurott
+	504:["#b37c51","#9f856c","cub","raccoon","buckteeth","lookouttail"], # Patrat
+	505:["#975444","#987542","upright","raccoon","buckteeth","vest","lookouttail"], # Watchog
+	506:["#ca8850","#deb077","cub","pointed","fluffface"], # Lillipup
+	507:["#c49765","#d5a168","hound","pointed","beard","cape"], # Herdier
+	508:["#a6774d","#c79e61","heavy","beard","longbeard","cape","floppyear"], # Stoutland
+	509:["#87518c","#554995","cub","catears","creamface","hooktail"], # Purrloin
+	510:["#78508b","#9a4559","hound","catears","redmask","hooktail","goldspots"], # Liepard
+	511:["#86c65c","#98d649","imp","monkeyears","ivorybib","broccoli","tailbulb"], # Pansage
+	512:["#59ab63","#62cb66","runner","monkeyears","ivorybib","pompadour","leaftail"], # Simisage
+	513:["#d95645","#f48347","imp","monkeyears","ivorybib","hotcurl","tailbulb"], # Pansear
+	514:["#d95742","#f17944","runner","monkeyears","ivorybib","hotcurl","whitecollar","firetail"], # Simisear
+	515:["#56b7dd","#52d6ce","imp","monkeyears","ivorybib","fountain","tailbulb"], # Panpour
+	516:["#54b5da","#5295d2","dancer","monkeyears","ivorybib","fountain","locks","skirt"], # Simipour
+	517:["#f5b5cc","#f7df78","round","sleepnose","flowers"], # Munna
+	518:["#9886b5","#8586c0","orb","sleepnose","dreamcloud"], # Musharna
+	519:["#aeb3bd","#9eafc7","bird","beak","darkbib"], # Pidove
+	520:["#858d94","#8c999a","bird","beak","darkbib","browstripe","fork"], # Tranquill
+	521:["#656371","#70685c","raptor","beak","carnival","greenpants","longtail"], # Unfezant
+	522:["#464456","#594c81","hound","boltcrest","zebra"], # Blitzle
+	523:["#383443","#554469","hound","boltcrest","zebra","boltback","longtail"], # Zebstrika
+	524:["#414561","#5d477d","geode","earhole","rocktip"], # Roggenrola
+	525:["#464462","#51457c","tripod","crystals"], # Boldore
+	526:["#414263","#4c456d","rockbeast","crystals","crystalcrown"], # Gigalith
+	527:["#95c3d9","#a6cf65","orb","batwings","heartnose"], # Woobat
+	528:["#589abd","#9dbc58","pixie","batwings","heartnose","whitecollar","pointed"], # Swoobat
+	529:["#514a4c","#645054","imp","pig","shovel","stripesblue"], # Drilbur
+	530:["#454151","#9a4056","bear","pig","shovel","drillcap","redslash"], # Excadrill
+	531:["#eba4a1","#b996d0","upright","creamface","floppyear","earcurl","ivorybib"], # Audino
+	532:["#b9ad98","#bda77d","child","redbands","timber"], # Timburr
+	533:["#9d9294","#a28874","bear","redbands","curlyhair","girder"], # Gurdurr
+	534:["#9c8073","#b99366","giant","rednose","redbands","pillars"], # Conkeldurr
+	535:["#424451","#50484c","orb","creamface","disks","lowfin"], # Tympole
+	536:["#539bc2","#4ba7ae","round","ivorybib","disks","bubblestop"], # Palpitoad
+	537:["#398da8","#4da47b","gorilla","bubblestop","knuckles","bluebelly"], # Seismitoad
+	538:["#c4534b","#d46748","bear","gi","brows"], # Throh
+	539:["#4186bc","#645d9d","fighter","gi","browstripe"], # Sawk
+	540:["#f6c442","#e2ad39","crawler","leafhood","feelers"], # Sewaddle
+	541:["#e9c442","#d6b040","budbody","leafhood","leafcoat"], # Swadloon
+	542:["#7cba44","#a5c249","dancer","leafhood","sickles","yellowstripe"], # Leavanny
+	543:["#a3455e","#9f5d47","crawler","feelers","backbands","fork"], # Venipede
+	544:["#786581","#995979","wheel","spikes"], # Whirlipede
+	545:["#9f3055","#d34848","centipede","feelers","backbands","fork"], # Scolipede
+	546:["#f5edd6","#f9f6ed","orb","leafears","wool"], # Cottonee
+	547:["#94694a","#916042","pixie","wool","greenhorns"], # Whimsicott
+	548:["#b7d86f","#e1cf64","budbody","crownleaf","whitecollar"], # Petilil
+	549:["#89be5e","#82c589","gown","leafskirt","bigbloom","locks"], # Lilligant
+	550:["#559966","#70bb67","fish","redstripe","teeth","sail"], # Basculin
+	551:["#c89a68","#caba65","longbody","darkmask","crocsnout","blackstripes"], # Sandile
+	552:["#b98b58","#998058","upright","darkmask","crocsnout","blackstripes","longtail"], # Krokorok
+	553:["#c84b4d","#975344","titan","darkmask","crocsnout","blackstripes","longtail","claws"], # Krookodile
+	554:["#d54b34","#df5269","round","goldbrows","goldbuttons","palms"], # Darumaka
+	555:["#cb4830","#993547","gorilla","firebrows","teeth","goldbuttons"], # Darmanitan
+	556:["#70b64e","#8dc059","upright","cactus","flowerears","zigbelt"], # Maractus
+	557:["#ed8b44","#e68847","crab","rockhome"], # Dwebble
+	558:["#d16a38","#b4af57","lobster","strata"], # Crustle
+	559:["#f4b938","#e89d3d","child","baggy","crest1","teeth"], # Scraggy
+	560:["#e28b35","#d3a92d","runner","baggy","mohawk","darkbib"], # Scrafty
+	561:["#3c4654","#477449","totem","rainbowwings"], # Sigilyph
+	562:["#47414f","#525577","ghost","ghostarms","facemask"], # Yamask
+	563:["#d9ae51","#e5dbcf","coffin","ghostarms","bluebars"], # Cofagrigus
+	564:["#568cb1","#549a9c","turtle","darkmask","shellback","flippers"], # Tirtouga
+	565:["#4f8cb0","#548da2","bear","darkmask","shellback","flippers","armor"], # Carracosta
+	566:["#e7c45b","#f7d864","bird","redbill","plumage","fork"], # Archen
+	567:["#efc950","#edce54","raptor","redbill","plumage","longtail","cheekfins"], # Archeops
+	568:["#5c8272","#517986","round","trashknot","trasharms"], # Trubbish
+	569:["#527364","#488899","sludge","trashknot","trasharms","junk"], # Garbodor
+	570:["#494651","#4a4a52","cub","pointed","redtuft","darkmane","redboots"], # Zorua
+	571:["#49454f","#594c65","fighter","pointed","foxmane","redclaws"], # Zoroark
+	572:["#b7afb0","#e4a7b4","child","bigears","flufftail"], # Minccino
+	573:["#b8b2ac","#cdb599","child","bigears","flufftail","scarf"], # Cinccino
+	574:["#454254","#53475c","child","pinkface","bow","bowsides"], # Gothita
+	575:["#474355","#5c4964","upright","pinkface","bowsides","puffhair","bow"], # Gothorita
+	576:["#403e50","#564157","dancer","pinkface","tierdress","bowsides"], # Gothitelle
+	577:["#a8e2b2","#91dae0","orb","cell","curlcrest"], # Solosis
+	578:["#9bdeb2","#73ceda","blob","cell","droplet"], # Duosion
+	579:["#95d9ab","#80c6e7","orb","cell","cellarms"], # Reuniclus
+	580:["#91d6e2","#ecabc8","bird","bill","tuft"], # Ducklett
+	581:["#f4f4f9","#f6ebfa","swan","bill","crest3","bluewings"], # Swanna
+	582:["#99c9e9","#c1acd9","icecone","scoop"], # Vanillite
+	583:["#84bce0","#a197c8","icecone","scoop","icicles"], # Vanillish
+	584:["#7cb5dd","#9d9ada","doublecone","icicles","straw"], # Vanilluxe
+	585:["#e696a6","#e98db5","hound","bigears","yellowstripe","flowers"], # Deerling
+	586:["#966445","#b68149","hound","antlers","flowers","whitecollar"], # Sawsbuck
+	587:["#faf6ed","#fcf1d7","pixie","earsblack","glide","cheeks","blacktail"], # Emolga
+	588:["#4c74af","#4eae9b","tiny","horn","goldbib","darkmask"], # Karrablast
+	589:["#a3a5af","#b9b4a7","ghost","steelhelm","lances"], # Escavalier
+	590:["#efe3d9","#f4e6e2","tiny","ballcap","pinklip"], # Foongus
+	591:["#b7a49c","#b6a994","blob","ballcap","shieldhands","pinklip"], # Amoonguss
+	592:["#9cd6ea","#98dfca","ghost","frills","tentacles"], # Frillish
+	593:["#6fb5d9","#76c7b1","jelly","frills","tentacles","moustache","crownfur"], # Jellicent
+	594:["#e68ca1","#da89bf","heartfish","tallfins"], # Alomomola
+	595:["#f6d548","#c6df4f","crawler","fuzz","bluefeet"], # Joltik
+	596:["#edc643","#e9bf44","skater","fuzz","bluefeet","blackstripes"], # Galvantula
+	597:["#9caca6","#9c9daa","orb","thornball"], # Ferroseed
+	598:["#919d98","#978852","orb","thornball","thornarms"], # Ferrothorn
+	599:["#949fac","#b3a174","gears","cogpair"], # Klink
+	600:["#8593a1","#c09b6b","gears","cogpair","bigcog"], # Klang
+	601:["#86959f","#bca477","gears","cogpair","bigcog","spikering"], # Klinklang
+	602:["#f1f3ec","#dce8ed","fish","zigline"], # Tynamo
+	603:["#414c70","#566e65","eel","sucker","goldspots","sail"], # Eelektrik
+	604:["#344964","#458359","serpent","sucker","goldspots","finsarms"], # Eelektross
+	605:["#83c1c4","#799dbe","child","alienhead","fingers"], # Elgyem
+	606:["#a77a64","#b79773","ghost","alienhead","fingers","overcoat"], # Beheeyem
+	607:["#f2efff","#fffbfa","candle","wick"], # Litwick
+	608:["#464458","#44425b","lantern","wick","ghostarms"], # Lampent
+	609:["#403d59","#4c4651","lantern","wick","chandelier"], # Chandelure
+	610:["#789168","#92825d","child","tusks","finhorn"], # Axew
+	611:["#647f60","#566977","upright","axejaw","finhorn","armor"], # Fraxure
+	612:["#b1a43e","#474550","dragon","axejaw","finhorn","blackpants","claws"], # Haxorus
+	613:["#bce5f6","#c9bfec","child","roundears","sniffle","ivorybib"], # Cubchoo
+	614:["#e3f1fa","#d6e1fc","titan","roundears","icebeard","claws"], # Beartic
+	615:["#78a7db","#87d3ef","disk","snowstar","icefangs"], # Cryogonal
+	616:["#9594a6","#9d999b","shell","helmet","pinklip"], # Shelmet
+	617:["#a63f61","#bd4864","ghost","ninja","wraps","streamers"], # Accelgor
+	618:["#966a50","#b99259","flatfish","yellowcross","flippers"], # Stunfisk
+	619:["#f0cf7d","#eadd93","child","redboots","cuffs","browstripe"], # Mienfoo
+	620:["#f5ebea","#f6f3eb","fighter","whiskers","sleeves","sickletail"], # Mienshao
+	621:["#32628a","#71924d","dragon","redhead","batwings","ridge"], # Druddigon
+	622:["#558f91","#4a6f78","golem","rune","bands"], # Golett
+	623:["#48838a","#556969","giant","rune","shoulderstones","goldbands"], # Golurk
+	624:["#b64548","#ce535f","imp","steelhelm","blades","darkbib"], # Pawniard
+	625:["#c13f46","#4e65ac","fighter","steelhelm","blades","darkbib","bellyblades"], # Bisharp
+	626:["#885a43","#97554c","beast","afro","horns","goldbands"], # Bouffalant
+	627:["#f1eeea","#f3e6d8","bird","beak","feather","darkbib"], # Rufflet
+	628:["#a03b44","#365489","raptor","beak","feathercrown","bluebelly","whitecollar"], # Braviary
+	629:["#504553","#794e58","bird","pinkface","beak","bonepants"], # Vullaby
+	630:["#54454c","#804957","raptor","pinkface","beak","bonepants","tuft"], # Mandibuzz
+	631:["#a64838","#b84037","upright","longnose","pipes","yellowstripe"], # Heatmor
+	632:["#717681","#827c63","crawler","pinchers","antenna","plates"], # Durant
+	633:["#486588","#65915c","cub","darkmane","bangs"], # Deino
+	634:["#365878","#57824f","hydra","bangs","batwings"], # Zweilous
+	635:["#3f587e","#538c54","hydra","bangs","redcollar","sixwings"], # Hydreigon
+	636:["#eee9de","#efe9d9","worm","sunhorns","darkmask"], # Larvesta
+	637:["#e9e7db","#eae5dc","moth","sunhorns","sunwings","bluebands"], # Volcarona
+	638:["#3f97af","#2966b0","deity","saberhorns","whitecollar","blackboots"], # Cobalion
+	639:["#8b8178","#999191","heavy","saberhorns","orangeplates","darkmane"], # Terrakion
+	640:["#81b94e","#92ba5c","deity","greenhorns","leafcape","pinkline"], # Virizion
+	641:["#64aa56","#6fb785","genie","cloudbase","stormtail","moustache"], # Tornadus
+	642:["#529cc9","#8473ab","genie","cloudbase","stormtail","moustache","horn"], # Thundurus
+	643:["#f4f5fa","#fbf6eb","dragon","turbine","featherwings","whiteplume","ribbons"], # Reshiram
+	644:["#383947","#3a4050","dragon","turbine","blackwings","thundercrest"], # Zekrom
+	645:["#d98146","#c47b38","genie","cloudbase","stormtail","moustache","goldcrest"], # Landorus
+	646:["#838992","#73728a","dragon","frozenwings","icehelm","goldcrest"], # Kyurem
+	647:["#77cbd9","#81dad7","hound","ivorybib","redcrest","horn","rainbowtail"], # Keldeo
+	648:["#ece9d6","#efdfda","dancer","musiclocks","note","blackdress"], # Meloetta
+	649:["#8055a1","#c84549","alien","cannonpack","armor","claws"], # Genesect
 }
 
 var y = 1.17
@@ -316,9 +472,9 @@ func build_region(game,parent,id,shiny):
 		eyes(y+0.03,z-0.015,0.19,0,0.104)
 	elif id == 376:
 		eyes(y+0.01,z,0.47)
-	elif id == 337:
+	elif id in [337,561]:
 		g.dot_eye(n,Vector3(0,y,z-0.02),0.17)
-	elif id not in [344,355,356,374,377,378,379,415,442,462,477,486]:
+	elif id not in [344,355,356,374,377,378,379,415,442,462,477,486,524,584,599,600,601,634,635]:
 		eyes(y+0.06,z,width*0.5,0,clampf(width*0.26,0.088,0.144))
 
 func body(kind):
@@ -487,6 +643,103 @@ func body(kind):
 			head(1.43,-0.49,1.09,0.73,0.98)
 			b(0,0.66,0,0.31,1.12,0.27,dark)
 			pair(0.29,0.19,0,0.73,0.22,0.46,c,0.37)
+		"geode","tripod","rockbeast":
+			head(0.84,-0.49,1.18 if kind=="rockbeast" else 0.94,0.87,1)
+			if kind=="geode":
+				feet(0.26,FUR)
+				pair(0.26,0.29,0,0.31,0.39,0.32,FUR)
+			elif kind=="tripod":
+				limbs(0.31,0.65,0,0.48,-0.51,-0.29,0.37,c)
+				b(0,0.32,0.49,0.39,0.64,0.41,c)
+			else:
+				for d in [-0.35,0.52]:
+					limbs(0.39,0.87,d,0.47,-0.65,0,0.42,c)
+					pair(0.87,0.19,d,0.52,0.38,0.51,dark)
+		"wheel":
+			head(0.79,-0.43,0.89,0.91,0.91)
+			for i in range(10):
+				var a = i*TAU/10
+				b(0,0.79+0.57*sin(a),0.57*cos(a),0.77,0.39,0.41,c if i%2 else dark,0,-a)
+			pair(0.41,0.79,0,0.16,0.38,0.38,RED)
+		"centipede":
+			head(1.43,-0.91,0.79,0.68,0.73)
+			for j in range(6):
+				var d = -0.29+j*0.31
+				var h = 0.59+0.38*maxf(0,2-j)
+				b(0,h,d,0.91,0.65,0.49,c)
+				pair(0.44,h,d,0.09,0.25,0.22,VIOLET)
+				if j>=2:
+					limbs(0.32,h,d,0.29,-0.51,0.05,0.16,BLACK)
+		"totem":
+			head(1.78,-0.21,0.36,0.68,0.42)
+			b(0,0.99,0,0.93,0.94,0.72,GOLD)
+			belly(1.16,-0.37,0.91,0.37,TEAL)
+			pair(0.32,0.35,0,0.12,0.54,0.14,BLACK,0.26)
+		"coffin":
+			head(1.15,-0.38,1.1,1.73,0.76)
+			belly(1.27,-0.39,0.84,0.58,BLACK)
+			y=1.27
+			z=-0.41
+		"icecone","doublecone":
+			var twin = kind=="doublecone"
+			var h = 0.56 if species_id==582 else 0.99
+			for i in range(3):
+				b(0,h*(i+0.5)/3,0,0.28+i*0.19,h/3+0.03,0.29+i*0.16,c)
+			if twin:
+				pair(0.41,h+0.31,0,0.82,0.71,0.77,SNOW)
+				pair(0.41,h+0.78,0,0.53,0.27,0.57,SNOW)
+				for s in SIDES:
+					eyes(h+0.35,-0.39,0.19,s*0.41,0.093)
+			else:
+				head(h+0.32,-0.42,0.87,0.66,0.84)
+		"jelly":
+			head(1.32,-0.68,1.65,1.11,1.36)
+			b(0,0.62,0,0.78,0.67,0.73,pale)
+		"gears":
+			for s in SIDES:
+				var h = 1.12+s*0.13
+				bead(s*0.41,h,0,0.59,c)
+				g.dot_eye(n,Vector3(s*0.41,h,-0.31),0.14)
+		"candle","lantern":
+			head(1,-0.4,0.81,0.74,0.8)
+			if kind=="candle":
+				b(0,0.43,0,0.69,0.5,0.74,c)
+				pair(0.41,0.59,0,0.21,0.24,0.24,c)
+			else:
+				belly(y,z,0.69,0.52,Color("#f9e8a9"))
+				z-=0.025
+				b(0,1.41,0,1.24,0.16,1.14,c)
+				b(0,0.58,0,0.71,0.19,0.71,c)
+		"flatfish":
+			head(0.21,-0.62,1.36,0.27,1.24)
+			b(0,0.21,0.71,0.79,0.16,0.67,GOLD)
+		"hydra":
+			b(0,0.82,0.16,0.96,0.77,1.17,c)
+			legs(0.31,0.61,0.56,dark)
+			chain(4,0.49,c)
+			if species_id==635:
+				head(1.69,-0.66)
+				eyes(y+0.04,z)
+			for s in SIDES:
+				var x = s*(0.96 if species_id==635 else 0.51)
+				var h = 1.04 if species_id==635 else 1.48
+				stalk(0,0.87,0,x,h-0.87,-0.41,0.36,c)
+				bead(x,h,-0.47,0.64,c)
+				b(x,h+0.31,-0.47,0.73,0.22,0.76,BLACK)
+				eyes(h,-0.79,0.16,x,0.09)
+		"genie":
+			head(1.67,-0.46,0.87,0.68,0.83)
+			b(0,0.93,0,1,0.89,0.66,c)
+			pair(0.56,1.07,-0.09,0.37,0.52,0.53,c)
+			pair(0.32,1.02,-0.43,0.86,0.24,0.28,c,0.16)
+			b(0,1.99,0,1.09,0.26,0.81,SNOW)
+
+func cog(x,h,d,r,tint):
+	for j in range(8):
+		var a = j*PI/4
+		b(x+sin(a)*r,h+cos(a)*r,d,r*0.39,r*0.57,0.21,tint,-a)
+	b(x,h,d,r*1.52,r*1.52,0.23,tint)
+
 func detail(key):
 	match key:
 		"redbelly","redbib":
@@ -1265,3 +1518,384 @@ func detail(key):
 		"goldhooves":
 			for d in [-0.27,0.64]:
 				pair(0.29,0.12,d,0.32,0.24,0.37,GOLD)
+
+		"victory":
+			pair(0.46,y+0.72,z+0.29,0.29,1.23,0.29,ORANGE,-0.53)
+			pair(0.51,y+0.81,z+0.13,0.13,0.71,0.04,RED,-0.53)
+		"ivorybib","darkbib","bluebelly","goldbib":
+			var col = {"ivorybib":IVORY,"darkbib":BLACK,"bluebelly":BLUE,"goldbib":GOLD}[key]
+			belly(y-0.52,chest,0.52,0.42,col)
+		"goldcollar","regal":
+			pair(0.41,y-0.29,z+0.38,0.21,0.67,0.3,GOLD,-0.82)
+			if key=="regal":
+				ring(0,1.21,-0.57,0.23,GOLD)
+		"fanleaf":
+			stalk(0,0.35,0.31,0,0.56,0.67,0.16,c)
+			pair(0.19,1.03,1.07,0.31,0.71,0.17,LEAF,-0.73)
+			b(0,1.19,1.08,0.27,0.72,0.19,LEAF)
+		"earsblack","otterears","roundears","bigears":
+			var w = 0.54 if key=="bigears" else 0.31
+			var tint = BLACK if key=="earsblack" else (BLUE if key=="otterears" else c)
+			pair(width,y+0.42,z+0.43,w,0.59 if key=="earsblack" else w,0.24,tint,-0.39)
+			if key=="bigears":
+				pair(width,y+0.43,z+0.3,0.31,0.34,0.04,PINK,-0.39)
+		"hindblack":
+			b(0,0.42,0.55,0.84,0.64,0.58,BLACK)
+		"curlball":
+			stalk(0,0.57,0.68,0,0.52,0.41,0.07,BLACK)
+			bead(0,1.09,1.09,0.28,RED)
+		"blackpants","greenpants","baggy","bonepants","navykilt":
+			b(0,0.39,0.05,0.9 if species_id!=500 else 1.17,0.48,0.8,{"blackpants":BLACK,"greenpants":TEAL,"baggy":GOLD,"bonepants":IVORY,"navykilt":Color("#304670")}[key])
+			if key=="baggy":
+				pair(0.23,0.27,-0.09,0.43,0.44,0.62,GOLD)
+		"firebeard","firebrows":
+			for s in SIDES:
+				flame(s*width,y+(-0.36 if key=="firebeard" else 0.27),z+0.18)
+		"ottercoat":
+			b(0,0.38,0.06,0.63,0.46,0.79,TEAL)
+			feet(0.19,BLUE)
+		"scallop","shells":
+			for s in ([0] if key=="scallop" else SIDES):
+				b(s*0.29,0.39,-0.37,0.31,0.27,0.09,IVORY)
+				b(s*0.29,0.26,-0.37,0.17,0.11,0.11,GOLD)
+		"shellhelm":
+			b(0,y+0.38,z+0.37,1.14,0.27,0.91,IVORY)
+			stalk(0,y+0.46,z+0.22,0,0.29,-1.06,0.19,IVORY)
+		"tailfin":
+			pair(0.19,0.63,1.69,0.27,0.91,0.27,c,0.47)
+		"lookouttail":
+			stalk(0,0.47,0.31,0,0.64,0.69,0.31,c)
+			b(0,1.19,1.07,0.43,0.31,0.44,IVORY)
+		"vest":
+			pair(0.22,0.69,-0.31,0.14,0.71,0.05,GOLD,0.41)
+			belly(0.54,-0.33,0.79,0.12,GOLD)
+		"fluffface","beard","longbeard":
+			pair(width*0.71,y-0.18,z,0.38,0.39,0.24,IVORY,0.51)
+			if key=="longbeard":
+				limbs(0.26,y-0.09,z-0.12,0.58,-0.64,0.04,0.21,IVORY)
+			elif key=="fluffface":
+				pair(0.21,y+0.28,z,0.4,0.19,0.19,IVORY,-0.33)
+		"cape":
+			b(0,0.99,0.31,1.02,0.46,1.19,Color("#3a4862"))
+		"hooktail":
+			stalk(0,0.74,0.61,0.38,0.65,0.64,0.09,c)
+			b(0.54,1.49,1.24,0.49,0.13,0.17,c,0.61)
+		"redmask":
+			belly(y+0.06,z+0.004,width*1.78,0.26,RED)
+		"broccoli","pompadour","hotcurl","fountain":
+			bead(0,y+0.56,z+0.37,0.52,c)
+			pair(0.27,y+0.63,z+0.4,0.36,0.39,0.45,c,-0.47)
+			if key=="pompadour":
+				b(0,y+0.91,z+0.29,0.51,0.59,0.51,c,0,-0.33)
+			elif key=="hotcurl":
+				plume(0,y+0.55,z+0.39,c)
+			elif key=="fountain":
+				pair(0.27,y+0.87,z+0.41,0.21,0.49,0.23,c,-0.89)
+		"locks":
+			pair(width,y-0.21,z+0.32,0.24,0.97,0.37,c,0.17)
+		"sleepnose":
+			b(0,y-0.12,z-0.14,0.27,0.43,0.39,c,0,0.39)
+		"dreamcloud":
+			for j in range(4):
+				bead(0,y+0.43+j*0.24,j*0.24,0.47-j*0.06,PINK)
+		"carnival":
+			pair(0.39,y+0.21,z+0.09,0.23,0.38,0.23,PINK,-0.57)
+			limbs(0.41,y+0.34,z+0.16,0.59,0.34,0.94,0.06,PINK)
+		"boltcrest","boltback":
+			for i in range(3):
+				b(0,y+0.49-i*0.07,z+0.32+i*0.18,0.18,0.49,0.24,SNOW,0,0.45)
+			if key=="boltback":
+				spikes(1.31,0.24,4,SNOW)
+		"zebra":
+			for j in range(3):
+				pair(0.416,0.92,j*0.39-0.18,0.04,0.63,0.14,SNOW,0,0.41)
+			belly(y+0.17,z,0.13,0.34,SNOW)
+		"earhole":
+			ring(0,y,z-0.04,0.24,FUR)
+			bead(0,y,z,0.33,BLACK)
+		"rocktip":
+			b(0,y+0.59,0,0.35,0.41,0.41,FUR,0.19)
+		"crystals","crystalcrown":
+			var gem = TEAL if rare else RED
+			if key=="crystals":
+				pair(0.48,y+0.37,0,0.27,0.67,0.26,gem,-0.48)
+				b(0,y+0.57,0,0.27,0.59,0.29,gem)
+			else:
+				pair(0.79,0.61,-0.37,0.23,0.41,0.26,gem,0.33)
+				b(0,y+0.26,z-0.09,0.21,0.83,0.28,gem,0,0.56)
+		"batwings":
+			wings(y-0.17,BLACK,VIOLET)
+		"heartnose":
+			bead(0,y-0.06,z-0.1,0.29,PINK)
+			pair(0.049,y,z-0.25,0.08,0.13,0.03,BLACK,-0.54)
+		"shovel":
+			for j in range(3):
+				pair(0.63,0.42+j*0.14,-0.36,0.25,0.13,0.79,STEEL,0,-0.13)
+		"stripesblue":
+			pair(0.19,0.39,-0.31,0.1,0.37,0.06,BLUE,0.43)
+		"drillcap","steelhelm":
+			b(0,y+0.33,z+0.41,width*2.2,0.27,0.89,STEEL)
+			b(0,y+0.51,z+0.19,0.15,0.59,0.48,GOLD if species_id==625 else STEEL,0,0.53)
+		"earcurl":
+			for s in SIDES:
+				ring(s*0.61,y-0.42,z+0.31,0.14,IVORY)
+		"redbands":
+			pair(0.49,0.71,0,0.19,0.16,0.46,PINK)
+			belly(0.41,-0.31,0.45,0.13,PINK)
+		"timber","girder":
+			b(0.64,0.97,-0.29,0.32,2.22,0.37,FUR if key=="timber" else STEEL,-0.24)
+			if key=="girder":
+				pair(0.17,2,0,0.74,0.12,0.39,STEEL)
+		"curlyhair":
+			crown(y+0.46,z+0.34,5,PINK)
+		"pillars":
+			pair(1.14,0.81,-0.54,0.42,1.62,0.44,STEEL,-0.12)
+		"bubblestop":
+			pair(width*0.74,y+0.32,z+0.4,0.42,0.43,0.42,dark)
+			bead(0,y+0.47,z+0.4,0.36,dark)
+		"knuckles":
+			pair(0.97,0.42,-0.56,0.37,0.36,0.27,TEAL)
+		"gi":
+			b(0,0.71,0.06,0.87,0.71,0.81,SNOW)
+			b(0,0.52,0.06,0.91,0.13,0.84,BLACK)
+			pair(0.14,0.86,-0.36,0.066,0.53,0.045,BLACK,0.57)
+		"leafhood":
+			b(0,y+0.39,z+0.36,width*2.39,0.29,0.94,foliage)
+			pair(width,y,z+0.38,0.17,0.68,0.73,foliage)
+		"backbands":
+			for i in range(3):
+				b(0,0.55,i*0.34,0.94,0.61,0.11,BLACK)
+		"greenhorns":
+			limbs(0.21,y+0.21,z+0.4,0.64,0.24,0.22,0.23,LEAF)
+		"bigbloom":
+			petals_at(0,y+0.62,z+0.21,ORANGE)
+		"redstripe":
+			belly(y+0.24,z,0.89,0.13,RED)
+		"crocsnout":
+			b(0,y-0.17,z-0.22,width*1.63,0.31,0.57,c)
+			pair(0.17,y-0.04,z-0.43,0.08,0.08,0.07,BLACK)
+		"goldbuttons":
+			pair(0.17,y-0.24,z,0.13,0.13,0.06,GOLD)
+		"flowerears":
+			for s in SIDES:
+				stalk(s*0.29,y+0.27,0,s*0.27,0.64,0,0.16,c)
+				petals_at(s*0.56,y+0.91,0,PINK)
+		"rockhome","strata":
+			b(0,1.07,0.41,1.23,0.93,1.1,FUR)
+			if key=="strata":
+				for j in range(3):
+					b(0,1.41+j*0.23,0.36,2.13,0.24,1.73,FUR.darkened(j*0.17))
+		"mohawk":
+			plume(0,y+0.39,z+0.24,RED)
+		"rainbowwings":
+			for j in range(4):
+				pair(0.59+j*0.19,1.51,0,0.16,1.14-j*0.11,0.15,[RED,GOLD,TEAL,BLACK][j],-0.41)
+		"ghostarms":
+			for h in ([0.76,1.51] if species_id==563 else [y]):
+				limbs(width-0.06,h,0,0.71,0.19,0,0.09,BLACK)
+				pair(width+0.65,h+0.19,0,0.25,0.27,0.17,BLACK)
+		"facemask":
+			b(0,0.37,-0.46,0.56,0.53,0.16,GOLD)
+			pair(0.13,0.42,-0.56,0.07,0.13,0.04,FUR)
+		"plumage":
+			for j in range(4):
+				pair(0.51+j*0.18,0.81,0.04,0.23,0.17,0.87-j*0.11,[RED,GOLD,TEAL,BLUE][j])
+		"trashknot":
+			pair(0.18,y+0.53,0,0.23,0.43,0.19,c,-0.63)
+		"trasharms":
+			limbs(width-0.04,y,0,0.47,-0.38,0,0.23,FUR)
+		"junk":
+			for i in range(5):
+				bead(0.43*sin(i*2),y+0.38*cos(i*2),z,0.16,[PINK,BLUE,IVORY][i%3])
+		"redtuft","foxmane":
+			var hair = VIOLET if rare else RED
+			plume(0,y+0.36,z+0.34,hair)
+			if key=="foxmane":
+				b(0,1.37,0.62,1.11,1.19,1.14,hair,0,-0.56)
+				bead(0,0.74,1.09,0.37,TEAL)
+				b(0,0.52,1.31,0.61,0.63,0.53,hair)
+		"redboots":
+			pair(0.26,0.14,-0.29,0.33,0.29,0.39,RED)
+		"flufftail":
+			b(0,0.76,0.69,0.56,1.29,0.46,pale,0,0.58)
+		"scarf":
+			collar(y-0.33,z+0.39,0.51,SNOW)
+			pair(0.47,0.54,0.31,0.34,0.94,0.41,SNOW,0.29)
+		"pinkface":
+			belly(y,z+0.004,width*1.69,0.56,PINK)
+		"bowsides":
+			pair(width,y+0.13,z+0.38,0.31,0.33,0.19,SNOW,0.74)
+		"puffhair":
+			pair(width+0.11,y+0.43,z+0.43,0.39,0.39,0.39,BLACK)
+		"tierdress":
+			for j in range(3):
+				skirt_at(0.31+j*0.33,0.61-j*0.11,BLACK)
+				pair(0.1,0.29+j*0.33,-0.74+j*0.11,0.16,0.12,0.07,SNOW,0.47)
+		"cell":
+			belly(y,z+0.004,0.72,0.63,Color("#e0edbc"))
+			ring(0,y,z,0.55,c)
+		"cellarms":
+			limbs(0.34,y,0,0.67,0.13,0,0.29,c)
+			pair(1.04,y+0.17,0,0.58,0.56,0.49,c)
+			pair(1.04,y+0.17,-0.25,0.27,0.29,0.1,IVORY)
+		"scoop":
+			b(0,y+0.32,0,0.93,0.29,0.89,SNOW)
+			plume(0,y+0.47,0,SNOW)
+		"icicles":
+			pair(0.39,0.79,0,0.16,0.67,0.17,pale,0.22)
+		"straw":
+			b(0.58,1.99,0,0.19,0.56,0.19,BLUE,-0.43)
+		"antlers":
+			limbs(0.19,y+0.31,z+0.44,0.63,0.67,0.04,0.12,FUR)
+			limbs(0.54,y+0.64,z+0.46,0,0.33,0,0.1,FUR)
+		"glide":
+			pair(0.69,0.71,0,0.71,0.19,0.88,GOLD,0.34)
+		"lances":
+			for j in range(5):
+				pair(0.61,0.76,-0.19-j*0.24,0.37-j*0.06,0.37-j*0.06,0.26,RED if j%2 else SNOW)
+		"ballcap":
+			var r = width*2.66
+			b(0,y+0.43,0,r,0.19,r,IVORY)
+			b(0,y+0.61,0,r*0.87,0.23,r*0.87,VIOLET if rare else RED)
+			b(0,y+0.51,0,r*1.01,0.07,r*1.01,BLACK)
+			bead(0,y+0.51,-r/2,0.21,SNOW)
+		"shieldhands":
+			pair(0.91,0.61,-0.24,0.59,0.57,0.26,IVORY)
+			pair(0.91,0.76,-0.25,0.61,0.29,0.28,VIOLET if rare else RED)
+			pair(0.91,0.61,-0.41,0.19,0.19,0.08,BLACK)
+		"frills":
+			collar(y-0.39,0,width,SNOW)
+		"tentacles":
+			for i in range(6):
+				var a = i*TAU/6
+				stalk(0.24*cos(a),y-0.31,0.24*sin(a),0.41*cos(a),-0.49,0.41*sin(a),0.16,pale)
+		"tallfins":
+			for s in SIDES:
+				b(0,y+s*0.56,0,0.34,0.78,0.21,dark,0,0.23*s)
+		"fuzz":
+			pair(0.36,y+0.32,z+0.34,0.28,0.31,0.32,c,-0.44)
+		"bluefeet":
+			for j in range(3):
+				var d = j*0.36-0.29
+				pair(1.17 if species_id==596 else 0.7,0.11,d*1.56,0.21,0.21,0.21,BLUE)
+		"thornball":
+			fan(9,y,0,0.62,BLUE if rare else LEAF)
+			pair(0.21,y-0.19,z-0.05,0.13,0.14,0.19,LEAF)
+		"thornarms":
+			for j in [-1,0,1]:
+				stalk(0,y+0.3,0,j*1.13,0.81-abs(j)*0.39,0.23,0.09,LEAF)
+				bead(j*1.13,y+1.11-abs(j)*0.39,0.23,0.41,STEEL)
+		"cogpair":
+			for s in SIDES:
+				cog(s*0.41,1.12+s*0.13,0,0.39,c)
+		"bigcog":
+			cog(0.41,1.21,0.24,0.78,dark)
+		"spikering":
+			collar(0.49,0,0.91,STEEL)
+			b(0,0.53,0,0.39,0.39,0.39,RED)
+		"sucker":
+			ring(0,y-0.13,z-0.09,0.21,RED)
+		"finsarms":
+			limbs(0.19,1.29,-0.23,0.86,-0.49,0.16,0.23,c)
+			pair(1.01,0.84,-0.11,0.34,0.31,0.41,IVORY)
+		"alienhead":
+			b(0,y+0.37,z+0.41,1.31,0.41,0.89,c)
+			pair(0.49,y,z+0.39,0.24,0.63,0.56,dark)
+		"fingers":
+			for j in range(3):
+				pair(0.67+j*0.11,0.58,-0.23,0.11,0.13,0.13,[RED,LEAF,BLUE][j])
+			limbs(0.39,0.76,0,0.39,-0.17,-0.14,0.19,c)
+		"overcoat":
+			pair(0.39,0.49,0,0.23,0.79,0.74,FUR,0.33)
+		"wick":
+			plume(0,y+0.56,0,ORANGE if rare else VIOLET)
+		"chandelier":
+			for i in range(2):
+				var x=0.79+i*0.42
+				limbs(0.21,0.74,0,x-0.21,-0.16,i*0.19,0.09,BLACK)
+				pair(x,0.82,i*0.19,0.11,0.57,0.11,BLACK)
+				for s in SIDES:
+					plume(s*x,1.19,i*0.19,ORANGE if rare else VIOLET)
+		"finhorn":
+			b(0,y+0.53,z+0.53,0.19,0.58,0.34,dark,0,0.52)
+		"axejaw":
+			pair(width,y-0.12,z-0.17,0.19,0.34,0.94,RED,0,-0.36)
+			pair(width,y+0.11,z-0.59,0.21,0.39,0.21,BLACK,0,-0.36)
+		"sniffle":
+			bead(0,y-0.14,z-0.05,0.14,BLACK)
+			b(0,y-0.36,z-0.07,0.16,0.32,0.16,BLUE)
+		"icebeard":
+			pair(0.21,y-0.43,z,0.18,0.51,0.17,BLUE,0.29)
+			b(0,y-0.49,z,0.18,0.74,0.17,BLUE)
+		"snowstar":
+			fan(6,y,0,0.73,pale)
+			ring(0,y,z,0.45,SNOW)
+		"icefangs":
+			limbs(0.17,y-0.31,z,0.22,-0.47,0,0.09,pale)
+		"ninja":
+			b(0,y+0.31,0,1.14,0.29,1,RED)
+			belly(y+0.07,z+0.004,0.93,0.24,Color("#38304d"))
+		"sleeves":
+			limbs(0.33,1.06,0,0.63,-0.91,-0.43,0.21,c)
+			pair(0.91,0.21,-0.39,0.26,0.29,0.29,VIOLET)
+		"redhead":
+			b(0,y,z+0.39,width*2.05,0.81,0.81,ORANGE if rare else RED)
+			z-=0.026
+		"rune":
+			b(0,0.71,-0.34,0.47,0.47,0.07,GOLD,0.78)
+			b(0,0.71,-0.39,0.29,0.29,0.07,dark,0.78)
+		"shoulderstones":
+			pair(0.69,1.07,0,0.61,0.51,0.67,c,0.36)
+		"bellyblades":
+			for j in range(3):
+				b(0,0.63+j*0.17,-0.36,0.64,0.09,0.37,STEEL)
+		"afro":
+			b(0,y+0.43,z+0.49,1.61,0.68,1.23,dark)
+			pair(0.61,y,z+0.44,0.36,0.57,0.89,dark)
+		"bangs":
+			if species_id!=634:
+				b(0,y+0.33,z+0.33,width*2.29,0.32,0.97,BLACK)
+		"sixwings":
+			for j in range(3):
+				limbs(0.26,1.11,0.36,1.14-j*0.21,0.16+j*0.49,0.33,0.22,BLACK)
+		"sunhorns":
+			for i in range(5):
+				var a = (i-2)*0.81
+				b(0.49*sin(a),y+0.49*cos(a),z+0.19,0.16,0.56,0.19,GOLD if rare else RED,-a)
+		"sunwings":
+			for j in [-1,0,1]:
+				pair(0.99,y+0.61*j,0.34,1.29,0.47,0.21,GOLD if rare else ORANGE,0.54*j)
+				pair(1.26,y+0.73*j,0.22,0.17,0.17,0.06,BLACK)
+		"saberhorns":
+			limbs(0.24,y+0.21,z+0.32,0.23,0.91,0.41,0.16,GOLD if species_id==638 else FUR)
+		"cloudbase":
+			for j in range(7):
+				bead(0.62*sin(j*TAU/7),0.49,0.49*cos(j*TAU/7),0.56,SNOW)
+		"stormtail":
+			for j in range(12):
+				var a = j*0.43
+				bead(1.17*sin(a),1.49-1.03*cos(a),0.61,0.41 if j%2 else 0.31,FUR if species_id==645 else BLACK)
+		"turbine":
+			for j in range(4):
+				var w = 0.59+j*0.19
+				b(0,0.63+j*0.09,0.56+j*0.26,w,w,0.32,c if j%2 else dark)
+			bead(0,0.89,1.51,0.61,RED if species_id==643 else BLUE)
+		"featherwings","frozenwings":
+			for j in range(5):
+				pair(0.61+j*0.29,1.39+j*0.18,0.27,0.41,1.11-0.11*j,0.49,SNOW if key=="featherwings" else BLUE,-0.51)
+		"icehelm":
+			b(0,y+0.31,z+0.31,1.16,0.31,1.19,BLUE)
+			pair(0.49,y,z+0.09,0.24,0.51,0.81,BLUE,0,0.39)
+		"rainbowtail":
+			for j in range(3):
+				b(0,0.96+j*0.14,1.06,0.29,0.16,0.91,[LEAF,GOLD,RED][j],0,-0.41)
+		"musiclocks":
+			b(0,y+0.37,z+0.39,1.04,0.31,0.97,TEAL)
+			b(0.54,y-0.24,0,0.39,1.49,0.67,TEAL,0.21)
+			for j in range(3):
+				b(0.53,y-0.41+j*0.17,-0.34,0.33,0.04,0.04,BLACK)
+		"cannonpack":
+			b(0,1.54,0.58,1.1,0.86,0.65,dark)
+			b(0,2.16,0.31,0.71,0.48,1.48,c)
+			b(0,2.16,-0.46,0.44,0.32,0.11,GOLD)
+			b(0,2.16,-0.53,0.29,0.21,0.07,BLACK)
