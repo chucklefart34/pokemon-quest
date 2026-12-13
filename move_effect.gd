@@ -37,10 +37,8 @@ var age = 0.0
 var duration = 0.42
 var reach = 1.0
 var source: Vector3
-var direction: Vector3
 var accent = false
 var hostile = false
-var charge = false
 var path = ""
 var zone_radius = 0.0
 var zone_inner = 0.0
@@ -75,7 +73,6 @@ func launch(element,origin,target,strong,enemy,full,pattern="",radius=0.0,inner=
 	palette(element)
 	position = target
 	source = origin-target
-	direction = -source.normalized() if source.length_squared()>0.001 else Vector3.FORWARD
 	accent = strong
 	hostile = enemy
 	detail = full
@@ -88,7 +85,6 @@ func launch(element,origin,target,strong,enemy,full,pattern="",radius=0.0,inner=
 
 func prepare(element):
 	palette(element)
-	charge = true
 	set_process(false)
 
 # Driven by the enemy's remaining windup, including pauses from freeze.
@@ -165,6 +161,8 @@ func draw_frame(t):
 	var w = reach*0.105*fade
 	point = Vector3.UP*(0.61+0.15*sin(t*PI))
 	footprint(t)
+	if path=="ring":
+		point = radial(t*2.0)*(zone_inner+zone_radius)*0.5+Vector3.UP*0.49
 	if path=="cast":
 		for i in range(7):
 			chip(point+radial(i*TAU/7+t)*r+Vector3.UP*t,Vector3(w,w*3,w),hot,t*PI+i)
