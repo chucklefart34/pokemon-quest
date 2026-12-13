@@ -40,6 +40,14 @@ Press G in the viewer for nine rotating models per page. Left and right flip pag
 
 Place self-contained GLB files in a models folder beside the executable or in the project root's models folder during development. Use four digits with an optional shiny suffix, for example 0001.glb and 0001_shiny.glb. IDs 0001 through 1025 are supported. Restart to rescan. Use Y up and face toward negative Z. The loader centers and grounds each model and keeps up to 24 recently loaded variants cached. Each variant falls back independently to a built-in model or placeholder. External files are not included with the game.
 
+## Reading a battle
+
+The two attack buttons show the move type and damage multiplier against the nearest foe. Switch the basic attack with **R** or the switch button above the fight controls. This resets the combo. The special keeps its own type. Dual-type teammates normally use their second type as the alternate. Single-type teammates get a coverage move. If a foe is immune to both options, the alternate becomes Rock for that room. Auto-controlled teammates switch away from an immune attack.
+
+Both defending types count. Two weaknesses give 4×, two resistances give 0.25× and opposite effects cancel. Immunity blocks the hit, status, interruption and knockback. An area move resolves separately for every enemy it reaches.
+
+Watch the red ground shapes. The type appears above the attacker during the windup. Inside a warning, the combat strip shows the incoming type, multiplier and time left. It prioritizes the earliest damaging threat. A dual-type boss can alternate types. Switching leaders changes the matchup, but the warning stays locked to the original area.
+
 ## Dungeon replay and combat
 
 Use [ and ] at camp to select any cleared dungeon or the next unlocked one. The expedition gate and Expedition button use that selection. Clearing a new dungeon advances the selection. Replaying keeps the same dungeon selected for farming. Defeat never reduces the highest unlock. The clock tracks active combat across all three rooms, excluding pickup time. Each dungeon saves its own fastest clear and clear count.
