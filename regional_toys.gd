@@ -974,7 +974,10 @@ func detail(key):
 			b(0,0.79,0.69,0.74,1.29,0.24,FUR,0,0.61)
 		"starend":
 			stalk(0,0.68,0.69,0.76,0.52,0.39,0.09,BLACK)
-			fan_offset(0.81,1.26,1.08,GOLD)
+			bead(0.81,1.26,1.08,0.25,GOLD)
+			for j in range(4):
+				var a = j*PI/2
+				b(0.81+0.19*sin(a),1.26+0.19*cos(a),1.08,0.12,0.21,0.12,GOLD,-a)
 		"blackboots","greenboots":
 			pair(0.29,0.21,-0.21,0.39,0.41,0.41,BLACK if key=="blackboots" else TEAL)
 		"spikyhair":
@@ -1020,7 +1023,7 @@ func detail(key):
 			if key=="lifering":
 				pair(0.43,0.91,0.13,0.26,1.13,0.36,GOLD)
 		"twintails":
-			limbs(0.13,0.61,0.29,0.56,0.28,1.13,c)
+			limbs(0.13,0.61,0.29,0.56,0.28,1.13,0.21,c)
 			pair(0.69,0.89,1.42,0.31,0.32,0.34,pale)
 		"cherry":
 			stalk(0,y+0.49,0,0.77,-0.41,0,0.06,LEAF)
