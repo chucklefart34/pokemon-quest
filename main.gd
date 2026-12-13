@@ -730,6 +730,11 @@ func populate_picker():
 
 const KantoToys = preload("res://kanto_toys.gd")
 
+const JohtoToys = preload("res://johto_toys.gd")
+
+func make_johto(parent,id,shiny):
+	JohtoToys.new().build_johto(self,parent,id,shiny)
+
 func make_kanto(parent,id,shiny):
 	KantoToys.new().build(self,parent,id,shiny)
 
@@ -737,6 +742,7 @@ func register_models():
 	for group in [
 		[quest_signature,[1,25,845]],
 		[make_kanto,KantoToys.COLORS.keys()],
+		[make_johto,JohtoToys.PALETTE.keys()],
 		[quest_batch,[4,7,133,10,11,13,14,39,54,129,132,81]],
 		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
 		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
