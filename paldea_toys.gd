@@ -305,7 +305,7 @@ func sculpt_paldea(id):
 				pair(0.49,1.23,0,0.41,0.28,0.54,dark,-0.44)
 		938:
 			head(0.86,-0.36,0.76,0.59,0.72)
-			b(0,1.13,0,0.84,0.39,0.79,GOLD)
+			b(0,1.21,0,0.84,0.38,0.79,GOLD)
 			stalk(0,0.62,0,0,-0.41,0.32,0.14,dark)
 			bead(0,0.21,0.32,0.23,accent)
 		939:
@@ -342,6 +342,7 @@ func sculpt_paldea(id):
 		946,947:
 			var r = 0.56 if id==946 else 0.82
 			head(r,-0.19,0.45,0.39,0.42)
+			limbs(0.13,r,0,r*0.81,-0.22,0,0.083,dark)
 			hoop(0,r,0,r,0.11,c)
 			for j in range(12):
 				var a = j*TAU/12
@@ -819,6 +820,7 @@ func sculpt_paldea(id):
 				stalk(-0.21,1.78,0,-0.16,0.49,0,0.19,IVORY)
 			else:
 				bead(0,1.38,0,0.37,IVORY)
+				stalk(0.49,1.04,0,0.26,0.61,0,0.08,foliage)
 				stalk(0.61,2.04,0,0.54,-1.03,-0.13,0.09,FUR)
 				bead(0.81,1.68,0,0.21,LEAF)
 				bead(-0.43,0.97,-0.53,0.16,LEAF)
@@ -887,11 +889,11 @@ func sculpt_paldea(id):
 			stalk(0,1.21,-0.21,0,1.93,-0.51,0.41,c)
 			for j in range(5):
 				pair(0.21,1.41+j*0.31,-0.27-j*0.08,0.09,0.14,0.46,BLACK,0,0.61)
-			head(3.37,-1.14,0.76,0.61,0.71)
+			head(3.44,-1.14,0.76,0.61,0.71)
 			mask_patch(STEEL)
 			for j in range(12):
 				var a = j*TAU/12
-				bead(0.87*sin(a),3.09+0.11*sin(3*a),-0.67+0.81*cos(a),0.53,VIOLET)
+				bead(0.87*sin(a),3.03+0.075*sin(3*a),-0.67+0.81*cos(a),0.53,VIOLET)
 			crown(3.81,-0.67,3,IVORY)
 			stalk(0,1.11,0.71,0,0.69,0.63,0.14,TEAL)
 			stalk(0,1.8,1.34,0,-0.31,0.71,0.14,TEAL)
