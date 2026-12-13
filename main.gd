@@ -20,8 +20,7 @@ var shiny_count = 0
 var sort_picker: OptionButton
 var shiny_filter: CheckButton
 var stat_details: Label
-var sound_player: AudioStreamPlayer
-var sounds: Dictionary = {}
+var soundtrack = preload("res://tide_audio.gd").new()
 const Training = preload("res://training.gd")
 var wave = 0
 var book = preload("res://expedition_book.gd").new()
@@ -124,7 +123,6 @@ var run_stones = 0
 var run_food = 0
 var run_recruits = 0
 var shake = 0.0
-var pickup_audio = AudioStreamPlayer.new()
 var effects: Array[Dictionary] = []
 var biome = 0
 var animation_clock = 0.0
@@ -134,6 +132,11 @@ var generations = []
 var bag = []
 var selected_gem = 0
 var socket = -1
+
+func change_mode():
+	save_game()
+	get_tree().root.set_meta("dev_session",not sandbox_mode)
+	get_tree().call_deferred("reload_current_scene")
 
 func eligible_gen(gen: int):
 	return gen <= book.unlocked_generation() and (generations.is_empty() or gen in generations)
@@ -201,29 +204,8 @@ func toy(parent: Node3D,pos: Vector3,size: Vector3,color: Color):
 	mesh.scale = size
 	return mesh
 
-func setup_audio():
-	sound_player = AudioStreamPlayer.new()
-	add_child(sound_player)
-	sound_player.volume_db = -16
-	for key in ["hit","special","recruit","shiny","pickup"]:
-		var samples = PackedByteArray()
-		var length = 0.32 if key == "shiny" else 0.12
-		var hz = 180.0 if key == "hit" else (440.0 if key == "special" else 660.0)
-		for i in range(int(22050*length)):
-			var t = float(i)/22050.0
-			if key == "pickup":
-				hz = 880.0 if t < 0.05 else 1320.0
-			var value = sin(TAU*(hz*t+400.0*t*t))*maxf(0,1.0-t/length)
-			samples.append(clampi(int(128+value*100),0,255))
-		var stream = AudioStreamWAV.new()
-		stream.format = AudioStreamWAV.FORMAT_8_BITS
-		stream.mix_rate = 22050
-		stream.data = samples
-		sounds[key] = stream
-
 func play_sound(key: String):
-	sound_player.stream = sounds[key]
-	sound_player.play()
+	soundtrack.cue(key)
 
 func bird(pos: Vector3, gold: bool):
 	var n = Node3D.new()
@@ -247,14 +229,12 @@ func _ready():
 	var base_folder = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
 	model_pack.scan(base_folder.path_join("models"))
 	add_child(loot)
-	add_child(pickup_audio)
-	pickup_audio.volume_db = -19
-	setup_audio()
+	add_child(soundtrack)
 	var has_data = dex.load_data()
 	for entry in dex.species:
 		if entry.get("legendary",int(entry.id) in LEGENDS):
 			legendary_pool.append(int(entry.id))
-	sandbox_mode = "--sandbox" in OS.get_cmdline_user_args() or not has_data
+	sandbox_mode = get_tree().root.get_meta("dev_session","--sandbox" in OS.get_cmdline_user_args()) or not has_data
 	dex.testing = sandbox_mode
 	if sandbox_mode:
 		save_path = "user://progress.json" if has_data else "user://offline_test.json"
@@ -447,6 +427,7 @@ func equip_individual():
 	if dex.battle_stats(int(p.id)).is_empty():
 		return
 	sync_party()
+	play_sound("equip")
 	equip(int(p.id),slot,bool(p.shiny),int(p.get("level",1)),int(p.get("xp",0)),int(p.get("stone",0)))
 	team[slot].uid = int(p.uid)
 	team[slot].move_style = int(p.get("move_style",0))
@@ -590,6 +571,7 @@ func trail_center():
 	return -(room-1)*SPAN
 
 func return_home():
+	soundtrack.track(false)
 	walking = false
 	active = false
 	traveling = false
@@ -663,7 +645,7 @@ func pulse(pos: Vector3, color: Color):
 
 func impact(actor: Dictionary, strength: float):
 	actor.recoil = 0.18
-	shake = maxf(shake,strength)
+	shake = maxf(shake,strength) if ui.motion else 0.0
 
 func update_effects(delta: float):
 	shake = maxf(0.0,shake-delta*0.75)
@@ -686,6 +668,7 @@ func reward_line(message: String, tint: Color):
 		reward_feed.remove_child(oldest)
 		oldest.queue_free()
 	var line = Label.new()
+	line.add_theme_font_override("font",ui.ui_font)
 	line.text = message
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -718,9 +701,7 @@ func credit_loot(value: Vector2i):
 	run_stones += value.y
 	if value.y > 0:
 		reward_line("+%d Power Stone%s" % [value.y,"s" if value.y > 1 else ""],Color("#89faff"))
-	pickup_audio.stream = sounds.pickup
-	pickup_audio.pitch_scale = 1.35 if value.y > 0 else 1.0
-	pickup_audio.play()
+	play_sound("stone" if value.y>0 else "pickup")
 	refresh()
 
 func populate_picker():
@@ -1955,16 +1936,18 @@ func equip_stone():
 	show_individual()
 	refresh()
 
-func evolve():
-	if active or picker.selected < 0:
+func evolve(target=-1):
+	if active or (target<0 and picker.selected<0):
 		return
 	var slot = slot_picker.get_selected_id()
 	var p = team[slot]
-	if p.level < 16:
-		notice = "Evolution requires level 16 in this prototype."
+	var required = 24 if dex.depth(p.id)>0 else 12
+	if p.level < required:
+		notice = "Evolution needs Lv.%d." % required
 		refresh()
 		return
-	var target = picker.get_selected_id()
+	if target<0:
+		target = picker.get_selected_id()
 	var candidate = dex.get_species(target)
 	if not sandbox_mode and not candidate.is_empty() and restricted_species(candidate):
 		notice = "Special species cannot be acquired by ordinary evolution."
@@ -1987,12 +1970,13 @@ func evolve():
 	team[slot].potential = p.get("potential",100)
 	team[slot].move_style = p.get("move_style",0)
 	apply_stats(team[slot])
+	play_sound("recruit")
 	notice = "Evolved into " + str(candidate.name)
 	save_game()
 	refresh()
 
 func clear_xp() -> int:
-	return 50 + wave*15 + 15*plots.level(1)
+	return 40 + mini(wave,25)*25 + 15*plots.level(1)
 
 func award_xp():
 	for p in team:
@@ -2074,6 +2058,7 @@ func welcome(id,recipe):
 	roster[id] = true
 	var individual = roll_individual(id,rng.randf()<SHINY_ODDS)
 	captures.append(individual)
+	play_sound("shiny" if individual.shiny else "cook")
 	refresh_individuals()
 	notice = recipe + " attracted " + str(dex.get_species(id).name)
 	save_game()
@@ -2166,13 +2151,25 @@ func start_wave():
 	controlled = 0
 	for p in team:
 		p.hp = p.max_hp
+	soundtrack.track(true)
+	play_sound("start")
 	ui.report.begin()
 	spawn_room()
 	refresh()
 
+func difficulty():
+	return 1.0+(wave-1)*0.20
+
+func recruit_chance(id,boss):
+	return (BOSS_RECRUIT_RATE if boss else RECRUIT_RATE)*dex.recruitment_factor(id)
+
 func ordinary_species() -> int:
 	if encounter_pool.is_empty():
-		return 845
+		for entry in dex.species:
+			if int(entry.generation)==book.generation(wave) and not restricted_species(entry) and dex.depth(int(entry.id))==0:
+				encounter_pool.append(int(entry.id))
+		if encounter_pool.is_empty():
+			return 845
 	return encounter_pool[rng.randi_range(0,encounter_pool.size()-1)]
 
 func spawn_room():
@@ -2184,6 +2181,9 @@ func spawn_room():
 			continue
 		if wave != book.RAID and int(species.generation) != book.generation(wave):
 			continue
+		var local_stage = 1+(wave-1)%book.PER_GENERATION
+		if wave!=book.RAID and local_stage<25 and dex.depth(int(species.id))>floori(local_stage/9.0):
+			continue
 		if wave == book.RAID or wave % book.PER_GENERATION == 0:
 			encounter_pool.append(int(species.id))
 			continue
@@ -2192,7 +2192,7 @@ func spawn_room():
 				encounter_pool.append(int(species.id))
 				break
 	book.roll(rng)
-	var count = mini(2+wave+room,12)
+	var count = mini(2+mini(wave,4)+floori(wave/36.0)+room,12)
 	for i in range(count):
 		var boss = room == 3 and i == 0
 		var id = ordinary_species()
@@ -2200,6 +2200,8 @@ func spawn_room():
 			id = legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
 			reward_line("Legendary boss appeared!",Color.GOLD)
 		var rare = rng.randf() < SHINY_ODDS
+		if rare:
+			play_sound("shiny")
 		var n = make_model(id,book.spawn_point(i,count,room == 3)+Vector3.BACK*trail_center(),rare)
 		n.look_at(team[controlled].node.position,Vector3.UP)
 		if n.get_meta("model_source","") == "Placeholder" and not boss:
@@ -2218,6 +2220,7 @@ func spawn_room():
 			n.add_child(sparkle)
 			sparkle.position.y = 2.5
 		if boss:
+			play_sound("boss")
 			n.scale = Vector3.ONE * 2.3
 		var role = BOSS_MOVES[biome][0] if boss else ["bite","rush","lob","bite"][i%4]
 		var speed = 1.2 if boss else 2.0
@@ -2232,7 +2235,7 @@ func spawn_room():
 			speed = 3.35
 			toughness = 0.8
 			n.scale = Vector3.ONE*0.82
-		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+wave*100)*toughness,"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+difficulty()*100)*toughness,"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 		if boss:
 			enemies[0].step = 0
 			enemies[0].max_hp = enemies[0].hp
@@ -2251,8 +2254,7 @@ func spawn_room():
 		reward_line("Treasure carrier spotted!",Color("#ffd672"))
 	for enemy in enemies:
 		if enemy.shiny:
-			notice += " | SHINY ENCOUNTER!"
-			play_sound("shiny")
+			notice += "   ★   Shiny nearby!"
 			break
 	refresh()
 
@@ -2270,6 +2272,8 @@ func switch_fighter():
 	refresh()
 
 func damage_popup(pos: Vector3, amount: float):
+	if not ui.numbers:
+		return
 	var label = Label3D.new()
 	label.text = str(int(amount)) if amount > 0 else "IMMUNE"
 	label.font_size = 48
@@ -2434,13 +2438,13 @@ func cleanup():
 					ally.wins = int(ally.get("wins",0))+1
 					if stone_slots(ally) > prior:
 						reward_line("%s unlocked a stone slot!" % dex.get_species(ally.id).name,Color.GOLD)
-			if enemies[i].shiny or rng.randf() < (BOSS_RECRUIT_RATE if enemies[i].boss else RECRUIT_RATE):
+			if enemies[i].shiny or rng.randf() < recruit_chance(enemies[i].id,enemies[i].boss):
 				var id = enemies[i].id
 				roster[id] = true
 				run_recruits += 1
 				ui.report.recruits.append(captures.size())
 				captures.append(roll_individual(id,enemies[i].shiny))
-				play_sound("shiny" if enemies[i].shiny else "recruit")
+				play_sound("recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
 				reward_line(("★ " if enemies[i].shiny else "")+notice,Color.GOLD if enemies[i].shiny else Color("#9fffc0"))
@@ -2493,6 +2497,7 @@ func finish_room():
 		elif newly_cleared and wave % book.PER_GENERATION == 0:
 			ui.report.unlock = "Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation()
 		save_game()
+		play_sound("clear")
 		ui.report.present()
 	refresh()
 
@@ -2524,7 +2529,7 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":7,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+		f.store_string(JSON.stringify({"version":8,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func build_key(key: int):
 	if not plots.editing:
@@ -2569,18 +2574,23 @@ func dodge(direction: Vector3):
 			cooldown = 0.0
 			attack_cd = 0.0
 			pulse(p.node.position,Color.AQUAMARINE)
-			play_sound("special")
+			play_sound("perfect")
 			break
 	if direction == Vector3.ZERO:
 		direction = -p.node.transform.basis.z
 	p.node.position += direction.normalized()*3.0
 	clamp_position(p.node)
+	play_sound("dodge")
 	ui.report.members[controlled].dodges += 1
 	dash_cd = 1.2-0.1*plots.level(2)
 	invulnerable = maxf(invulnerable,0.35)
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if collection_open and event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE and not search_box.has_focus() and not ui.code_box.has_focus():
+		ui.back()
+		get_viewport().set_input_as_handled()
+		return
 	if ui.report.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.physical_keycode:
@@ -2599,6 +2609,10 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
 		open_gallery()
 		get_viewport().set_input_as_handled()
+		return
+	if collection_open and ui.code_box.has_focus():
+		if event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:
+			ui.code_box.release_focus()
 		return
 	if search_box and search_box.has_focus():
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
@@ -2805,7 +2819,7 @@ func _process(delta):
 		if e.ailment_time <= 0:
 			e.ailment = ""
 		if e.ailment in ["burn","poison"]:
-			ui.report.hit(e.get("ailment_slot",controlled),e,(18+wave*3)*delta,true)
+			ui.report.hit(e.get("ailment_slot",controlled),e,(18+difficulty()*3)*delta,true)
 		if e.hp <= 0 or e.ailment == "freeze":
 			continue
 		var distance = e.node.position.distance_to(target.node.position)
@@ -2824,7 +2838,7 @@ func _process(delta):
 				e.zone.queue_free()
 				e.zone = null
 				if hit and invulnerable <= 0:
-					var damage: float = (35+wave*8)*(3 if e.boss else 1)
+					var damage: float = (35+difficulty()*8)*(3 if e.boss else 1)
 					if e.boss:
 						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
 					else:
@@ -2867,6 +2881,7 @@ func _process(delta):
 			return_home()
 			wave = book.cleared
 			save_game()
+			play_sound("defeat")
 			notice = "Team defeated. Loot and recruits kept."
 			refresh()
 			return
