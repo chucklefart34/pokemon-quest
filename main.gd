@@ -2254,6 +2254,7 @@ func spawn_room():
 			enemies[0].step = 0
 			enemies[0].max_hp = enemies[0].hp
 			enemies[0].display_name = dex.get_species(id).get("name","Guardian")
+	plan_coverage()
 	notice = biome_names[biome] + " | Room %d/3" % room + (" | BOSS" if room == 3 else " | "+book.NAMES[book.formation])
 	if rng.randf() < treasure_chance:
 		# Promote an existing ordinary foe without changing the encounter count.
@@ -2404,9 +2405,24 @@ func other_type(id):
 		"poison","dragon": return "fire"
 		_: return "normal"
 
+var coverage = {}
+
+func plan_coverage():
+	coverage.clear()
+	for i in range(team.size()):
+		var id = team[i].id
+		var primary = primary_type(id)
+		var alternate = other_type(id)
+		# A Normal/Fighting attacker can otherwise never beat a Ghost alone.
+		for foe in enemies:
+			if type_multiplier(primary,foe.id)==0 and type_multiplier(alternate,foe.id)==0:
+				alternate = "rock"
+				break
+		coverage[i] = alternate
+
 func basic_type(slot):
 	var id = team[slot].id
-	return other_type(id) if type_changes.get(slot,false) else primary_type(id)
+	return coverage[slot] if type_changes.get(slot,false) else primary_type(id)
 
 func swap_attack():
 	if not active or team[controlled].hp<=0:
@@ -2441,11 +2457,8 @@ func basic_hit(slot,e,finisher,automatic):
 	var kind = basic_type(slot)
 	var factor = type_multiplier(kind,e.id)
 	if automatic and factor==0:
-		kind = other_type(p.id) if kind==primary_type(p.id) else primary_type(p.id)
+		kind = coverage[slot] if kind==primary_type(p.id) else primary_type(p.id)
 		factor = type_multiplier(kind,e.id)
-		if factor==0:
-			kind = "water"
-			factor = type_multiplier(kind,e.id)
 	var damage = p.attack*defense_factor(e.id)*(1.5 if finisher else 1.0)*factor
 	burst(kind,p.node.position,e.node.position,finisher)
 	damage_popup(e.node.position,damage,factor)
@@ -2820,9 +2833,16 @@ func animate_toys(delta: float):
 		p.recoil = maxf(0.0,p.get("recoil",0.0)-delta)
 		p.swing = maxf(0.0,p.get("swing",0.0)-delta)
 		var squash = sin(PI*p.recoil/0.18)
-		visual.scale = Vector3(1+0.12*squash,1-0.21*squash,1+0.12*squash)
-		visual.rotation.x = -0.32*sin(PI*p.swing/0.2)+0.16*squash
-		visual.position.y = absf(sin(visual.rotation.z))*0.32
+		var wind = 0.0
+		if p.get("windup",0)>0 and is_instance_valid(p.get("zone")):
+			wind = smoothstep(0.0,0.94,1.0-p.windup/p.zone.duration)
+		# Ease into the windup and release through the strike without moving the hitbox.
+		var swing = sin(PI*p.swing/0.2)
+		var brace = wind*0.12+squash*0.21
+		visual.scale = Vector3(1+brace*0.53,1-brace,1+brace*0.53)
+		visual.rotation.x = -0.32*swing+0.16*squash+wind*0.2
+		visual.position.z = wind*0.12-swing*0.19
+		visual.position.y = absf(sin(visual.rotation.z))*0.32+swing*0.07
 
 func update_battle_hud():
 	dash_hint.visible = active and not enemies.is_empty()
