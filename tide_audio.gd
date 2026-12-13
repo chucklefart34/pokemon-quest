@@ -75,3 +75,11 @@ func levels(fx,bgm):
 func cue(key):
 	if effects_volume>0 and players.has(key):
 		players[key].play()
+
+func _exit_tree():
+	music.stop()
+	music.stream = null
+	for player in players.values():
+		player.stop()
+		player.stream = null
+	bank.clear()
