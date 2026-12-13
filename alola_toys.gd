@@ -387,7 +387,8 @@ func sculpt_alola(id):
 			mask_patch(Color("#67566e"))
 			pair(width,y+0.05,0,0.29,0.34,0.36,c)
 			if id==765:
-				collar(1.13,0,0.69,VIOLET)
+				b(0,1.13,0,1.32,0.26,1.21,VIOLET)
+				collar(1.13,0,0.63,VIOLET)
 				stalk(0.63,0.53,-0.33,0.46,0.93,0,0.09,FUR)
 				for j in [-1,0,1]:
 					b(1.09+j*0.23,1.51,-0.34,0.24,0.57,0.13,LEAF,-0.63*j)
@@ -554,8 +555,8 @@ func sculpt_alola(id):
 				hoop(0,y,-0.09,0.61,0.21,dark)
 				hoop(0,y,-0.22,0.79,0.09,GOLD)
 		791:
-			fan(12,y,z+0.39,0.97,c,0.61)
-			fan(8,y,z+0.13,0.74,GOLD)
+			fan(12,y+0.11,z+0.39,0.86,c,0.61)
+			fan(8,y+0.08,z+0.23,0.68,GOLD)
 			mask_patch(Color("#47495b"))
 			b(0,y-0.14,z-0.11,0.47,0.19,0.29,IVORY)
 			pair(0.27,y+0.31,z,0.46,0.13,0.17,ORANGE,0.43)
