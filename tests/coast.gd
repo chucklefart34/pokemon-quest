@@ -104,6 +104,26 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
+			if not alternate:
+				var data = PackedByteArray()
+				for part in field.get_children():
+					if not part is MeshInstance3D: continue
+					var tint = part.material_override.albedo_color if part.material_override is StandardMaterial3D else Color.BLACK
+					var dims = part.get_aabb().size*part.scale.abs()
+					for v in [part.position,dims,part.rotation]:
+						for k in range(3):
+							data.append(clampi(roundi(v[k]*34)+128,0,255))
+					data.append_array(PackedByteArray([tint.r8,tint.g8,tint.b8,int(part.has_meta("dot_eye"))]))
+				print("TOY#",number,"#",data.hex_encode())
+				for eye in field.get_children():
+					if not eye.has_meta("dot_eye"): continue
+					for shape in field.get_children():
+						if not shape is MeshInstance3D or shape.has_meta("dot_eye"): continue
+						var inv = shape.transform.affine_inverse()
+						var hit = shape.get_aabb().intersects_segment(inv*(eye.position+Vector3.FORWARD*4),inv*eye.position)
+						if hit != null and (shape.transform*hit).z<eye.position.z-0.004:
+							print("COVER ",number," ",eye.position," ",shape.position," ",shape.get_aabb().size)
+							break
 			if number in range(1,1026):
 				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
