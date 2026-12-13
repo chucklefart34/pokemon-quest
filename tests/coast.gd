@@ -18,6 +18,10 @@ func check_coast():
 	check_result(not training.catch_up(reserve,12) and reserve.level == 30,"No level loss on replay")
 	var veteran = {"level":99,"xp":2960}
 	check_result(training.grant(veteran,150) == 1 and veteran.level == 100 and veteran.xp == 0,"Max level cap")
+	var first_region = {"level":1,"xp":0}
+	for stage_number in range(1,26):
+		training.grant(first_region,40+25*stage_number)
+	check_result(first_region.level==25,"First region reaches final evolution")
 	var logbook = preload("res://expedition_book.gd").new()
 	logbook.restore({"version":7,"wave":7,"selected_wave":6,"best_times":{"5":20}})
 	check_result(logbook.cleared==27 and logbook.selected==26 and logbook.best.has("25"),"Preserve completed regions and records")
@@ -184,8 +188,16 @@ func check_coast():
 	game.toggle_collection()
 	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
+	game.ui.switch_page(9)
+	check_result(game.ui.pages[9].get_child_count()==29 and not game.ui.party_panel.visible,"Map renders 25 dungeons and region navigation")
+	game.ui.map_region(1)
+	check_result(game.ui.region_view==1,"No paging into locked regions")
+	game.ui.back()
+	check_result(game.ui.choice==7,"Map returns to directory")
 	game.ui.switch_page(7)
 	check_result(not game.ui.party_panel.visible and game.ui.pages[7].visible,"Directory is standalone")
+	game.ui.switch_page(2)
+	check_result(not game.ui.party_panel.visible and game.ui.pages[2].is_visible_in_tree(),"Kitchen hides party controls")
 	game.ui.switch_page(8)
 	check_result(game.ui.tools_page.get_child_count()>1,"Evolution targets")
 	check_result(game.recruit_chance(1,false)>game.recruit_chance(2,false) and game.recruit_chance(2,false)>game.recruit_chance(3,false) and game.recruit_chance(132,false)<game.recruit_chance(1,false),"Recruitment by line")
