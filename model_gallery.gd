@@ -1,7 +1,8 @@
 extends ColorRect
 
 var catalog: Array = []
-var kanto_ids = range(1,152)
+var johto_button: Button
+var region_key = 0
 var prior_ids = []
 var prior_index = 0
 var prior_grid = false
@@ -67,13 +68,15 @@ func _ready():
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation",8)
 	stack.add_child(tools)
-	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
+	for pair in [["‹ Prev",KEY_LEFT],["Next ›",KEY_RIGHT],["Kanto",KEY_N],["Johto",KEY_J],["Grid",KEY_G],["Color",KEY_S],["Edges",KEY_H],["Spin",KEY_SPACE],["Close",KEY_ESCAPE]]:
 		var item = Button.new()
 		item.text = pair[0]
 		if pair[1] == KEY_N:
 			featured_button = item
+		elif pair[1] == KEY_J:
+			johto_button = item
 		item.focus_mode = Control.FOCUS_NONE
-		item.custom_minimum_size = Vector2(108,40)
+		item.custom_minimum_size = Vector2(104,44)
 		item.pressed.connect(handle_key.bind(pair[1]))
 		var style = StyleBoxFlat.new()
 		style.set_corner_radius_all(10)
@@ -91,6 +94,8 @@ func _ready():
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
 	grid = false
 	prior_ids = []
+	region_key = 0
+	johto_button.text = "Johto"
 	featured_button.text = "Kanto"
 	catalog = ids.duplicate()
 	catalog.sort()
@@ -184,21 +189,24 @@ func handle_key(key: int):
 	match key:
 		KEY_ESCAPE,KEY_V:
 			close()
-		KEY_N:
-			if prior_ids.is_empty():
-				prior_ids = catalog
-				prior_index = current
-				prior_grid = grid
-				catalog = kanto_ids.duplicate()
-				current = 0
-				grid = true
-				featured_button.text = "Back"
-			else:
+		KEY_N,KEY_J:
+			if region_key == key:
 				catalog = prior_ids
 				prior_ids = []
 				current = prior_index
 				grid = prior_grid
-				featured_button.text = "Kanto"
+				region_key = 0
+			else:
+				if region_key == 0:
+					prior_ids = catalog
+					prior_index = current
+					prior_grid = grid
+				region_key = key
+				catalog = range(1,152) if key == KEY_N else range(152,252)
+				current = 0
+				grid = true
+			featured_button.text = "Back" if region_key == KEY_N else "Kanto"
+			johto_button.text = "Back" if region_key == KEY_J else "Johto"
 			rebuild()
 		KEY_H:
 			beveled = not beveled
