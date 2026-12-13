@@ -1,14 +1,14 @@
 extends Control
 
-const INK = Color("#201e32")
-const NAVY = Color("#302f49")
-const SLATE = Color("#494665")
-const CREAM = Color("#fff8e7")
-const MUTED = Color("#b9d3d9")
-const MINT = Color("#95ed97")
-const GOLD = Color("#ffc542")
-const CORAL = Color("#ff846e")
-const SKY = Color("#85cefa")
+const INK = Color("#073945")
+const NAVY = Color("#105360")
+const SLATE = Color("#187482")
+const CREAM = Color("#f6fff6")
+const MUTED = Color("#bceae1")
+const MINT = Color("#70efd0")
+const GOLD = Color("#ffda70")
+const CORAL = Color("#ff9b7c")
+const SKY = Color("#8de8fb")
 var g
 const Portrait = preload("res://toy_sprite.gd")
 const Grid = preload("res://portrait_grid.gd")
@@ -26,7 +26,7 @@ var fight = Control.new()
 var construction = Control.new()
 var overlay = ColorRect.new()
 var pages = []
-var tabs = []
+
 var card_names = []
 var card_info = []
 var bars = []
@@ -68,7 +68,7 @@ func put(parent, item, x, y, w, h):
 
 func plate(parent,x,y,w,h,color = INK):
 	var node = put(parent,Panel.new(),x,y,w,h)
-	node.add_theme_stylebox_override("panel",box(color,7,Color.TRANSPARENT,4))
+	node.add_theme_stylebox_override("panel",box(color,14,Color.TRANSPARENT,4))
 	return node
 
 func label(parent, value, x,y,w,h, font_size = 16, tint = CREAM, centered = false):
@@ -92,7 +92,7 @@ func paint(button, tint):
 			shade = tint.darkened(0.12)
 		elif state == "disabled":
 			shade = NAVY
-		button.add_theme_stylebox_override(state,box(shade,6,shade.lightened(0.18),3))
+		button.add_theme_stylebox_override(state,box(shade,12,shade.lightened(0.13),4))
 		button.add_theme_color_override("font_"+state+"_color",MUTED if state == "disabled" else fg)
 	button.add_theme_color_override("font_color",fg)
 	button.add_theme_color_override("font_focus_color",fg)
@@ -105,6 +105,7 @@ func action(parent,value,x,y,w,h,fn,tint = SLATE):
 	button.add_theme_font_size_override("font_size",16)
 	paint(button,tint)
 	if fn.is_valid():
+		button.pressed.connect(g.play_sound.bind("tap"))
 		button.pressed.connect(fn)
 	return button
 
@@ -132,7 +133,13 @@ func mount(game):
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Theme.new()
+	ui_font = preload("res://tide_font.gd").make()
+	theme.default_font = ui_font
 	theme.default_font_size = 16
+	theme.set_color("font_color","CheckBox",CREAM)
+	theme.set_color("font_color","PopupMenu",CREAM)
+	theme.set_stylebox("panel","PopupMenu",box(INK,12,SLATE))
+	theme.set_stylebox("hover","PopupMenu",box(SLATE,7))
 	theme.set_color("font_color","Label",CREAM)
 	theme.set_color("font_color","CheckButton",CREAM)
 	theme.set_color("font_color","LineEdit",CREAM)
@@ -163,13 +170,15 @@ func build_header():
 	var colors = [CORAL,SKY,GOLD,MINT]
 	for i in range(4):
 		var x = 536+150*i
-		plate(top,x,16,144,63)
+		plate(top,x,16,144,63).set_meta("resource",true)
 		var icon = preload("res://resource_icon.gd").new()
 		icon.kind = i
+		icon.set_meta("resource",true)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		put(top,icon,x+9,34,28,28)
-		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i])
+		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i]).set_meta("resource",true)
 		resources.append(label(top,"",x+42,39,100,33,18))
+		resources.back().set_meta("resource",true)
 	put(top,g.dash_hint,27,96,350,30)
 	g.dash_hint.add_theme_color_override("font_outline_color",INK)
 	g.dash_hint.add_theme_constant_override("outline_size",5)
@@ -189,7 +198,8 @@ func build_header():
 
 func build_dock():
 	put(self,dock,0,0,1152,720)
-	plate(dock,18,562,1116,37,Color("#14283bf5"))
+	var banner = plate(dock,18,562,1116,37,Color("#06404ce8"))
+	banner.name = "Banner"
 	g.status = label(dock,"",32,562,1088,37,16,CREAM,true)
 	for i in range(3):
 		var card = action(dock,"",18+i*197,609,189,95,g.select_fighter.bind(i),NAVY)
@@ -199,15 +209,14 @@ func build_dock():
 		card_info.append(label(card,"",57,34,128,23,12,MUTED))
 		bars.append(meter(card,12,68,165,10,MINT))
 	put(dock,camp_tools,18,110,148,172)
-	action(camp_tools,"Mix fruit",0,0,146,48,g.open_station.bind(4),GOLD)
-	action(camp_tools,"Recipes",0,57,146,48,g.open_station.bind(2),MINT)
-	action(camp_tools,"Stones",0,114,146,48,g.open_station.bind(3),SKY)
+	action(camp_tools,"Menu",0,0,146,52,g.open_station.bind(7),MINT)
+	action(camp_tools,"Settings",0,64,146,48,g.open_station.bind(5))
 	put(dock,home,612,609,522,95)
 	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
 	following = action(home,"›",48,0,42,42,change_stage.bind(1))
-	action(home,"Team",98,0,177,42,g.toggle_collection,MINT)
-	action(home,"Build   B",0,51,131,44,g.build_key.bind(KEY_B))
-	action(home,"Models   V",139,51,136,44,g.open_gallery)
+	action(home,"My team",98,0,177,42,g.open_station.bind(6),MINT)
+	action(home,"Build",0,51,131,44,g.build_key.bind(KEY_B))
+	action(home,"Gallery",139,51,136,44,g.open_gallery)
 	action(home,"Expedition   ›",284,0,238,57,g.start_wave,GOLD)
 	summary = label(home,"",284,60,238,32,14,CREAM,true)
 	summary.add_theme_color_override("font_outline_color",INK)
@@ -245,42 +254,146 @@ func build_editor():
 		build_buttons.append(action(construction,titles[i],32+i*122,638,112,48,g.build_key.bind(keys[i]),GOLD if i == 7 else SLATE))
 	construction.hide()
 
+var heading: Label
+var party_panel
+var back_key
+var code_box: LineEdit
+var compact = false
+var motion = true
+var numbers = true
+var ui_font
+var directory = 7
+var tools_page
+var help_text = [
+	"Choose a teammate on the left, then tap a recruit.",
+	"Search for a species or choose a suggested evolution.",
+	"Choose a dish and the regions it can attract.",
+	"Tap a teammate to see their available slots.",
+	"Tap five fruits, then cook. Tap a fruit in the pot to remove it.",
+	"Settings apply immediately.",
+	"Select a teammate to change their move style.",
+	"Choose a destination.",
+	"Choose an evolution to see its level requirement."
+]
+const TITLES = ["Recruits","Species","Kitchen","Training stones","Mix fruit","Settings","My team","Camp menu","Evolution"]
+
+func back():
+	if choice==directory:
+		g.toggle_collection()
+	else:
+		switch_page(directory)
+
+func save_options():
+	var config = ConfigFile.new()
+	config.set_value("sound","effects",g.soundtrack.effects_volume)
+	config.set_value("sound","music",g.soundtrack.music_volume)
+	config.set_value("display","compact",compact)
+	config.set_value("display","motion",motion)
+	config.set_value("display","numbers",numbers)
+	config.save("user://tide.cfg")
+
+func set_volume(value,kind):
+	if kind=="Music":
+		g.soundtrack.levels(g.soundtrack.effects_volume,value)
+	else:
+		g.soundtrack.levels(value,g.soundtrack.music_volume)
+	save_options()
+
+func set_option(enabled,kind):
+	match kind:
+		"Compact HUD": compact = enabled
+		"Camera shake": motion = enabled
+		"Damage numbers": numbers = enabled
+	save_options()
+	redraw()
+
+func mode_request():
+	if g.sandbox_mode or code_box.text.strip_edges().to_upper()=="SEAFOAM845":
+		g.change_mode()
+	else:
+		g.notice = "Check the code and try again."
+		g.refresh()
+
+func build_settings(settings):
+	var config = ConfigFile.new()
+	config.load("user://tide.cfg")
+	compact = config.get_value("display","compact",false)
+	motion = config.get_value("display","motion",true)
+	numbers = config.get_value("display","numbers",true)
+	g.soundtrack.levels(config.get_value("sound","effects",70),config.get_value("sound","music",35))
+	for i in range(2):
+		var kind = ["Music","Effects"][i]
+		var y = 50*i
+		label(settings,kind,0,y,120,40,18,MINT)
+		var slider = put(settings,HSlider.new(),124,y,393,40)
+		slider.value = g.soundtrack.music_volume if i==0 else g.soundtrack.effects_volume
+		var value = label(settings,"%d" % slider.value,524,y,70,40,18,CREAM,true)
+		slider.value_changed.connect(func(amount):
+			value.text = str(int(amount))
+			set_volume(amount,kind)
+		)
+	for i in range(3):
+		var title = ["Compact HUD","Camera shake","Damage numbers"][i]
+		var toggle = put(settings,CheckBox.new(),i*200,104,198,48)
+		toggle.text = title
+		toggle.button_pressed = [compact,motion,numbers][i]
+		toggle.toggled.connect(set_option.bind(title))
+	label(settings,"Model edges",0,170,170,50,17,MINT)
+	soft = action(settings,"Rounded",183,170,198,50,g.set_edges.bind(true))
+	sharp = action(settings,"Sharp",395,170,199,50,g.set_edges.bind(false))
+	plate(settings,0,248,596,112,NAVY)
+	label(settings,"Developer mode   /   Separate save",18,256,563,30,16,MUTED)
+	code_box = put(settings,LineEdit.new(),17,296,310,48)
+	code_box.placeholder_text = "Enter code"
+	code_box.secret = true
+	code_box.visible = not g.sandbox_mode
+	code_box.text_submitted.connect(func(_text): mode_request())
+	action(settings,"Return to regular play" if g.sandbox_mode else "Enter dev mode",340,296,238,48,mode_request,MINT)
+
 func build_box():
 	put(self,overlay,0,0,1152,720)
-	overlay.color = Color("#091724cf")
+	overlay.color = Color("#032f39cc")
 	g.collection_panel = put(overlay,PanelContainer.new(),76,54,1000,612)
-	g.collection_panel.add_theme_stylebox_override("panel",box(INK,10,GOLD,8))
+	g.collection_panel.add_theme_stylebox_override("panel",box(INK,22,SLATE,8))
 	var body = Control.new()
 	g.collection_panel.add_child(body)
-	label(body,"Base camp",28,15,248,46,28)
-	action(body,"Close   Esc",840,20,130,39,g.toggle_collection)
-	roster_note = label(body,"",286,25,542,30,16,MINT)
-	plate(body,24,84,327,436,NAVY)
-	label(body,"ACTIVE TEAM",46,103,281,21,14,MINT)
-	g.slot_picker = options(body,46,135,281,[])
+	back_key = action(body,"‹ Menu",29,23,136,48,back,MINT)
+	heading = label(body,"",184,15,626,64,32,CREAM,true)
+	action(body,"Close  ×",835,23,133,48,g.toggle_collection)
+	roster_note = label(body,"",35,84,925,32,17,MINT,true)
+	party_panel = put(body,Control.new(),23,126,320,369)
+	plate(party_panel,0,0,320,366,NAVY)
+	label(party_panel,"ACTIVE TEAM",15,17,290,30,16,MINT,true)
+	g.slot_picker = options(party_panel,18,57,281,[])
 	g.slot_picker.hide()
 	for i in range(3):
 		g.slot_picker.add_item("Slot %d" % (i+1),i)
-		var key = action(body,"",46+i*95,127,89,64,choose_slot.bind(i))
+		var key = action(party_panel,"",16+i*98,63,91,85,choose_slot.bind(i))
 		slots.append(key)
-		slot_icons.append(put(key,Portrait.new(),5,2,79,60))
-	g.slot_picker.item_selected.connect(func(_i):
-		g.socket = -1
-		sync_slot()
-	)
-	detail = label(body,"",46,193,281,91,15)
-	label(body,"MOVE STYLE",46,284,281,22,13,MUTED)
-	g.move_picker = options(body,46,310,281,["Balanced move","Quick move","Heavy move"])
+		slot_icons.append(put(key,Portrait.new(),4,2,83,81))
+	detail = label(party_panel,"",14,158,292,118,16,CREAM,true)
+	action(party_panel,"Team options",20,293,280,49,switch_page.bind(6),MINT)
+	for i in range(TITLES.size()):
+		pages.append(put(body,Control.new(),365 if i in [0,1,3,6,8] else 200,126,596,375))
+	var team_page = pages[6]
+	label(team_page,"MOVE STYLE",0,8,563,28,16,MINT)
+	g.move_picker = options(team_page,0,43,596,["Balanced move","Quick move","Heavy move"])
 	g.move_picker.item_selected.connect(g.set_move_style)
-	action(body,"Training stones",46,365,281,40,switch_page.bind(3),GOLD)
-	action(body,"Heal team   •   3 food",46,417,281,40,g.cook)
+	action(team_page,"Recruits",0,110,288,57,switch_page.bind(0))
+	action(team_page,"Evolution",306,110,290,57,switch_page.bind(8))
+	action(team_page,"Training stones",0,186,288,57,switch_page.bind(3))
+	action(team_page,"Heal team  •  3 food",306,186,290,57,g.cook,GOLD)
 	if g.sandbox_mode:
-		action(body,"Toggle shiny lead",46,467,281,36,g.toggle_shiny)
-	else:
-		label(body,"Choose a slot before equipping.",46,467,281,34,14,MUTED)
-	for i in range(6):
-		tabs.append(action(body,["Recruits","Evolution","Kitchen","Stones","Mix fruit","Settings"][i],374+i*100,84,96,44,switch_page.bind(i)))
-		pages.append(put(body,Control.new(),374,144,596,375))
+		action(team_page,"Toggle shiny lead",0,267,596,54,g.toggle_shiny)
+	var hub = pages[directory]
+	hub.position.x = 60
+	hub.size.x = 880
+	for i in range(8):
+		var dest = [6,0,8,3,2,4,1,5][i]
+		var tile = action(hub,"",i%2*448,floori(i/2.0)*92,430,79,switch_page.bind(dest),NAVY)
+		label(tile,TITLES[dest],24,8,359,33,21,MINT)
+		label(tile,["Moves and healing","Browse your collection","Grow a teammate","Customize stats","Cook a recipe","Make your own dish","Browse and target stew","Audio and display"][i],24,44,373,24,15,MUTED)
+		label(tile,"›",375,8,44,59,33,GOLD,true)
 	var recruits = pages[0]
 	g.sort_picker = options(recruits,0,0,272,["Newest","hp","attack","defense","special_attack","special_defense","speed","Overall"])
 	g.shiny_filter = put(recruits,CheckButton.new(),317,0,245,40)
@@ -309,16 +422,11 @@ func build_box():
 	plate(evolution,311,48,285,219,NAVY)
 	species_icon = put(evolution,Portrait.new(),386,49,135,117)
 	species_caption = label(evolution,"",314,165,279,31,18,MINT,true)
-	label(evolution,"Evolution needs Lv.16 and an unlocked\ngeneration. This selection also sets\nyour Species stew target.",315,198,277,65,14,MUTED,true)
-	action(evolution,"Evolve selected teammate",311,277,285,46,g.evolve,GOLD)
+	label(evolution,"Pick a portrait to set the target\nfor Species stew.",315,198,277,65,14,MUTED,true)
+	action(evolution,"Open kitchen",311,277,285,46,switch_page.bind(2),GOLD)
 	if g.sandbox_mode:
 		action(evolution,"Equip species for testing",311,330,285,44,g.equip_selected)
-	var settings = pages[5]
-	plate(settings,0,0,596,190,NAVY)
-	label(settings,"MODEL EDGES",22,14,540,28,15,MINT)
-	label(settings,"Choose the finish for your team, encounters and previews.\nFaces stay flat and eyes stay square.",22,48,556,60,16)
-	soft = action(settings,"Rounded",22,120,270,50,g.set_edges.bind(true))
-	sharp = action(settings,"Sharp",304,120,270,50,g.set_edges.bind(false))
+	build_settings(pages[5])
 	var mixing = pages[4]
 	label(mixing,"FRUIT BASKET    /    Tap a flavor to add one",0,0,594,28,15,MINT)
 	for i in range(5):
@@ -353,7 +461,9 @@ func build_box():
 	action(stones_page,"Remove selected",300,284,296,52,g.remove_stone,CORAL)
 	label(stones_page,"Every 10 defeated foes unlock a slot for each surviving teammate.",0,340,596,34,15,MUTED)
 	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
-	menu_note = label(body,"",26,536,942,52,17,GOLD,true)
+	menu_note = label(body,"",26,525,942,54,17,GOLD,true)
+	menu_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tools_page = pages[8]
 	switch_page(0)
 	g.collection_panel.hide()
 	overlay.hide()
@@ -365,7 +475,7 @@ var fruit_keys = []
 var portions = []
 var mix_result: Label
 var mix_button: Button
-const TINTS = [Color("#ff9ec8"),Color("#ff8863"),Color("#ffdf68"),Color("#83cafe"),Color("#95ed97")]
+const TINTS = [Color("#ff9ec8"),Color("#ff8863"),Color("#ffdf68"),Color("#83cafe"),Color("#70efd0")]
 
 func add_fruit(i):
 	if g.pot.size() < 5 and g.pot.count(i) < g.pantry[i]:
@@ -413,15 +523,40 @@ func filter_owned(enabled):
 	g.populate_picker()
 
 func switch_page(index):
+	g.search_box.release_focus()
+	code_box.release_focus()
 	choice = index
+	g.notice = ""
+	heading.text = TITLES[index]
+	back_key.visible = index!=directory
+	party_panel.visible = index in [0,1,3,6,8] and (index!=1 or g.sandbox_mode)
+	pages[1].position.x = 365 if g.sandbox_mode else 200
+	party_panel.get_child(party_panel.get_child_count()-1).visible = index!=6
 	for i in range(pages.size()):
-		pages[i].visible = i == index
-		paint(tabs[i],MINT if i == index else NAVY)
-
+		pages[i].visible = i==index
 	if g.collection_open:
-		sync_slot()
-		show_preview()
+		g.refresh()
 		update_target()
+
+func evolution_choices(member):
+	for node in tools_page.get_children():
+		tools_page.remove_child(node)
+		node.queue_free()
+	var targets = g.dex.children.get(int(member.id),[])
+	if targets.is_empty():
+		put(tools_page,Portrait.new(),168,20,260,228).show_toy(g,member.id,member.shiny)
+		label(tools_page,"No further evolution",0,266,596,45,23,MINT,true)
+		return
+	var level = 24 if g.dex.depth(member.id)>0 else 12
+	label(tools_page,"Choose an evolution   •   Lv.%d required" % level,0,2,596,42,19,MINT,true)
+	for j in range(targets.size()):
+		var id = targets[j]
+		var species = g.dex.get_species(id)
+		var ready_now = int(species.generation)<=g.book.unlocked_generation() and member.level>=level
+		var tile = action(tools_page,"",j%3*200,53+floori(j/3.0)*105,191,96,g.evolve.bind(id),NAVY)
+		put(tile,Portrait.new(),0,5,87,83).show_toy(g,id,member.shiny)
+		label(tile,str(species.name),86,19,101,29,15,CREAM)
+		label(tile,"Evolve" if ready_now else ("Gen %d" % species.generation if int(species.generation)>g.book.unlocked_generation() else "Lv.%d" % level),86,51,101,25,15,MINT if ready_now else GOLD)
 
 func update_target():
 	for i in range(gen_keys.size()):
@@ -467,6 +602,8 @@ func sync_slot():
 	if g.team.is_empty():
 		return
 	var member = g.team[maxi(0,g.slot_picker.selected)]
+	if choice==8:
+		evolution_choices(member)
 	g.move_picker.select(int(member.get("move_style",0)))
 	for i in range(3):
 		paint(slots[i],MINT if i==g.slot_picker.selected else SLATE)
@@ -493,10 +630,14 @@ func sync_slot():
 
 func redraw():
 	var building = g.plots.editing
+	top.visible = not g.collection_open
+	for item in top.get_children():
+		if item.has_meta("resource"):
+			item.visible = not compact and not g.active
 	overlay.visible = g.collection_open
 	show_preview()
 	g.collection_panel.visible = g.collection_open
-	dock.visible = not building
+	dock.visible = not building and not g.collection_open
 	construction.visible = building
 	if building:
 		guide.text = g.notice
@@ -536,14 +677,16 @@ func redraw():
 		card.tooltip_text = "%s   •   %d HP   •   %d attack" % [species,member.hp,member.attack]
 		card_icons[i].show_toy(g,member.id,member.shiny)
 		slots[i].tooltip_text = species
-	g.status.text = g.notice if not g.notice.is_empty() else "Tap ground to move    •    Tap a station to use it    •    WASD also works"
+	g.status.text = g.notice if not g.notice.is_empty() else "Tap to walk   •   Open Menu to explore camp"
 	g.status.tooltip_text = g.status.text
+	g.status.visible = not compact or not g.notice.is_empty()
+	dock.get_node("Banner").visible = g.status.visible
 	g.auto_button.text = "Auto on" if g.auto_mode else "Auto off"
 	g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
 	if g.collection_open:
 		sync_slot()
-		roster_note.text = "%d recruits    •    %d shiny    •    %d food    •    %d stones    •    %d fruit" % [g.captures.size(),g.shiny_count,g.food,g.stones,g.book.fruits]
-		menu_note.text = g.notice if not g.notice.is_empty() else "Select a team slot on the left to manage your party."
+		roster_note.text = ["%d recruits   •   %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food   •   %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths"][choice]
+		menu_note.text = g.notice if not g.notice.is_empty() else help_text[choice]
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
