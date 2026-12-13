@@ -1209,7 +1209,13 @@ func detail(key):
 		"flippers":
 			pair(0.59,0.31,0.11,0.69,0.18,0.46,c,0.32)
 		"tusks":
-			pair(0.32,y-0.31,z-0.16,0.16,0.79,0.19,IVORY,0.36,-0.51)
+			if species_id==610:
+				pair(0.41,y-0.13,z-0.07,0.37,0.13,0.21,IVORY,0.47)
+			elif species_id==473:
+				limbs(0.29,y-0.13,z,0.23,-0.41,-0.43,0.16,IVORY)
+				limbs(0.52,y-0.54,z-0.43,0.14,0.26,-0.31,0.13,IVORY)
+			else:
+				pair(0.32,y-0.31,z-0.16,0.16,0.79,0.19,IVORY,0.36,-0.51)
 		"icehair":
 			collar(y+0.39,z+0.41,0.51,SNOW)
 		"seashell":
