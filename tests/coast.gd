@@ -13,13 +13,15 @@ func check_result(ok: bool, detail: String):
 func check_coast():
 	var training = preload("res://training.gd")
 	var reserve = {"level":4,"xp":25,"stone":2}
-	check_result(training.minimum_level(0) == 1 and training.minimum_level(45) == 30,"Training endpoints")
+	check_result(training.minimum_level(0) == 1 and training.minimum_level(225) == 71,"Training endpoints")
 	check_result(training.catch_up(reserve,30) and reserve.level == 30 and reserve.xp == 25 and reserve.stone == 2,"Bench catch-up preserves progress")
 	check_result(not training.catch_up(reserve,12) and reserve.level == 30,"No level loss on replay")
 	var veteran = {"level":99,"xp":2960}
 	check_result(training.grant(veteran,150) == 1 and veteran.level == 100 and veteran.xp == 0,"Max level cap")
 	var logbook = preload("res://expedition_book.gd").new()
-	logbook.restore({"wave":7})
+	logbook.restore({"version":7,"wave":7,"selected_wave":6,"best_times":{"5":20}})
+	check_result(logbook.cleared==27 and logbook.selected==26 and logbook.best.has("25"),"Preserve completed regions and records")
+	logbook.restore({"version":8,"wave":7})
 	check_result(logbook.selected == 8,"Legacy save unlocks next dungeon")
 	logbook.select(-5)
 	logbook.elapsed = 24.5
@@ -30,16 +32,16 @@ func check_coast():
 	check_result(logbook.selected == 8,"Cannot skip forward")
 	var progress = preload("res://expedition_book.gd").new()
 	check_result(not progress.finish(progress.RAID) and progress.fruits == 0,"No early raid rewards")
-	for stage_id in range(1,46):
-		var expected_gen = 1+floori((stage_id-1)/5.0)
+	for stage_id in range(1,226):
+		var expected_gen = 1+floori((stage_id-1)/25.0)
 		check_result(progress.unlocked_generation() == expected_gen and progress.selected == stage_id,"Sequential generation access")
 		check_result(not progress.legendary_boss(stage_id,0.0),"No campaign legendary bosses")
 		progress.finish(stage_id)
-	check_result(progress.selected == 46 and progress.fruits == 0,"Raid unlock after all nine generations")
-	check_result(progress.legendary_boss(46,0.09999) and not progress.legendary_boss(46,0.10),"Raid roll cutoff")
-	progress.finish(46)
-	progress.finish(46)
-	check_result(progress.fruits == 2 and progress.selected == 46 and progress.cleared == 45,"Repeatable raid")
+	check_result(progress.selected == 226 and progress.fruits == 0,"Raid unlock after all nine generations")
+	check_result(progress.legendary_boss(226,0.09999) and not progress.legendary_boss(226,0.10),"Raid roll cutoff")
+	progress.finish(226)
+	progress.finish(226)
+	check_result(progress.fruits == 2 and progress.selected == 226 and progress.cleared == 225,"Repeatable raid")
 	for layout in range(4):
 		logbook.formation = layout
 		for boss_room in [false,true]:
@@ -182,6 +184,12 @@ func check_coast():
 	game.toggle_collection()
 	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
+	game.ui.switch_page(7)
+	check_result(not game.ui.party_panel.visible and game.ui.pages[7].visible,"Directory is standalone")
+	game.ui.switch_page(8)
+	check_result(game.ui.tools_page.get_child_count()>1,"Evolution targets")
+	check_result(game.recruit_chance(1,false)>game.recruit_chance(2,false) and game.recruit_chance(2,false)>game.recruit_chance(3,false) and game.recruit_chance(132,false)<game.recruit_chance(1,false),"Recruitment by line")
+	check_result(game.soundtrack.players.shiny!=game.soundtrack.players.hit and game.ui.ui_font.has_char(65),"Independent shiny player and Tidepool glyphs")
 	game.ui.switch_page(1)
 	check_result(game.search_box.is_visible_in_tree() and not game.ui.portrait.visible,"Evolution controls")
 	check_result(game.picker.tiles.size()==9 and game.picker.ids.size()==1025,"Species grid has nine visible slots")
@@ -444,8 +452,8 @@ func check_coast():
 				break
 			replay._process(0.02)
 	replay.finish_room()
-	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
-	check_result(replay.ui.report.visible and replay.ui.report.stage==46,"Raid report")
+	check_result(replay.book.fruits == 5 and replay.book.selected == 226,"Exactly one fruit for a complete raid")
+	check_result(replay.ui.report.visible and replay.ui.report.stage==226,"Raid report")
 	var report = replay.ui.report
 	check_result(report.recruits.size()==36 and report.shiny_seen==36,"Guaranteed shiny encounters across three raid rooms")
 	report.switch_tab(3)
@@ -458,12 +466,12 @@ func check_coast():
 	check_result(replay.gallery.grid and replay.gallery.samples.size()==9,"Default gallery shows nine toys")
 	replay.gallery.close()
 	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
-	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 45,"Raid saves fruit and campaign completion")
+	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 225,"Raid saves fruit and campaign completion")
 	var count_before = replay.captures.size()
 	var food_before = replay.food
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1 and replay.captures.back().id in replay.legendary_pool,"Feast recruits a random legendary")
-	check_result(replay.captures.back().level == 30,"Raid feast recruit catches up")
+	check_result(replay.captures.back().level == 71,"Raid feast recruit catches up")
 	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1,"No second free summon")
@@ -506,4 +514,6 @@ func check_coast():
 		built.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(replay.save_path))
 	replay.free()
+	await process_frame
+	await process_frame
 	quit(1 if failed else 0)
