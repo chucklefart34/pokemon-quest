@@ -248,12 +248,13 @@ func _ready():
 	var light = DirectionalLight3D.new()
 	add_child(light)
 	light.rotation_degrees = Vector3(-55,-30,0)
+	light.light_color = Color("#fff4db")
 	light.shadow_enabled = true
 	light.light_energy = 0.85
 	var world = WorldEnvironment.new()
 	var env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#a9d8e8")
+	env.background_color = Color("#9ee7e0")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#e5efff")
 	env.ambient_light_energy = 0.42
@@ -482,6 +483,11 @@ func create_camp():
 				cube(station,Vector3(0,1.18,0),Vector3(1.43,0.16,1.43),Color("#61748a"))
 				cube(station,Vector3(0,1.27,0),Vector3(1.15,0.04,1.15),Color("#ff7742"))
 				for i in range(3):
+					var steam = cube(station,Vector3(0.24*i-0.24,1.38,0),Vector3.ONE*0.13,Color("#fff7d5"))
+					var drift = steam.create_tween().set_loops()
+					drift.tween_interval(i*0.3+0.1)
+					drift.tween_property(steam,"position:y",2.06,1.1).from(1.38)
+					drift.parallel().tween_property(steam,"scale",Vector3.ONE*0.04,1.1).from(Vector3.ONE)
 					cube(station,Vector3(0.3*i-0.3,1.31,0.18 if i%2 else -0.18),Vector3(0.2,0.09,0.22),Color("#afd844"))
 			"Training stone":
 				for i in range(3):
@@ -502,6 +508,7 @@ func create_camp():
 				for i in range(3):
 					cube(station,Vector3(0,0.04,i*0.53),Vector3(1.56,0.09,0.45),Color("#c68751"))
 		var label = Label3D.new()
+		label.font = ui.ui_font
 		label.text = entry[0]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 42
@@ -509,6 +516,7 @@ func create_camp():
 		label.position.y = 3.12 if entry[0] == "Expedition gate" else 2.38
 		stations.append({"node":station,"name":entry[0],"label":label})
 	camp_hint = Label3D.new()
+	camp_hint.font = ui.ui_font
 	camp_hint.text = ""
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
@@ -581,8 +589,8 @@ func return_home():
 	build_terrain()
 
 func trail():
-	var grass = [Color("#609a42"),Color("#ca8847"),Color("#9ccbd4"),Color("#564354")][biome]
-	var soil = [Color("#c4905c"),Color("#e8b976"),Color("#d6edf5"),Color("#955d48")][biome]
+	var grass = [Color("#5cb77b"),Color("#ce8751"),Color("#80c7cd"),Color("#5a4969")][biome]
+	var soil = [Color("#dfad75"),Color("#e8b976"),Color("#d6edf5"),Color("#ad6350")][biome]
 	cube(terrain,Vector3(0,-0.36,-26),Vector3(54,0.7,90),grass)
 	for row in range(-34,7):
 		var z = row*2.0
@@ -2206,6 +2214,7 @@ func spawn_room():
 		n.look_at(team[controlled].node.position,Vector3.UP)
 		if n.get_meta("model_source","") == "Placeholder" and not boss:
 			var tag = Label3D.new()
+			tag.font = ui.ui_font
 			tag.text = str(dex.get_species(id).get("name","Visitor"))
 			tag.font_size = 29
 			tag.outline_size = 6
@@ -2214,6 +2223,7 @@ func spawn_room():
 			n.add_child(tag)
 		if rare:
 			var sparkle = Label3D.new()
+			sparkle.font = ui.ui_font
 			sparkle.text = "★"
 			sparkle.modulate = Color.GOLD
 			sparkle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -2275,6 +2285,7 @@ func damage_popup(pos: Vector3, amount: float):
 	if not ui.numbers:
 		return
 	var label = Label3D.new()
+	label.font = ui.ui_font
 	label.text = str(int(amount)) if amount > 0 else "IMMUNE"
 	label.font_size = 48
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
