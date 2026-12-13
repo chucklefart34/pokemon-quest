@@ -85,8 +85,10 @@ func check_coast():
 		push_error("Generate dex.json before testing")
 		quit(1)
 		return
-	check_result(game.model_catalog.size() == 154,"All custom models registered")
+	check_result(game.model_catalog.size() == 253,"All custom models registered")
 	var party_node = game.team[0].node
+	for johto_id in range(152,252):
+		check_result(game.model_catalog.has(johto_id),"Johto model %d registered" % johto_id)
 	game.gallery.open(game.model_catalog.keys(),1,false,game.make_model,game.dex)
 	for i in range(game.gallery.catalog.size()):
 		var number = game.gallery.catalog[i]
@@ -96,9 +98,11 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
+			if number in range(152,252):
+				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated Johto geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
-				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0}.get(number,2),"Dot count %d" % number)
+				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0,201:1,203:4}.get(number,2),"Dot count %d" % number)
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
 					check_result(dot.mesh is BoxMesh and is_equal_approx(dot.scale.x,dot.scale.z),"Square eyes %d" % number)
@@ -128,7 +132,7 @@ func check_coast():
 	for entry in game.gallery.catalog:
 		check_result(game.model_catalog.has(entry),"Featured model registered")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.samples.size()==1 and game.gallery.catalog.size()==154,"Comparison sheet restores prior grid")
+	check_result(game.gallery.samples.size()==1 and game.gallery.catalog.size()==253,"Comparison sheet restores prior grid")
 	game.gallery.handle_key(KEY_J)
 	check_result(game.gallery.catalog==range(152,252),"Johto includes each ID from 152 through 251")
 	for variant in [false,true]:
@@ -142,7 +146,7 @@ func check_coast():
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.catalog==range(1,152),"Direct switch back to Kanto")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.catalog.size()==154 and game.gallery.samples.size()==1,"Restore full selection")
+	check_result(game.gallery.catalog.size()==253 and game.gallery.samples.size()==1,"Restore full selection")
 	game.gallery.close()
 	var pack = preload("res://model_pack.gd").new()
 	pack.paths = {"0001":"a","1025_shiny":"b","1025":"c"}
@@ -208,7 +212,7 @@ func check_coast():
 	check_result(game.ui.soft.is_visible_in_tree() and game.rounded_edges,"Rounded setting defaults on")
 	game.ui.sharp.pressed.emit()
 	check_result(not game.rounded_edges and not game.gallery.beveled,"Sharp setting updates camp and previews")
-	var raw_model = game.make_model(152,Vector3.ZERO,false)
+	var raw_model = game.make_model(252,Vector3.ZERO,false)
 	check_result(raw_model.get_child(0).mesh is BoxMesh,"Sharp generated body")
 	raw_model.free()
 	var second = preload("res://main.gd").new()
@@ -217,7 +221,7 @@ func check_coast():
 	root.add_child(second)
 	check_result(not second.rounded_edges,"Sharp edges persist across reload")
 	second.set_edges(true)
-	var rounded_model = second.make_model(152,Vector3.ZERO,false)
+	var rounded_model = second.make_model(252,Vector3.ZERO,false)
 	check_result(rounded_model.get_child(0).mesh is ArrayMesh,"Generated model uses smooth edges")
 	for piece in rounded_model.get_children():
 		if piece.has_meta("dot_eye"):
