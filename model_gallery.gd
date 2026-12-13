@@ -25,9 +25,9 @@ var height = 1.0
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color("#14283b")
+	color = Color("#073945")
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	stage.size = Vector2i(520,520)
+	stage.size = Vector2i(500,500)
 	stage.own_world_3d = true
 	stage.transparent_bg = true
 	stage.msaa_3d = Viewport.MSAA_4X
@@ -64,6 +64,10 @@ func _ready():
 	image.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	stack.add_child(image)
 	stack.add_child(help)
+	var regions = HBoxContainer.new()
+	regions.alignment = BoxContainer.ALIGNMENT_CENTER
+	regions.add_theme_constant_override("separation",8)
+	stack.add_child(regions)
 	var tools = HBoxContainer.new()
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation",8)
@@ -74,19 +78,22 @@ func _ready():
 		if REGIONS.has(pair[1]):
 			region_buttons[pair[1]] = item
 		item.focus_mode = Control.FOCUS_NONE
-		item.custom_minimum_size = Vector2(81,44)
+		item.custom_minimum_size = Vector2(123,44)
 		item.pressed.connect(handle_key.bind(pair[1]))
 		var style = StyleBoxFlat.new()
 		style.set_corner_radius_all(10)
-		style.bg_color = Color("#ffd16b") if pair[1] == KEY_ESCAPE else Color("#33556c")
+		style.bg_color = Color("#70efd0") if pair[1] == KEY_ESCAPE else Color("#187482")
 		item.add_theme_stylebox_override("normal",style)
 		var hover = style.duplicate()
 		hover.bg_color = style.bg_color.lightened(0.12)
 		item.add_theme_stylebox_override("hover",hover)
 		item.add_theme_stylebox_override("pressed",style)
 		for state in ["font_color","font_hover_color","font_pressed_color"]:
-			item.add_theme_color_override(state,Color("#14283b") if pair[1] == KEY_ESCAPE else Color("#fff8e7"))
-		tools.add_child(item)
+			item.add_theme_color_override(state,Color("#073945") if pair[1] == KEY_ESCAPE else Color("#fff8e7"))
+		if REGIONS.has(pair[1]):
+			regions.add_child(item)
+		else:
+			tools.add_child(item)
 	hide()
 
 func open(ids: Array, start_id: int, shiny: bool, factory: Callable, database):
@@ -130,7 +137,7 @@ func rebuild():
 	lens.size = framing.y
 	lens.position = Vector3(0,height+3,10)
 	lens.look_at(Vector3.UP*height)
-	title.text = "%04d    %s    /    %s    •    %s" % [id,dex.get_species(id).get("name","Model"),"Shiny" if rare else "Standard",display.get_meta("model_source","")]
+	title.text = "#%04d    %s    /    %s" % [id,dex.get_species(id).get("name","Model"),"Shiny" if rare else "Standard"]
 	refresh_help()
 
 func measure(subject: Node3D) -> Vector2:
@@ -174,6 +181,7 @@ func build_grid():
 		display.add_child(label)
 		label.position = cell.position+Vector3(0,-1.51,3)
 		label.text = "%04d %s" % [id,dex.get_species(id).get("name","")]
+		label.font = get_theme_default_font()
 		label.font_size = 25
 		label.pixel_size = 0.011
 		label.modulate = Color("#ffbc80") if item.get_meta("model_source","") == "Placeholder" else Color("#dbfff7")
@@ -181,7 +189,7 @@ func build_grid():
 	refresh_help()
 
 func refresh_help():
-	help.text = "%d / %d     H Edges    G Grid    ← → Browse     A D Turn     Space %s     S Color     Esc Close" % [current+1,catalog.size(),"Pause" if spin else "Spin"]
+	help.text = "Use the arrows to browse   •   G for grid   •   S for shiny colors"
 
 func handle_key(key: int):
 	match key:
