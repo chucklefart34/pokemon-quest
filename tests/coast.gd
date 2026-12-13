@@ -184,6 +184,14 @@ func check_coast():
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
 	game.ui.switch_page(1)
 	check_result(game.search_box.is_visible_in_tree() and not game.ui.portrait.visible,"Evolution controls")
+	check_result(game.picker.tiles.size()==9 and game.picker.ids.size()==1025,"Species grid has nine visible slots")
+	game.picker.turn(1)
+	check_result(game.picker.get_selected_id()==10,"Page forward nine")
+	game.search_box.text = "Bulbasaur"
+	game.populate_picker()
+	check_result(game.picker.ids.size()==1 and not game.picker.tiles[1].visible,"Filtered page hides unused tiles")
+	game.search_box.clear()
+	game.populate_picker()
 	game.ui.switch_page(2)
 	check_result(game.cook_button.is_visible_in_tree() and not game.search_box.is_visible_in_tree(),"Kitchen controls")
 	game.ui.switch_page(3)
@@ -330,6 +338,14 @@ func check_coast():
 			if not second.active or second.room != stage:
 				break
 	check_result(not second.active and second.loot.pending.is_empty(),"All rewards collected")
+	var summary = second.ui.report
+	check_result(summary.visible and summary.splits.size()==3 and summary.foes==15,"Report after last room only")
+	check_result(summary.flavors.reduce(func(a,b): return a+b,0)==19 and summary.gems.size()==1 and summary.gems[0]==second.bag.back(),"Report exact food and stone stats")
+	check_result(summary.recruits.size()==second.run_recruits and summary.boss>0,"Recruits and boss recorded")
+	for tab in range(4):
+		summary.switch_tab(tab)
+	summary.leave(0)
+	check_result(not summary.visible and not second.active,"Dismiss report")
 	# Four enemies, then five, then five plus a boss worth five.
 	check_result(second.food == start_food+19,"Food total across three rooms")
 	check_result(second.stones == start_stones+1,"Exactly one clear stone")
@@ -427,6 +443,8 @@ func check_coast():
 			replay._process(0.02)
 	replay.finish_room()
 	check_result(replay.book.fruits == 5 and replay.book.selected == 46,"Exactly one fruit for a complete raid")
+	check_result(replay.ui.report.visible and replay.ui.report.stage==46,"Raid report")
+	replay.ui.report.leave(0)
 	var raid_save = JSON.parse_string(FileAccess.get_file_as_string(replay.save_path))
 	check_result(raid_save.legendary_fruits == 5 and raid_save.wave == 45,"Raid saves fruit and campaign completion")
 	var count_before = replay.captures.size()
