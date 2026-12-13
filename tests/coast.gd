@@ -301,6 +301,14 @@ func check_coast():
 		check_result(fx.is_queued_for_deletion(),"Effect expires")
 	var dummy = second.enemies[0]
 	var old_id = dummy.id
+	var starting_id = p.id
+	p.id = 765
+	dummy.id = 302
+	second.plan_coverage()
+	check_result(second.coverage[0]=="rock","Normal and Psychic both blocked by Ghost and Dark")
+	p.id = starting_id
+	dummy.id = old_id
+	second.plan_coverage()
 	dummy.id = 7
 	var initial_hp = dummy.hp
 	second.basic_hit(0,dummy,false,false)
@@ -345,6 +353,15 @@ func check_coast():
 	dummy.node.position = old_pos
 	second.attack_cd = 0
 	var defender_id = p.id
+	p.id = 25
+	dummy.id = 27
+	dummy.node.position = p.node.position+Vector3.FORWARD
+	var before_immune = dummy.node.position
+	second.blast()
+	check_result(dummy.hp==old_hp and dummy.node.position==before_immune and dummy.ailment=="","No damage, status or push on an immune special")
+	second.cooldown = 0.0
+	dummy.node.position = old_pos
+	dummy.id = old_id
 	p.id = 27
 	var immune_hp = p.hp
 	var warning = preload("res://attack_zone.gd").new()
