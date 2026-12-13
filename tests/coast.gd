@@ -129,6 +129,20 @@ func check_coast():
 		check_result(game.model_catalog.has(entry),"Featured model registered")
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.samples.size()==1 and game.gallery.catalog.size()==154,"Comparison sheet restores prior grid")
+	game.gallery.handle_key(KEY_J)
+	check_result(game.gallery.catalog==range(152,252),"Johto includes each ID from 152 through 251")
+	for variant in [false,true]:
+		game.gallery.rare = variant
+		game.gallery.current = 0
+		for page in range(12):
+			game.gallery.rebuild()
+			check_result(game.gallery.samples.size()==(1 if page==11 else 9),"Johto grid page size")
+			game.gallery.handle_key(KEY_RIGHT)
+		check_result(game.gallery.current==0,"Johto pages wrap")
+	game.gallery.handle_key(KEY_N)
+	check_result(game.gallery.catalog==range(1,152),"Direct switch back to Kanto")
+	game.gallery.handle_key(KEY_N)
+	check_result(game.gallery.catalog.size()==154 and game.gallery.samples.size()==1,"Restore full selection")
 	game.gallery.close()
 	var pack = preload("res://model_pack.gd").new()
 	pack.paths = {"0001":"a","1025_shiny":"b","1025":"c"}
