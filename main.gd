@@ -229,6 +229,7 @@ func _ready():
 	var base_folder = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
 	model_pack.scan(base_folder.path_join("models"))
 	add_child(loot)
+	add_child(bursts)
 	add_child(soundtrack)
 	var has_data = dex.load_data()
 	for entry in dex.species:
@@ -579,6 +580,8 @@ func trail_center():
 	return -(room-1)*SPAN
 
 func return_home():
+	for fx in bursts.get_children():
+		fx.queue_free()
 	soundtrack.track(false)
 	walking = false
 	active = false
@@ -2161,6 +2164,7 @@ func start_wave():
 		p.hp = p.max_hp
 	soundtrack.track(true)
 	play_sound("start")
+	type_changes.clear()
 	ui.report.begin()
 	spawn_room()
 	refresh()
@@ -2281,18 +2285,25 @@ func switch_fighter():
 			break
 	refresh()
 
-func damage_popup(pos: Vector3, amount: float):
+func damage_popup(pos: Vector3, amount: float, factor=1.0, incoming=false):
 	if not ui.numbers:
 		return
 	var label = Label3D.new()
 	label.font = ui.ui_font
-	label.text = str(int(amount)) if amount > 0 else "IMMUNE"
-	label.font_size = 48
+	label.text = ("−" if incoming else "")+str(maxi(1,roundi(amount))) if amount>0 else "Immune"
+	if factor!=1.0 and amount>0:
+		label.text += "  "+factor_text(factor)
+	label.modulate = Color("#ff8d78") if incoming else (Color("#ffdf5c") if factor>1 else Color.WHITE)
+	if factor<1 and not incoming:
+		label.modulate = Color("#9ddefa")
+	label.font_size = 48 if factor>1 else 39
+	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
-	label.position = pos + Vector3(0,2,0)
-	var tween = create_tween()
-	tween.tween_property(label,"position",label.position+Vector3.UP,0.65)
+	label.position = pos + Vector3(0,2.0 if not incoming else 2.58,0)
+	var tween = label.create_tween()
+	tween.tween_property(label,"position",label.position+Vector3.UP,0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label,"modulate:a",0.0,0.23).set_delay(0.45)
 	tween.tween_callback(label.queue_free)
 
 func primary_type(id: int) -> String:
@@ -2324,7 +2335,8 @@ func special_power(p: Dictionary) -> float:
 func reset_chain():
 	chain_hits = 0
 	chain_left = 0.0
-	attack_button.text = "Attack   Space"
+	if active:
+		ui.next_refresh = 0.0
 
 func update_attack(delta: float, held: bool):
 	if chain_left > 0:
@@ -2347,11 +2359,8 @@ func strike():
 		if e.hp <= 0 or p.node.position.distance_to(e.node.position) >= reach:
 			continue
 		connected = true
-		var damage: float = p.attack * defense_factor(e.id) * (1.5 if finisher else 1.0)
-		ui.report.hit(controlled,e,damage)
-		damage_popup(e.node.position,damage)
-		impact(e,0.085 if finisher else 0.045)
-		pulse(e.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
+		if not basic_hit(controlled,e,finisher,false):
+			continue
 		if finisher and e.windup > 0 and not e.boss and e.hp > 0:
 			e.zone.queue_free()
 			e.zone = null
@@ -2368,31 +2377,119 @@ func strike():
 	attack_cd = 0.35
 	p.swing = 0.2
 	play_sound("hit")
-	pulse(p.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
 	if finisher:
 		ui.report.members[controlled].finishers += 1
 		reset_chain()
 	else:
 		chain_hits += 1
 		chain_left = 1.1
-		attack_button.text = "Finisher!" if chain_hits == 2 else "Hit 1/3"
+		ui.next_refresh = 0.0
 	cleanup()
 
+const MoveEffect = preload("res://move_effect.gd")
+var bursts = Node3D.new()
+var type_changes = {}
+
 func elemental_profile(id: int) -> Dictionary:
+	return MoveEffect.profile("water" if id==845 else primary_type(id))
+
+func other_type(id):
 	var types = dex.get_species(id).get("types",[])
-	var kind = str(types[0]).to_lower() if not types.is_empty() else "normal"
-	if id == 845:
-		kind = "water"
-	match kind:
-		"fire": return {"name":"Flame burst","color":Color.ORANGE_RED,"range":4.0,"mult":4.5}
-		"water": return {"name":"Water pulse","color":Color.DEEP_SKY_BLUE,"range":6.0,"mult":5.0}
-		"electric": return {"name":"Thunder shock","color":Color.YELLOW,"range":5.0,"mult":4.0}
-		"grass": return {"name":"Leaf storm","color":Color.LIME_GREEN,"range":5.0,"mult":4.0}
-		"psychic","ghost": return {"name":"Mind wave","color":Color.MEDIUM_PURPLE,"range":6.0,"mult":3.5}
-		_: return {"name":"Power burst","color":Color.WHITE,"range":4.5,"mult":4.0}
+	if types.size()>1:
+		return str(types[1]).to_lower()
+	# Single-type fighters have a coverage strike to avoid immunity deadlocks.
+	match primary_type(id):
+		"normal","fighting","psychic","ghost": return "dark"
+		"electric","ground": return "ice"
+		"poison","dragon": return "fire"
+		_: return "normal"
+
+func basic_type(slot):
+	var id = team[slot].id
+	return other_type(id) if type_changes.get(slot,false) else primary_type(id)
+
+func swap_attack():
+	if not active or team[controlled].hp<=0:
+		return
+	type_changes[controlled] = not type_changes.get(controlled,false)
+	reset_chain()
+	ui.refresh_moves()
+
+func enemy_type(e):
+	# A boss can wind up its second type, but never changes type mid-cast.
+	var types = dex.get_species(e.id).get("types",[])
+	if e.boss and types.size()>1 and int(e.get("step",0))%2==1:
+		return str(types[1]).to_lower()
+	return primary_type(e.id)
+
+func factor_text(mult):
+	if mult==0:
+		return "Immune"
+	return str(float(mult)).trim_suffix(".0")+"×"
+
+func burst(kind,origin,target,strong=false,enemy=false,path="",radius=0.0,inner=0.0):
+	# Preserve the caster's silhouette when several attacks resolve together.
+	var full = bursts.get_child_count()<10 or (enemy and strong)
+	if not full and bursts.get_child_count()>=22 and not enemy:
+		return
+	var fx = MoveEffect.new()
+	bursts.add_child(fx)
+	fx.launch(kind,origin,target,strong,enemy,full,path,radius,inner)
+
+func basic_hit(slot,e,finisher,automatic):
+	var p = team[slot]
+	var kind = basic_type(slot)
+	var factor = type_multiplier(kind,e.id)
+	if automatic and factor==0:
+		kind = other_type(p.id) if kind==primary_type(p.id) else primary_type(p.id)
+		factor = type_multiplier(kind,e.id)
+		if factor==0:
+			kind = "water"
+			factor = type_multiplier(kind,e.id)
+	var damage = p.attack*defense_factor(e.id)*(1.5 if finisher else 1.0)*factor
+	burst(kind,p.node.position,e.node.position,finisher)
+	damage_popup(e.node.position,damage,factor)
+	if factor==0:
+		return false
+	ui.report.hit(slot,e,damage)
+	impact(e,0.0 if automatic else (0.085 if finisher else 0.045))
+	return true
+
+func enemy_impact(e,target):
+	var zone = e.zone
+	var kind = zone.element if zone.element!="" else enemy_type(e)
+	var start = e.node.position
+	var center = zone.position
+	if e.role=="rush":
+		e.node.position = e.endpoint
+		center = e.endpoint
+	e.swing = 0.2
+	burst(kind,start,center,true,true,e.role,zone.radius,zone.inner)
+	var hit = zone.contains_point(target.node.position)
+	zone.queue_free()
+	e.zone = null
+	if not hit or invulnerable>0:
+		return
+	var factor = type_multiplier(kind,target.id)
+	if factor==0:
+		damage_popup(target.node.position,0,0,true)
+		return
+	var damage: float = (35+difficulty()*8)*(3 if e.boss else 1)*factor
+	if e.boss:
+		damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
+	else:
+		damage *= defense_factor(target.id)/individual_factor(target,"defense")
+	ui.report.members[controlled].taken += minf(target.hp,damage)
+	target.hp = maxf(0,target.hp-damage)
+	invulnerable = 0.38
+	impact(target,0.13 if e.boss else 0.075)
+	damage_popup(target.node.position,damage,factor,true)
+	if target.node.position.distance_to(center)>1.0:
+		burst(kind,target.node.position,target.node.position,false,true)
+	refresh()
 
 func blast():
-	if cooldown > 0 or not active or enemies.is_empty():
+	if cooldown > 0 or not active or enemies.is_empty() or team[controlled].hp<=0:
 		return
 	var style = int(team[controlled].get("move_style",0))
 	cooldown = [3.0,2.0,5.0][style]
@@ -2400,37 +2497,28 @@ func blast():
 	play_sound("special")
 	var profile = elemental_profile(team[controlled].id)
 	notice = profile.name
-	pulse(team[controlled].node.position,profile.color)
+	team[controlled].swing = 0.2
+	var origin = team[controlled].node.position
+	burst(profile.kind,origin,origin,true,false,"cast",profile.range)
 	for e in enemies:
-		if team[controlled].node.position.distance_to(e.node.position) > profile.range:
+		if e.hp<=0 or origin.distance_to(e.node.position)>profile.range:
 			continue
 		var resistance = 100.0 / (50.0 + float(dex.get_species(e.id).get("special_defense",50)))
-		var effectiveness = type_multiplier(primary_type(team[controlled].id),e.id)
+		var effectiveness = type_multiplier(profile.kind,e.id)
 		var damage = special_power(team[controlled]) * profile.mult * resistance * effectiveness * [1.0,0.65,1.65][style]
-		if effectiveness > 1.0:
-			notice = "Super effective!"
-		elif effectiveness == 0.0:
-			notice = "No effect!"
-		elif effectiveness < 1.0:
-			notice = "Not very effective."
+		burst(profile.kind,origin,e.node.position,true)
+		damage_popup(e.node.position,damage,effectiveness)
+		if effectiveness==0:
+			continue
 		ui.report.hit(controlled,e,damage)
-		e.ailment_slot = controlled
-		if damage > 0 and rng.randf() < 0.35:
-			match primary_type(team[controlled].id):
-				"fire": e.ailment = "burn"
-				"poison": e.ailment = "poison"
-				"electric": e.ailment = "paralysis"
-				"ice": e.ailment = "freeze"
-			if e.ailment != "":
-				e.ailment_time = 3.0
-		damage_popup(e.node.position,damage)
-		if damage > 0:
-			impact(e,0.07)
-		pulse(e.node.position,profile.color)
-		var push: Vector3 = (e.node.position-team[controlled].node.position).normalized()
-		if e.windup <= 0:
-			e.node.position += push*1.1
-		clamp_position(e.node)
+		if profile.kind in ["fire","poison","electric","ice"] and rng.randf()<0.35:
+			e.ailment = {"fire":"burn","poison":"poison","electric":"paralysis","ice":"freeze"}[profile.kind]
+			e.ailment_slot = controlled
+			e.ailment_time = 3.0
+		impact(e,0.07)
+		if e.windup<=0:
+			e.node.position += origin.direction_to(e.node.position)*1.1
+			clamp_position(e.node)
 	cleanup()
 
 func cleanup():
@@ -2657,6 +2745,7 @@ func _input(event):
 					get_viewport().set_input_as_handled()
 					strike()
 			KEY_Q: blast()
+			KEY_R: swap_attack()
 			KEY_TAB: switch_fighter()
 			KEY_SHIFT: dodge(movement())
 
@@ -2813,12 +2902,8 @@ func _process(delta):
 			p.node.look_at(destination,Vector3.UP)
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
 		if timer >= 0.7 and p.node.position.distance_to(destination)<(1.8 if i == controlled else 4.0):
-			var damage: float = p.attack * defense_factor(target.id)
-			ui.report.hit(i,target,damage)
-			damage_popup(destination,damage)
+			basic_hit(i,target,false,true)
 			p.swing = 0.2
-			impact(target,0.0)
-			pulse(destination,Color.GOLD)
 	follow_formation(delta)
 	for e in enemies:
 		var target = team[controlled]
@@ -2842,25 +2927,7 @@ func _process(delta):
 			e.windup -= delta
 			e.zone.progress(e.windup)
 			if e.windup <= 0:
-				if e.role == "rush":
-					e.node.position = e.endpoint
-				pulse(e.zone.position,Color.ORANGE_RED)
-				var hit = e.zone.contains_point(target.node.position)
-				e.zone.queue_free()
-				e.zone = null
-				if hit and invulnerable <= 0:
-					var damage: float = (35+difficulty()*8)*(3 if e.boss else 1)
-					if e.boss:
-						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
-					else:
-						damage *= defense_factor(target.id)/individual_factor(target,"defense")
-					ui.report.members[controlled].taken += minf(target.hp,damage)
-					target.hp = maxf(0,target.hp-damage)
-					invulnerable = 0.38
-					impact(target,0.13 if e.boss else 0.075)
-					damage_popup(target.node.position,damage)
-					pulse(target.node.position,Color.RED)
-					refresh()
+				enemy_impact(e,target)
 				e.attack_wait = 2.1 if e.role == "lob" else 1.2
 				if e.boss:
 					e.step = (e.step+1)%BOSS_MOVES[biome].size()
@@ -2878,6 +2945,7 @@ func _process(delta):
 			e.zone = preload("res://attack_zone.gd").new()
 			add_child(e.zone)
 			e.endpoint = e.zone.arm(e.node.position,target.node.position,e.role)
+			e.zone.telegraph(enemy_type(e),e.node.position,ui.ui_font)
 			e.windup = e.zone.duration
 	if lead.hp <= 0:
 		switch_fighter()
