@@ -505,14 +505,14 @@ func sculpt_galar(id):
 		870:
 			for j in range(6):
 				var size = 0.74 if j==0 else 0.53
-				var d = -0.91+j*0.56
+				var d = -1.61 if j==0 else -0.87+(j-1)*0.62
 				var h = size*0.5+0.11
 				bead(0,h,d,size,BLACK)
 				b(0,h+size*0.34,d,size+0.06,size*0.49,size+0.07,c)
 				b(0,h+size*0.74,d,0.16,size*0.47,size*0.71,RED)
 				pair(size*0.51,h,d,0.16,size*0.91,size*0.79,c)
 				pair(size*0.61,h,d,0.12,0.21,0.23,RED)
-				eyes(h,d-size/2,size*0.23,0,0.077)
+				eyes(h-0.026,d-size/2,size*0.23,0,0.102 if j==0 else 0.079)
 				pair(0.14,0.09,d,0.17,0.18,0.27,GOLD)
 		871,904:
 			var big = id==904
