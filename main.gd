@@ -15,7 +15,7 @@ var ui = preload("res://island_ui.gd").new()
 var move_button: Button
 var collection_panel: PanelContainer
 var collection_open = false
-var individual_picker: OptionButton
+var individual_picker
 var shiny_count = 0
 var sort_picker: OptionButton
 var shiny_filter: CheckButton
@@ -82,7 +82,7 @@ var active = false
 var timer = 0.0
 var shiny = false
 var dex = preload("res://dex.gd").new()
-var picker: OptionButton
+var picker
 var slot_picker: OptionButton
 var roster: Dictionary = {845:true}
 var notice = ""
@@ -165,7 +165,8 @@ func open_station(index):
 	ui.switch_page(index)
 	refresh()
 
-const BOSS_RECRUIT_RATE = 0.65
+const BOSS_RECRUIT_RATE = 0.20
+const RECRUIT_RATE = 0.10
 var legendary_pool: Array[int] = []
 var cook_button: Button
 var recipe_picker: OptionButton
@@ -365,11 +366,11 @@ func show_individual():
 		stat_details.text = "No matching recruits"
 		return
 	var p = captures[individual_picker.get_selected_id()]
-	stat_details.text = "Lv.%d   %s   •   Stones %d\n" % [int(p.get("level",1)),Training.progress(p),int(p.get("stone",0))]
+	stat_details.text = "%s%s   •   Lv.%d%s\n%d%% potential   •   %s   •   %d stones\n" % ["★ " if p.shiny else "",dex.get_species(p.id).get("name","Visitor"),p.get("level",1),"  Locked" if p.get("locked",false) else "",p.get("potential",100),Training.progress(p),p.get("stone",0)]
 	stat_details.text += "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
 
 func refresh_individuals():
-	individual_picker.clear()
+	var filtered = []
 	shiny_count = 0
 	var indices: Array[int] = []
 	for i in range(captures.size()):
@@ -385,7 +386,8 @@ func refresh_individuals():
 		var p = captures[i]
 		if shiny_filter.button_pressed and not p.shiny:
 			continue
-		individual_picker.add_item("Lv.%d %s%s | Potential %d%%" % [int(p.get("level",1)),str(dex.get_species(p.id).get("name","Pokemon")), (" ★" if p.shiny else "") + (" [LOCK]" if p.get("locked",false) else ""),int(p.get("potential",100))],i)
+		filtered.append(i)
+	individual_picker.replace_ids(filtered)
 	show_individual()
 
 func set_move_style(index: int):
@@ -401,7 +403,8 @@ func lock_recruit():
 	var p = captures[individual_picker.get_selected_id()]
 	p.locked = not p.get("locked",false)
 	save_game()
-	refresh_individuals()
+	individual_picker.redraw()
+	show_individual()
 
 func train_recruit():
 	if active or individual_picker.selected < 0:
@@ -636,6 +639,7 @@ func walk_trail(delta):
 			arrived = false
 	if arrived:
 		traveling = false
+		ui.report.start_time = book.elapsed
 		room += 1
 		timer = 0.0
 		spawn_room()
@@ -698,13 +702,16 @@ func credit_loot(value: Vector2i):
 	if value == Vector2i.ZERO:
 		return
 	for i in range(value.x):
-		pantry[rng.randi_range(0,4)] += 1
+		var flavor = rng.randi_range(0,4)
+		pantry[flavor] += 1
+		ui.report.flavors[flavor] += 1
 	food += value.x
 	run_food += value.x
 	for i in range(value.y):
 		var roll = rng.randi_range(0,2)
 		var gem = [rng.randi_range(60,180) if roll != 1 else 0,rng.randi_range(15,45) if roll != 0 else 0]
 		bag.append(gem)
+		ui.report.gems.append(gem.duplicate())
 		reward_line("Stone   +%d HP   +%d ATK" % gem,Color("#ffde70"))
 	stones += value.y
 	run_stones += value.y
@@ -716,9 +723,9 @@ func credit_loot(value: Vector2i):
 	refresh()
 
 func populate_picker():
-	picker.clear()
+	var ids = []
 	if dex.species.is_empty():
-		picker.add_item("845 Cramorant (database missing)",845)
+		ids.append(845)
 	else:
 		for species in dex.species:
 			if owned_only and not roster.has(int(species.id)):
@@ -726,7 +733,9 @@ func populate_picker():
 			var query = search_box.text.to_lower().strip_edges()
 			if not query.is_empty() and not str(species.name).to_lower().contains(query) and not str(int(species.id)).contains(query):
 				continue
-			picker.add_item("%04d %s" % [int(species.id),species.name],int(species.id))
+			ids.append(int(species.id))
+	picker.replace_ids(ids,true)
+	ui.show_species()
 
 const KantoToys = preload("res://kanto_toys.gd")
 
@@ -789,7 +798,7 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	else:
 		n.set_meta("model_source","Placeholder")
 		quest_basic(n,id,is_shiny)
-	if (rounded_edges if parent == null else gallery.beveled):
+	if (gallery.beveled if parent==gallery.stage else rounded_edges):
 		toy_finish.apply(n)
 	return n
 
@@ -2128,7 +2137,7 @@ func refresh():
 
 func start_wave():
 	walking = false
-	if active or plots.editing or collection_open:
+	if active or plots.editing or collection_open or ui.report.visible:
 		return
 	if book.selected == book.RAID and legendary_pool.is_empty():
 		notice = "Raid unavailable: species database missing."
@@ -2155,6 +2164,7 @@ func start_wave():
 	controlled = 0
 	for p in team:
 		p.hp = p.max_hp
+	ui.report.begin()
 	spawn_room()
 	refresh()
 
@@ -2321,7 +2331,7 @@ func strike():
 			continue
 		connected = true
 		var damage: float = p.attack * defense_factor(e.id) * (1.5 if finisher else 1.0)
-		e.hp -= damage
+		ui.report.hit(controlled,e,damage)
 		damage_popup(e.node.position,damage)
 		impact(e,0.085 if finisher else 0.045)
 		pulse(e.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
@@ -2343,6 +2353,7 @@ func strike():
 	play_sound("hit")
 	pulse(p.node.position,Color.AQUAMARINE if finisher else Color.GOLD)
 	if finisher:
+		ui.report.members[controlled].finishers += 1
 		reset_chain()
 	else:
 		chain_hits += 1
@@ -2368,6 +2379,7 @@ func blast():
 		return
 	var style = int(team[controlled].get("move_style",0))
 	cooldown = [3.0,2.0,5.0][style]
+	ui.report.members[controlled].specials += 1
 	play_sound("special")
 	var profile = elemental_profile(team[controlled].id)
 	notice = profile.name
@@ -2384,7 +2396,8 @@ func blast():
 			notice = "No effect!"
 		elif effectiveness < 1.0:
 			notice = "Not very effective."
-		e.hp -= damage
+		ui.report.hit(controlled,e,damage)
+		e.ailment_slot = controlled
 		if damage > 0 and rng.randf() < 0.35:
 			match primary_type(team[controlled].id):
 				"fire": e.ailment = "burn"
@@ -2408,16 +2421,22 @@ func cleanup():
 		return
 	for i in range(enemies.size()-1,-1,-1):
 		if enemies[i].hp <= 0:
+			ui.report.foes += 1
+			if enemies[i].boss:
+				ui.report.boss = enemies[i].id
+			if enemies[i].shiny:
+				ui.report.shiny_seen += 1
 			for ally in team:
 				if ally.hp > 0:
 					var prior = stone_slots(ally)
 					ally.wins = int(ally.get("wins",0))+1
 					if stone_slots(ally) > prior:
 						reward_line("%s unlocked a stone slot!" % dex.get_species(ally.id).name,Color.GOLD)
-			if enemies[i].shiny or rng.randf() < (BOSS_RECRUIT_RATE if enemies[i].boss else 0.35):
+			if enemies[i].shiny or rng.randf() < (BOSS_RECRUIT_RATE if enemies[i].boss else RECRUIT_RATE):
 				var id = enemies[i].id
 				roster[id] = true
 				run_recruits += 1
+				ui.report.recruits.append(captures.size())
 				captures.append(roll_individual(id,enemies[i].shiny))
 				play_sound("shiny" if enemies[i].shiny else "recruit")
 				refresh_individuals()
@@ -2427,6 +2446,7 @@ func cleanup():
 				enemies[i].zone.queue_free()
 			var location = enemies[i].node.position
 			if enemies[i].has("chest"):
+				ui.report.chests += 1
 				enemies[i].chest.burst(self)
 				pulse(location+Vector3.UP*2,Color.GOLD)
 				loot.scatter(location,4)
@@ -2436,6 +2456,7 @@ func cleanup():
 			# A recruit and a rare drop can both come from the same enemy.
 			if rng.randf() < (boss_stone_chance if enemies[i].boss else stone_chance):
 				loot.scatter(location,1,true)
+				ui.report.drops += 1
 				notice = "Rare drop! Power Stone"
 			enemies[i].node.queue_free()
 			enemies.remove_at(i)
@@ -2449,7 +2470,8 @@ func cleanup():
 	refresh()
 
 func finish_room():
-	if active and enemies.is_empty() and loot.pending.is_empty():
+	if active and not traveling and enemies.is_empty() and loot.pending.is_empty():
+		ui.report.split()
 		if room < 3:
 			traveling = true
 			walking = false
@@ -2458,7 +2480,8 @@ func finish_room():
 			return
 		return_home()
 		var newly_cleared = wave > book.cleared and wave != book.RAID
-		if book.finish(wave):
+		ui.report.personal_best = book.finish(wave)
+		if ui.report.personal_best:
 			reward_line("Dungeon %d best • %.2fs" % [wave,book.elapsed],Color("#fff1ad"))
 		award_xp()
 		notice = "Clear! +%d food   +%d stones   +%d XP   %d recruits" % [run_food,run_stones,clear_xp(),run_recruits]
@@ -2466,8 +2489,9 @@ func finish_room():
 			notice = "Raid 100%% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
 			reward_line("100% clear • +1 Legendary Fruit",Color.GOLD)
 		elif newly_cleared and wave % book.PER_GENERATION == 0:
-			reward_line("Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation(),Color.GOLD)
+			ui.report.unlock = "Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation()
 		save_game()
+		ui.report.present()
 	refresh()
 
 func cook():
@@ -2538,6 +2562,7 @@ func dodge(direction: Vector3):
 		if enemy.hp <= 0 or enemy.ailment == "freeze" or enemy.windup <= 0 or enemy.windup > 0.18:
 			continue
 		if enemy.zone.contains_point(p.node.position):
+			ui.report.members[controlled].perfect += 1
 			perfect_feedback = 0.95
 			cooldown = 0.0
 			attack_cd = 0.0
@@ -2548,11 +2573,20 @@ func dodge(direction: Vector3):
 		direction = -p.node.transform.basis.z
 	p.node.position += direction.normalized()*3.0
 	clamp_position(p.node)
+	ui.report.members[controlled].dodges += 1
 	dash_cd = 1.2-0.1*plots.level(2)
 	invulnerable = maxf(invulnerable,0.35)
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if ui.report.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.physical_keycode:
+				KEY_ESCAPE: ui.report.leave(0)
+				KEY_LEFT: ui.report.turn(-1)
+				KEY_RIGHT: ui.report.turn(1)
+			get_viewport().set_input_as_handled()
+		return
 	if gallery.visible:
 		if not event is InputEventKey:
 			return
@@ -2571,6 +2605,10 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if collection_open:
+			if ui.choice in [0,1] and event.physical_keycode in [KEY_LEFT,KEY_RIGHT]:
+				var browser = individual_picker if ui.choice==0 else picker
+				browser.turn(-1 if event.physical_keycode==KEY_LEFT else 1)
+				get_viewport().set_input_as_handled()
 			if event.physical_keycode in [KEY_ESCAPE,KEY_C]:
 				toggle_collection()
 				get_viewport().set_input_as_handled()
@@ -2596,7 +2634,7 @@ func _input(event):
 			KEY_SHIFT: dodge(movement())
 
 func _unhandled_input(event):
-	if collection_open or gallery.visible or plots.editing or traveling:
+	if ui.report.visible or collection_open or gallery.visible or plots.editing or traveling:
 		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.index != 0:
@@ -2693,7 +2731,7 @@ func update_battle_hud():
 		boss_caption.text = phase + "   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
 
 func _process(delta):
-	if gallery.visible:
+	if gallery.visible or ui.report.visible:
 		return
 	update_battle_hud()
 	animate_toys(delta)
@@ -2749,7 +2787,7 @@ func _process(delta):
 			p.node.position = p.node.position.move_toward(destination,delta*3.0)
 		if timer >= 0.7 and p.node.position.distance_to(destination)<(1.8 if i == controlled else 4.0):
 			var damage: float = p.attack * defense_factor(target.id)
-			target.hp -= damage
+			ui.report.hit(i,target,damage)
 			damage_popup(destination,damage)
 			p.swing = 0.2
 			impact(target,0.0)
@@ -2765,7 +2803,7 @@ func _process(delta):
 		if e.ailment_time <= 0:
 			e.ailment = ""
 		if e.ailment in ["burn","poison"]:
-			e.hp -= (18+wave*3)*delta
+			ui.report.hit(e.get("ailment_slot",controlled),e,(18+wave*3)*delta,true)
 		if e.hp <= 0 or e.ailment == "freeze":
 			continue
 		var distance = e.node.position.distance_to(target.node.position)
@@ -2789,6 +2827,7 @@ func _process(delta):
 						damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
 					else:
 						damage *= defense_factor(target.id)/individual_factor(target,"defense")
+					ui.report.members[controlled].taken += minf(target.hp,damage)
 					target.hp = maxf(0,target.hp-damage)
 					invulnerable = 0.38
 					impact(target,0.13 if e.boss else 0.075)
