@@ -15,7 +15,7 @@ const DESIGNS = {
 	262:["#54515d","#b38746","hound","muzzle","flearears","darkmane","brushtail"], # Mightyena
 	263:["#c4976d","#d49051","cub","raccoon","zigzag","tufttail"], # Zigzagoon
 	264:["#e5d7bd","#e1be96","longbody","brownspear","browstripe","lowtail"], # Linoone
-	265:["#d85a5c","#a96bd2","worm","horn","goldspines","fork"], # Wurmple
+	265:["#d85a5c","#a96bd2","worm","horn","tailspurs"], # Wurmple
 	266:["#e9e6eb","#c8db80","cocoon","silk"], # Silcoon
 	267:["#4f5261","#715276","moth","butterfly","proboscis"], # Beautifly
 	268:["#cab6ce","#abce84","cocoon","silk","redband"], # Cascoon
@@ -32,7 +32,7 @@ const DESIGNS = {
 	279:["#f9f4de","#f0f1cb","round","pouchbeak","bluewings"], # Pelipper
 	280:["#f6f6ed","#e8f4fe","child","bowl","redblade"], # Ralts
 	281:["#f6faf3","#eaf6ff","dancer","bowl","horns","tutu","greenlegs"], # Kirlia
-	282:["#77cba0","#73c3de","gown","bob","heartblade","whitegown"], # Gardevoir
+	282:["#77cba0","#73c3de","dress","bob","brooch"], # Gardevoir
 	283:["#7ecde7","#536697","skater","capgold"], # Surskit
 	284:["#97d9ef","#9cd470","moth","falseeyes","diamondwings"], # Masquerain
 	285:["#ddc69c","#eabf87","round","spots","fringe"], # Shroomish
@@ -230,14 +230,14 @@ const DESIGNS = {
 	477:["#545368","#595985","cyclops","fists","zigbelt","goldantenna"], # Dusknoir
 	478:["#f4effb","#f8eeff","gown","icehorns","redbelt","kimono"], # Froslass
 	479:["#e77644","#e8777e","spark","bolts"], # Rotom
-	480:["#a3ccdf","#a8aabc","pixie","goldhat","twintails","rubychest"], # Uxie
-	481:["#a4c9df","#b9b5b2","pixie","pinkhat","twintails","rubychest"], # Mesprit
-	482:["#9cc8de","#bdbfab","pixie","bluehat","twintails","rubychest"], # Azelf
+	480:["#a3ccdf","#a8aabc","pixie","goldhat","laketails","rubychest"], # Uxie
+	481:["#a4c9df","#b9b5b2","pixie","pinkhat","laketails","rubychest"], # Mesprit
+	482:["#9cc8de","#bdbfab","pixie","bluehat","laketails","rubychest"], # Azelf
 	483:["#304e83","#3d898b","dinosaur","timecrest","steelplates","diamondchest"], # Dialga
 	484:["#e6d5e2","#eab8ce","titan","pearlplates","bladewings","longtail","pinkline"], # Palkia
 	485:["#a44c32","#ba6944","heavy","helmet","vents","legarmor"], # Heatran
 	486:["#ede9d7","#dce4e2","giant","goldmask","moss","beads"], # Regigigas
-	487:["#666572","#545b65","centaur","sixfeet","blackwings","ribcage","goldmask"], # Giratina
+	487:["#666572","#545b65","centaur","blackwings","ribcage","goldmask"], # Giratina
 	488:["#edce76","#9dceca","swan","moons","crescenthead"], # Cresselia
 	489:["#8ed4e3","#95eedb","pixie","droplet","flippers"], # Phione
 	490:["#64bfdb","#79d5df","pixie","feelers","rubychest","flippers"], # Manaphy
@@ -312,7 +312,11 @@ func build_region(game,parent,id,shiny):
 	body(entry[2])
 	for i in range(3,entry.size()):
 		detail(entry[i])
-	if id == 337:
+	if id == 282:
+		eyes(y+0.03,z-0.015,0.19,0,0.104)
+	elif id == 376:
+		eyes(y+0.01,z,0.47)
+	elif id == 337:
 		g.dot_eye(n,Vector3(0,y,z-0.02),0.17)
 	elif id not in [344,355,356,374,377,378,379,415,442,462,477,486]:
 		eyes(y+0.06,z,width*0.5,0,clampf(width*0.26,0.088,0.144))
@@ -383,16 +387,33 @@ func body(kind):
 					pair(0.94,0.86,0,1.31,0.13,0.53,c,0.12)
 				if kind=="wraith":
 					skirt_at(0.49,0.49,BLACK)
-		"worm","crawler","skater","bugdragon","crab","lobster","centaur":
+		"worm":
+			head(0.53,-0.88,0.79,0.76,0.72)
+			for j in range(5):
+				var h = 0.63-0.056*j
+				var d = -0.05+0.32*j
+				b(0,h*0.60,d,h,h*0.8,0.41,c)
+				b(0,h*0.17,d,h*0.92,h*0.34,0.39,IVORY)
+				b(0,h+0.07,d,0.13,0.19,0.13,GOLD,0,0.35)
+			b(0,0.17,-0.52,0.71,0.27,0.65,IVORY)
+		"dress":
+			head(1.78,-0.45,0.82,0.66,0.73)
+			b(0,1.19,0,0.42,0.58,0.39,SNOW)
+			limbs(0.16,1.4,0,0.55,-0.63,-0.12,0.14,c)
+			for j in range(4):
+				var r = 1.26-0.24*j
+				b(0,0.13+0.24*j,0.14-0.04*j,r,0.26,r*0.84,SNOW)
+			b(0,1.76,-0.453,0.8,0.59,0.02,SNOW)
+		"crawler","skater","bugdragon","crab","lobster","centaur":
 			var high = kind in ["lobster","centaur","bugdragon"]
 			head(1.14 if high else 0.57,-0.92,0.83,0.66,0.73)
 			b(0,0.72 if high else 0.51,0.09,0.9,0.58,1.06,c)
-			if kind in ["worm","bugdragon"]:
-				chain(5,0.63 if kind=="worm" else 0.31,c)
+			if kind=="bugdragon":
+				chain(5,0.31,c)
 			for j in range(3):
 				var d = j*0.36-0.29
 				var reach = 0.86 if kind=="skater" else 0.39
-				limbs(0.31,0.57,d,reach,-0.46,d*0.56,0.11 if kind=="skater" else 0.18,dark)
+				limbs(0.31,0.57,d,reach,-0.46,d*0.56,0.11 if kind=="skater" else (0.3 if species_id==487 else 0.18),dark)
 			if kind in ["crab","lobster"]:
 				pair(0.64,0.63,-0.38,0.22,0.23,0.89,c)
 				for i in SIDES:
@@ -404,7 +425,9 @@ func body(kind):
 			head(1.34 if floating else 0.91,-0.21 if slim else -0.49,w,0.92,0.42 if slim else 0.98)
 			if kind in ["sludge","blob","shell","slug","clam","cyclops"]:
 				b(0,0.29,0.14,w+0.28,0.53,1.34,c)
-			elif kind in ["rock","bite","budbody","cocoon","cone","hood","cloak"]:
+			elif kind=="cocoon":
+				b(0,0.45,0,0.73,0.31,0.76,c)
+			elif kind in ["rock","bite","budbody","cone","hood","cloak"]:
 				feet()
 				b(0,0.34,0,0.74,0.44,0.7,c)
 			elif kind=="spring":
@@ -598,9 +621,11 @@ func detail(key):
 			pair(0.34,y+0.53,z+0.39,0.14,0.57,0.22,IVORY if key!="horns" else accent,-0.56)
 		"heartblade":
 			b(0,0.92,-0.39,0.17,0.61,0.57,accent,0,-0.62)
-		"whitegown":
-			b(0,0.38,0.03,1.11,0.67,1.04,SNOW)
-			pair(0.47,0.94,0,0.16,0.79,0.21,c,0.73)
+		"brooch":
+			b(0,1.23,-0.28,0.14,0.31,0.32,accent,0,-0.51)
+			b(0,1.24,0.25,0.11,0.21,0.25,accent,0,0.45)
+		"tailspurs":
+			limbs(0.07,0.24,1.17,0.12,0.27,0.27,0.12,GOLD)
 		"capgold":
 			bead(0,y+0.36,z+0.39,0.34,GOLD)
 		"falseeyes":
@@ -1022,6 +1047,11 @@ func detail(key):
 			collar(y-0.36,z+0.31,0.59,GOLD)
 			if key=="lifering":
 				pair(0.43,0.91,0.13,0.26,1.13,0.36,GOLD)
+		"laketails":
+			limbs(0.1,0.66,0.28,0.59,0.11,0.55,0.085,c)
+			limbs(0.69,0.77,0.83,0.19,0.52,0.21,0.08,c)
+			pair(0.88,1.29,1.04,0.26,0.26,0.15,c,0.78)
+			pair(0.88,1.29,0.95,0.13,0.13,0.05,RED,0.78)
 		"twintails":
 			limbs(0.13,0.61,0.29,0.56,0.28,1.13,0.21,c)
 			pair(0.69,0.89,1.42,0.31,0.32,0.34,pale)
