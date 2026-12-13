@@ -473,6 +473,7 @@ func open_gallery():
 	if not active and not plots.editing and not collection_open:
 		gallery.beveled = rounded_edges
 		gallery.open(range(1,1026),team[controlled].id,team[controlled].shiny,make_model,dex)
+		gallery.handle_key(KEY_G)
 
 func select_fighter(i: int):
 	if team[i].hp > 0:
@@ -798,7 +799,8 @@ func make_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
 	else:
 		n.set_meta("model_source","Placeholder")
 		quest_basic(n,id,is_shiny)
-	if (gallery.beveled if parent==gallery.stage else rounded_edges):
+	var in_gallery = parent!=null and (parent==gallery.stage or gallery.stage.is_ancestor_of(parent))
+	if (gallery.beveled if in_gallery else rounded_edges):
 		toy_finish.apply(n)
 	return n
 
