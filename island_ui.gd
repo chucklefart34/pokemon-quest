@@ -277,7 +277,7 @@ var help_text = [
 	"Choose a dish and the regions it can attract.",
 	"Tap a teammate to see their available slots.",
 	"Tap five fruits, then cook. Tap a fruit in the pot to remove it.",
-	"Settings apply immediately.",
+	"Choose your sound, display and save options.",
 	"Select a teammate to change their move style.",
 	"Choose a destination.",
 	"Choose an evolution to see its level requirement.",
@@ -321,6 +321,9 @@ func pick_stage(stage):
 	g.refresh()
 
 func back():
+	if reset_panel.visible:
+		prompt_reset(false)
+		return
 	if choice==directory:
 		g.toggle_collection()
 	else:
@@ -357,7 +360,34 @@ func mode_request():
 		g.notice = "Check the code and try again."
 		g.refresh()
 
-func build_settings(settings):
+var preferences: Control
+var reset_panel: Control
+var reset_code: LineEdit
+var reset_button: Button
+var reset_confirm: Button
+var reset_message: Label
+
+func prompt_reset(enabled: bool):
+	code_box.release_focus()
+	reset_code.release_focus()
+	reset_code.clear()
+	reset_confirm.disabled = true
+	reset_message.text = "Type RESET to confirm. This cannot be undone."
+	preferences.visible = not enabled
+	reset_panel.visible = enabled
+
+func confirm_reset():
+	if not reset_panel.is_visible_in_tree() or reset_code.text != "RESET":
+		return
+	reset_confirm.disabled = true
+	reset_code.release_focus()
+	reset_code.clear()
+	if not g.reset_account():
+		reset_message.text = "Could not reset this save. Your progress is unchanged."
+
+func build_settings(page):
+	var settings = put(page,Control.new(),0,0,596,375)
+	preferences = settings
 	var config = ConfigFile.new()
 	config.load("user://tide.cfg")
 	compact = config.get_value("display","compact",false)
@@ -384,14 +414,30 @@ func build_settings(settings):
 	label(settings,"Model edges",0,170,170,50,17,MINT)
 	soft = action(settings,"Rounded",183,170,198,50,g.set_edges.bind(true))
 	sharp = action(settings,"Sharp",395,170,199,50,g.set_edges.bind(false))
-	plate(settings,0,248,596,112,NAVY)
-	label(settings,"Developer mode   /   Separate save",18,256,563,30,16,MUTED)
-	code_box = put(settings,LineEdit.new(),17,296,310,48)
+	plate(settings,0,228,596,88,NAVY)
+	label(settings,"Developer mode   /   Separate save",18,229,563,30,16,MUTED)
+	code_box = put(settings,LineEdit.new(),17,260,310,48)
 	code_box.placeholder_text = "Enter code"
 	code_box.secret = true
 	code_box.visible = not g.sandbox_mode
 	code_box.text_submitted.connect(func(_text): mode_request())
-	action(settings,"Return to regular play" if g.sandbox_mode else "Enter dev mode",340,296,238,48,mode_request,MINT)
+	action(settings,"Return to regular play" if g.sandbox_mode else "Enter dev mode",340,260,238,48,mode_request,MINT)
+	reset_button = action(settings,"Reset account data",0,325,596,48,prompt_reset.bind(true),CORAL)
+	reset_panel = put(page,Control.new(),0,0,596,375)
+	plate(reset_panel,0,0,596,375,NAVY)
+	var slot = "developer" if g.sandbox_mode else "regular"
+	label(reset_panel,"Reset your %s save?" % slot,16,13,564,46,24,CORAL,true)
+	label(reset_panel,"Removes your team, collection, inventory and recipes.",12,67,572,35,16,CREAM,true)
+	label(reset_panel,"Clears camp upgrades, stages and records.",12,102,572,35,16,CREAM,true)
+	label(reset_panel,"Your other save and display and audio settings stay.",12,137,572,35,16,MUTED,true)
+	reset_message = label(reset_panel,"",10,181,576,36,16,GOLD,true)
+	reset_code = put(reset_panel,LineEdit.new(),101,222,394,52)
+	reset_code.placeholder_text = "RESET"
+	reset_code.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	action(reset_panel,"Cancel",19,298,269,54,prompt_reset.bind(false),MINT)
+	reset_confirm = action(reset_panel,"Erase this save",308,298,269,54,confirm_reset,CORAL)
+	reset_code.text_changed.connect(func(value): reset_confirm.disabled = value != "RESET")
+	prompt_reset(false)
 
 func build_box():
 	put(self,overlay,0,0,1152,720)
@@ -569,6 +615,8 @@ func filter_owned(enabled):
 	g.populate_picker()
 
 func switch_page(index):
+	if reset_panel:
+		prompt_reset(false)
 	g.search_box.release_focus()
 	code_box.release_focus()
 	choice = index
