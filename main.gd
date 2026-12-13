@@ -738,6 +738,11 @@ const RegionalToys = preload("res://regional_toys.gd")
 
 const KalosToys = preload("res://kalos_toys.gd")
 
+const AlolaToys = preload("res://alola_toys.gd")
+
+func make_alola(parent,id,shiny):
+	AlolaToys.new().build_alola(self,parent,id,shiny)
+
 func make_kalos(parent,id,shiny):
 	KalosToys.new().build_kalos(self,parent,id,shiny)
 
@@ -757,6 +762,7 @@ func register_models():
 		[make_johto,JohtoToys.PALETTE.keys()],
 		[make_regional,RegionalToys.DESIGNS.keys()],
 		[make_kalos,KalosToys.KALOS.keys()],
+		[make_alola,AlolaToys.ALOLA.keys()],
 		[quest_batch,[4,7,133,10,11,13,14,39,54,129,132,81]],
 		[quest_evolved,[2,3,5,6,8,9,12,15,94,143,130,150]],
 		[quest_kanto_next,[16,17,18,19,20,21,22,23,24,26]],
