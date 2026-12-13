@@ -104,34 +104,22 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
-			if not alternate:
-				var data = PackedByteArray()
-				for part in field.get_children():
-					if not part is MeshInstance3D: continue
-					var tint = part.material_override.albedo_color if part.material_override is StandardMaterial3D else Color.BLACK
-					var dims = part.get_aabb().size*part.scale.abs()
-					for v in [part.position,dims,part.rotation]:
-						for k in range(3):
-							data.append(clampi(roundi(v[k]*34)+128,0,255))
-					data.append_array(PackedByteArray([tint.r8,tint.g8,tint.b8,int(part.has_meta("dot_eye"))]))
-				print("TOY#",number,"#",data.hex_encode())
-				for eye in field.get_children():
-					if not eye.has_meta("dot_eye"): continue
-					for shape in field.get_children():
-						if not shape is MeshInstance3D or shape.has_meta("dot_eye"): continue
-						var inv = shape.transform.affine_inverse()
-						var hit = shape.get_aabb().intersects_segment(inv*(eye.position+Vector3.FORWARD*4),inv*eye.position)
-						if hit != null and (shape.transform*hit).z<eye.position.z-0.004:
-							print("COVER ",number," ",eye.position," ",shape.position," ",shape.get_aabb().size)
-							break
-			if number in range(1,1026):
-				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
+			check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
 				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0,201:1,203:4,337:1,344:4,355:1,356:1,374:1,377:0,378:0,379:0,415:6,462:1,477:1,486:0,524:0,561:1,584:4,634:4,635:6,679:1,681:1,688:4,781:1,793:0,796:0,798:0,805:1,806:0,808:1,809:1,837:1,856:0,867:1,870:12,886:4,887:6,894:0,895:0,924:4,925:8,952:4,961:6,965:1,966:1,989:3,993:6}.get(number,2),"Dot count %d" % number)
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
 					check_result(dot.mesh is BoxMesh and is_equal_approx(dot.scale.x,dot.scale.z),"Square eyes %d" % number)
+					# The shell on Slowbro faces backwards. Falinks marches in single file.
+					var rear = (number==80 and dot.position.z>0) or (number==870 and dot.position.z > -1.5)
+					if number!=845 and not rear:
+						for shape in field.get_children():
+							if not shape is MeshInstance3D or shape.has_meta("dot_eye"):
+								continue
+							var inv = shape.transform.affine_inverse()
+							var hit = shape.get_aabb().intersects_segment(inv*(dot.position+Vector3.FORWARD*5),inv*dot.position)
+							check_result(hit==null or (shape.transform*hit).z>=dot.position.z-0.004,"Unobstructed eye %d" % number)
 					if number == 845:
 						check_result(absf(dot.position.x) > 0.38 and dot.position.z > -0.645,"Cramorant eyes sit on sides")
 						check_result(absf(dot.basis.y.normalized().x) > 0.99,"Side-facing eye plane")
