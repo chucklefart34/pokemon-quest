@@ -42,6 +42,9 @@ var build_buttons = []
 var previous: Button
 var following: Button
 var dodge_button: Button
+var switch_type: Button
+var last_type = ""
+var next_refresh = 0.0
 var choice = 0
 var guide: Label
 var portrait: TextureRect
@@ -223,6 +226,8 @@ func build_dock():
 	summary.add_theme_color_override("font_outline_color",INK)
 	summary.add_theme_constant_override("outline_size",5)
 	put(dock,fight,612,609,522,95)
+	switch_type = action(fight,"",210,-584,310,57,g.swap_attack,MINT)
+	switch_type.tooltip_text = "Tap or press R to change basic attack type. Specials stay the same."
 	g.attack_button = action(fight,"Attack   Space",0,0,151,63,Callable(),GOLD)
 	g.attack_button.button_down.connect(g.strike)
 	g.attack_button.tooltip_text = "Hold Space to chain attacks"
@@ -723,10 +728,12 @@ func redraw():
 		slots[i].tooltip_text = species
 	g.status.text = g.notice if not g.notice.is_empty() else "Tap to walk   •   Open Menu to explore camp"
 	g.status.tooltip_text = g.status.text
+	g.status.add_theme_color_override("font_color",CREAM)
 	g.status.visible = not compact or not g.notice.is_empty()
 	dock.get_node("Banner").visible = g.status.visible
 	g.auto_button.text = "Auto on" if g.auto_mode else "Auto off"
-	g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
+	if g.active:
+		refresh_moves()
 	if g.collection_open:
 		sync_slot()
 		roster_note.text = ["%d recruits   •   %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food   •   %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Gold marks the selected dungeon"][choice]
@@ -739,7 +746,58 @@ func tick():
 	charge.value = maxf(0.0,0.35-g.attack_cd)
 	dodge_button.text = "Dodge   Shift" if g.dash_cd <= 0 else "Dodge   %.1f" % g.dash_cd
 	dodge_button.disabled = g.dash_cd > 0
-	if g.cooldown > 0:
-		g.move_button.text = "Charging   %.1fs" % g.cooldown
-	elif g.move_button.text.begins_with("Charging"):
-		g.move_button.text = str(g.elemental_profile(g.team[g.controlled].id).name)+"   Q"
+	if g.animation_clock>=next_refresh:
+		refresh_moves()
+
+func refresh_moves():
+	if not g.active:
+		return
+	next_refresh = g.animation_clock+0.08
+	var p = g.team[g.controlled]
+	var strike = g.basic_type(g.controlled)
+	var alt = g.primary_type(p.id) if g.type_changes.get(g.controlled,false) else g.other_type(p.id)
+	var profile = g.elemental_profile(p.id)
+	var signature = strike+profile.kind+alt
+	if signature!=last_type:
+		last_type = signature
+		switch_type.text = "Switch hit to "+alt.capitalize()+"   R"
+		paint(switch_type,MINT)
+		charge.add_theme_stylebox_override("fill",box(g.MoveEffect.profile(strike).color,6))
+		g.special_bar.add_theme_stylebox_override("fill",box(profile.color,6))
+	var nearest = null
+	var danger = null
+	var dist = INF
+	for foe in g.enemies:
+		if foe.hp<=0:
+			continue
+		var d = p.node.position.distance_squared_to(foe.node.position)
+		if d<dist:
+			dist = d
+			nearest = foe
+		if foe.windup>0 and is_instance_valid(foe.zone) and foe.zone.contains_point(p.node.position):
+			if danger==null or foe.windup<danger.windup:
+				danger = foe
+	var hit_text = strike.capitalize()
+	var cast_text = profile.kind.capitalize()
+	if nearest!=null:
+		hit_text += " "+g.factor_text(g.type_multiplier(strike,nearest.id))
+		cast_text += " "+g.factor_text(g.type_multiplier(profile.kind,nearest.id))
+	g.attack_button.text = ("Finisher!" if g.chain_hits==2 else "Attack   Space")+"\n"+hit_text
+	g.move_button.text = ("%.1fs" % g.cooldown if g.cooldown>0 else profile.name+"   Q")+"\n"+cast_text
+	if danger!=null:
+		var incoming = danger.zone.element if danger.zone.element!="" else g.enemy_type(danger)
+		var multiplier = g.type_multiplier(incoming,p.id)
+		g.status.text = "%s   •   %s %s   •   %.1fs" % ["Dodge" if multiplier>0 else "Safe", incoming.capitalize(),g.factor_text(multiplier),danger.windup]
+		g.status.add_theme_color_override("font_color",CORAL if multiplier>0 else MINT)
+	elif nearest!=null:
+		var species = g.dex.get_species(nearest.id)
+		var types = PackedStringArray()
+		for t in species.get("types",[]):
+			types.append(str(t).capitalize())
+		g.status.text = "Nearest   •   %s   /   %s" % [species.get("name","Visitor")," + ".join(types)]
+		g.status.add_theme_color_override("font_color",CREAM)
+	else:
+		g.status.text = g.notice
+	g.status.visible = not compact or danger!=null or nearest!=null or g.notice!=""
+	dock.get_node("Banner").visible = g.status.visible
+	g.status.tooltip_text = g.status.text
