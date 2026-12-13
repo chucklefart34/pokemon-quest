@@ -78,6 +78,8 @@ Each garden level adds three food to the final room. Each training yard level ad
 
 ## Save profiles
 
+**Settings → Reset account data** opens a separate confirmation screen. Type `RESET` and tap **Erase this save** to start over in the active profile. This permanently clears that profile’s team, recruits, items, recipes, camp upgrades, records and dungeon progress. Audio, display preferences and the other profile stay intact. Cancel or press Escape to return to Settings without erasing anything.
+
 Enter **SEAFOAM845** under Settings to switch to a separate developer profile. Choose Return to regular play to switch back. The campaign uses `user://coast_progress.json`. To use the old boosted test team and equipment shortcuts, launch `QuestUltimate.exe -- --sandbox` with the database installed. This uses the previous `user://progress.json` and upgrades recruit records on save. Back up that file before testing legacy progress. Without a database the game enters an isolated test profile.
 
 ## Verification
