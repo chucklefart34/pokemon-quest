@@ -91,7 +91,7 @@ func check_coast():
 		push_error("Generate dex.json before testing")
 		quit(1)
 		return
-	check_result(game.model_catalog.size() == 810,"All custom models registered")
+	check_result(game.model_catalog.size() == 905,"All custom models registered")
 	var party_node = game.team[0].node
 	for johto_id in range(152,252):
 		check_result(game.model_catalog.has(johto_id),"Johto model %d registered" % johto_id)
@@ -104,11 +104,11 @@ func check_coast():
 			game.gallery.rebuild()
 			var preview = game.gallery.display
 			var field = game.make_model(number,Vector3.ZERO,alternate)
-			if number in range(152,810):
+			if number in range(152,906):
 				check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
-				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0,201:1,203:4,337:1,344:4,355:1,356:1,374:1,377:0,378:0,379:0,415:6,462:1,477:1,486:0,524:0,561:1,584:4,634:4,635:6,679:1,681:1,688:4,781:1,793:0,796:0,798:0,805:1,806:0,808:1,809:1}.get(number,2),"Dot count %d" % number)
+				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0,201:1,203:4,337:1,344:4,355:1,356:1,374:1,377:0,378:0,379:0,415:6,462:1,477:1,486:0,524:0,561:1,584:4,634:4,635:6,679:1,681:1,688:4,781:1,793:0,796:0,798:0,805:1,806:0,808:1,809:1,837:1,856:0,867:1,870:12,886:4,887:6,894:0,895:0}.get(number,2),"Dot count %d" % number)
 				for dot in dots:
 					check_result(dot.mesh.material.albedo_color == Color.BLACK,"Black eyes %d" % number)
 					check_result(dot.mesh is BoxMesh and is_equal_approx(dot.scale.x,dot.scale.z),"Square eyes %d" % number)
@@ -130,15 +130,15 @@ func check_coast():
 	game.gallery.handle_key(KEY_G)
 	check_result(game.gallery.samples.size() == 9,"Nine models on first sheet")
 	game.gallery.handle_key(KEY_LEFT)
-	check_result(game.gallery.samples.size() == 9,"Final sheet wraps correctly")
+	check_result(game.gallery.samples.size() == 5,"Final sheet wraps correctly")
 	game.gallery.handle_key(KEY_S)
-	check_result(game.gallery.samples.size() == 9,"Color switch preserves page")
+	check_result(game.gallery.samples.size() == 5,"Color switch preserves page")
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.samples.size()==9 and game.gallery.catalog==range(1,152),"Kanto gallery includes every first-generation ID")
 	for entry in game.gallery.catalog:
 		check_result(game.model_catalog.has(entry),"Featured model registered")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.samples.size()==9 and game.gallery.catalog.size()==810,"Comparison sheet restores prior grid")
+	check_result(game.gallery.samples.size()==5 and game.gallery.catalog.size()==905,"Comparison sheet restores prior grid")
 	game.gallery.handle_key(KEY_J)
 	check_result(game.gallery.catalog==range(152,252),"Johto includes each ID from 152 through 251")
 	for variant in [false,true]:
@@ -152,12 +152,17 @@ func check_coast():
 	game.gallery.handle_key(KEY_N)
 	check_result(game.gallery.catalog==range(1,152),"Direct switch back to Kanto")
 	game.gallery.handle_key(KEY_N)
-	check_result(game.gallery.catalog.size()==810 and game.gallery.samples.size()==9,"Restore full selection")
-	for spec in [[KEY_O,252,387],[KEY_I,387,494],[KEY_U,494,650],[KEY_K,650,722],[KEY_L,722,810]]:
+	check_result(game.gallery.catalog.size()==905 and game.gallery.samples.size()==5,"Restore full selection")
+	for spec in [[KEY_O,252,387],[KEY_I,387,494],[KEY_U,494,650],[KEY_K,650,722],[KEY_L,722,810],[KEY_E,810,906]]:
 		game.gallery.handle_key(spec[0])
 		check_result(game.gallery.catalog==range(spec[1],spec[2]),"Regional bounds")
 		for num in game.gallery.catalog:
 			check_result(game.model_catalog.has(num),"Registered %d" % num)
+		if spec[0]==KEY_E:
+			for page in range(11):
+				check_result(game.gallery.current==9*page and game.gallery.samples.size()==(6 if page==10 else 9),"Galar grid page %d" % page)
+				game.gallery.handle_key(KEY_RIGHT)
+			check_result(game.gallery.current==0,"Gen 8 wraps after Enamorus")
 		if spec[0]==KEY_L:
 			for page in range(10):
 				check_result(game.gallery.current==9*page and game.gallery.samples.size()==(7 if page==9 else 9),"Alola grid page %d" % page)
@@ -258,7 +263,7 @@ func check_coast():
 	check_result(game.ui.soft.is_visible_in_tree() and game.rounded_edges,"Rounded setting defaults on")
 	game.ui.sharp.pressed.emit()
 	check_result(not game.rounded_edges and not game.gallery.beveled,"Sharp setting updates camp and previews")
-	var raw_model = game.make_model(810,Vector3.ZERO,false)
+	var raw_model = game.make_model(906,Vector3.ZERO,false)
 	check_result(raw_model.get_child(0).mesh is BoxMesh,"Sharp generated body")
 	raw_model.free()
 	var second = preload("res://main.gd").new()
@@ -267,7 +272,7 @@ func check_coast():
 	root.add_child(second)
 	check_result(not second.rounded_edges,"Sharp edges persist across reload")
 	second.set_edges(true)
-	var rounded_model = second.make_model(810,Vector3.ZERO,false)
+	var rounded_model = second.make_model(906,Vector3.ZERO,false)
 	check_result(rounded_model.get_child(0).mesh is ArrayMesh,"Generated model uses smooth edges")
 	for piece in rounded_model.get_children():
 		if piece.has_meta("dot_eye"):
