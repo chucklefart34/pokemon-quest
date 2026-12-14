@@ -472,6 +472,36 @@ const Atlas = preload("res://region_atlas.gd")
 var map_stage = 1
 var map_tiles = []
 
+var reading = false
+
+func toggle_journal():
+	reading = not reading
+	draw_map()
+
+func journal(page):
+	var entry = g.book.LETTERS[region_view-1]
+	var progress = g.book.chapter_progress(region_view)
+	plate(page,0,0,700,375,NAVY)
+	label(page,"%02d   /   %s" % [region_view,entry[0]],22,8,655,42,23,GOLD)
+	for row in range(3):
+		var at = [0,12,25][row]
+		var unlocked = progress>=at
+		var y = 55+row*83
+		label(page,["Arrival","Halfway","Victory"][row],20,y,104,74,14,MINT if unlocked else MUTED)
+		var line = label(page,entry[row+1] if unlocked else "Clear dungeon %d to read this letter." % at,125,y,552,74,15,CREAM if unlocked else MUTED)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var charm = "Shiny Charm active" if g.has_shiny_charm() else "Shiny Charm   %d / 1025" % g.roster.size()
+	label(page,charm+"    •    Route 1/%d    •    Pot 1/%d" % [g.shiny_denominator(false),g.shiny_denominator(true)],10,312,680,52,15,GOLD,true)
+
+func gate_notes():
+	var seals = g.book.seals()
+	roster_note.text = ("World Champion" if seals==9 else "Road to World Champion")+"    •    %d / 9 seals" % seals
+	var progress = g.book.chapter_progress(region_view)
+	var entry = g.book.LETTERS[region_view-1]
+	menu_note.text = entry[3 if progress>=25 else (2 if progress>=12 else 1)]
+	if reading:
+		menu_note.text = "Defeat each region's 25th dungeon to win its seal. Collect all nine to become World Champion."
+
 func draw_map():
 	var page = pages[9]
 	page.position = Vector2(24,126)
@@ -509,6 +539,10 @@ func draw_map():
 			tile.tooltip_text = "Clear dungeon %d to unlock" % i
 		elif g.book.best.has(str(stage)):
 			tile.tooltip_text = "Best  %.2fs" % g.book.best[str(stage)]
+	atlas.visible = not reading
+	if reading:
+		journal(page)
+	gate_notes()
 	var info = put(page,Control.new(),712,0,232,375)
 	plate(info,0,0,232,375,NAVY)
 	action(info,"‹",7,8,45,46,map_region.bind(-1)).disabled = region_view==1
@@ -516,14 +550,15 @@ func draw_map():
 	label(info,Atlas.REGIONS[region_view-1],53,8,126,44,19,MINT,true)
 	label(info,"%d / 25 cleared" % atlas.cleared,4,61,224,29,15,MUTED,true)
 	var raid = map_stage==g.book.RAID
-	label(info,"Legendary Raid" if raid else "Dungeon %d" % (map_stage-base),4,110,224,35,20,GOLD,true)
-	label(info,"Random terrain" if raid else g.biome_names[(map_stage-1)%g.biome_names.size()],4,149,224,29,16,CREAM,true)
+	label(info,"Legendary Raid" if raid else "Dungeon %d" % (map_stage-base),4,89,224,35,20,GOLD,true)
+	label(info,"Random terrain" if raid else g.biome_names[(map_stage-1)%g.biome_names.size()],4,122,224,29,16,CREAM,true)
 	var record = g.book.best.get(str(map_stage),0.0)
-	label(info,"Best  %.2fs" % record if record>0 else "First attempt",4,181,224,29,14,MUTED,true)
+	label(info,"Best  %.2fs" % record if record>0 else "First attempt",4,151,224,29,14,MUTED,true)
+	action(info,"‹ Route map" if reading else "League journal",10,185,212,45,toggle_journal,MINT)
 	if g.book.limit()==g.book.RAID:
 		action(info,"Legendary Raid",10,236,212,45,pick_stage.bind(g.book.RAID),MINT)
 	else:
-		label(info,"Gold  /  Selected\nMint  /  Cleared",4,229,224,59,14,CREAM,true)
+		label(info,"Gold  /  Selected\nMint  /  Cleared",4,235,224,59,14,CREAM,true)
 	action(info,"Start expedition",9,305,214,58,launch_map,GOLD)
 
 func pick_stage(stage):
@@ -540,6 +575,9 @@ func launch_map():
 	g.start_wave()
 
 func back():
+	if choice==9 and reading:
+		toggle_journal()
+		return
 	if bind_panel.visible:
 		bind_panel.close()
 		return
@@ -985,6 +1023,7 @@ func switch_page(index):
 	for i in range(pages.size()):
 		pages[i].visible = i==index
 	if index==9:
+		reading = false
 		map_stage = g.book.selected
 		region_view = g.book.generation(map_stage)
 		draw_map()
@@ -1083,7 +1122,7 @@ func redraw():
 	fight.visible = g.active
 	previous.disabled = g.book.selected <= 1
 	following.disabled = g.book.selected >= g.book.limit()
-	summary.text = g.book.summary()
+	summary.text = "World Champion" if g.book.seals()==9 and not g.active else g.book.summary()
 	context.text = ("TEST CAMP" if g.sandbox_mode else "BASE CAMP")
 	g.stage_label.visible = not g.active
 	g.stage_label.text = g.book.stage_name(g.book.selected)
@@ -1133,6 +1172,10 @@ func redraw():
 		if bind_panel.visible:
 			roster_note.text = "Keyboard controls"
 			menu_note.text = "Changes save automatically on this device."
+		if choice==9:
+			gate_notes()
+		elif choice==0:
+			roster_note.text += "    •    "+("Shiny Charm active" if g.has_shiny_charm() else "Shiny Charm   %d / 1025" % g.roster.size())
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
