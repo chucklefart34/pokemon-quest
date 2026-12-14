@@ -5,7 +5,7 @@ extends "res://toy_ground.gd"
 # roll up either side, and puffy biome props on top. No tiles anywhere.
 
 const BIOMES = [
-	{"floor":"#6db546","mottle":"#5fa53e","patch":"#c4955a","ring":"#f3e7b0","bank":"#8a5a33","top":"#4c9a3a","top2":"#59aa43","sky":"#9fe6ff","fog":"#c9f3ff"},
+	{"floor":"#88a557","mottle":"#68914c","patch":"#c39460","ring":"#deb77d","bank":"#775339","top":"#397442","top2":"#548b45","sky":"#9fe6ff","fog":"#c9f3ff"},
 	{"floor":"#dda75c","mottle":"#d09950","patch":"#b87c44","ring":"#fff0c8","bank":"#a2603a","top":"#c88d4b","top2":"#d69d5a","sky":"#ffd9a0","fog":"#ffe9c6"},
 	{"floor":"#b0d0e4","mottle":"#9cc2da","patch":"#74a9d0","ring":"#ffffff","bank":"#6f8aa1","top":"#e3eff6","top2":"#d2e5ef","sky":"#b9dcf5","fog":"#e2f2ff"},
 	{"floor":"#735c60","mottle":"#655054","patch":"#45353a","ring":"#d99a7c","bank":"#43303a","top":"#52404a","top2":"#5c4952","sky":"#4a3247","fog":"#6a3e46"}
@@ -35,13 +35,22 @@ func height_at(x: float, z: float) -> float:
 func paint_at(x: float, z: float, h: float, slope: float) -> Color:
 	var mottle = noise.get_noise_2d(x*0.9+100,z*0.9)
 	var floor_tint = c("floor").lerp(c("mottle"),smoothstep(-0.15,0.25,mottle))
-	var patch = noise.get_noise_2d(x*0.55-60,z*0.55+20)
-	floor_tint = floor_tint.lerp(c("patch"),smoothstep(0.18,0.32,patch))
-	# Soft shade where the floor meets a bank, like moulded plastic.
-	floor_tint = floor_tint.darkened(smoothstep(-2.2,0.0,bank(x,z))*0.16)
+	# A single worn track widens into each arena. Shallow noise breaks up
+	# the verge without isolating patches of dirt inside the meadow.
+	var d = absf(z-roundf(z/span)*span)
+	var center = 0.48*sin(z*0.46)+0.24*sin(z*0.77)
+	var across = absf(x-center)
+	var edge = minf(across-2.15,Vector2(across*0.87,d).length()-7.35)
+	var grain = noise.get_noise_2d(4*x,4*z)
+	edge += 0.62*grain+0.48*mottle
+	var clay = c("patch").lerp(c("floor"),0.1+0.1*grain)
+	var weight = 1.0-smoothstep(-0.95,0.95,edge)
+	floor_tint = floor_tint.lerp(clay,weight*(0.95 if biome==0 else 0.73))
+	floor_tint = floor_tint.darkened(0.045*(1.0-smoothstep(0.0,1.25,absf(edge))))
+	floor_tint = floor_tint.darkened(smoothstep(-1.55,0.32,bank(x,z))*0.2)
 	var top = c("top").lerp(c("top2"),smoothstep(-0.2,0.4,mottle))
-	var tint = floor_tint.lerp(top,smoothstep(0.15,0.6,h))
-	tint = tint.lerp(c("bank"),smoothstep(0.35,0.75,slope)*smoothstep(0.08,0.3,h))
+	var tint = floor_tint.lerp(top,smoothstep(0.05,0.96,h))
+	tint = tint.lerp(c("bank"),smoothstep(0.18,0.61,slope)*smoothstep(0.02,0.26,h))
 	# Darker toward the very edges, like a vignette on a play set.
 	return tint.darkened(smoothstep(10.0,22.0,absf(x))*0.18)
 
@@ -52,23 +61,25 @@ func build(kind: int, trail_span: float):
 	rng.seed = 845+kind*977
 	noise.seed = 31+kind
 	noise.frequency = 0.06
-	ground(Rect2(-30,-74,60,92),0.5,height_at,paint_at)
 	for row in range(-70,14,2):
 		for col in range(-28,29,2):
 			var x = col+rng.randf_range(-0.9,0.9)
 			var z = row+rng.randf_range(-0.9,0.9)
 			var d = bank(x,z)
 			var p = Vector3(x,height_at(x,z),z)
-			if d > 1.6:
+			if d > 2.1:
 				decorate(p)
-			elif d < -1.0 and rng.randf() < 0.08:
+			elif biome==0 and d > -0.9 and d < -0.12 and rng.randf()<0.68:
+				tuft(p,c("top2"),rng.randf()*TAU,1.15)
+			elif d < -1.0 and absf(x)>2.5 and rng.randf() < 0.08:
 				floor_bit(p,Vector2(x,z-roundf(z/span)*span).length())
+	ground(Rect2(-30,-74,60,92),0.4,height_at,paint_at)
 	for k in range(3):
 		stage_ring(Vector3(0,0.02,-k*span))
 	# Chevrons painted on the floor between clearings point the way on.
 	for z in [-13,-39]:
 		for side in [-1,1]:
-			put("box",Vector3(side*0.42,0.02,z),Vector3(1.15,0.04,0.3),Color("#fff3b0"),-side*0.62,Vector3.ZERO,"flat")
+			put("box",Vector3(side*0.42,0.02,z),Vector3(1.15,0.04,0.3),c("ring").darkened(0.13),-side*0.62,Vector3.ZERO,"flat")
 	flush()
 
 # Soft-edged painted circle marking each battle clearing.
@@ -76,7 +87,7 @@ func stage_ring(center: Vector3):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tint = c("ring")
-	var bands = [[6.05,6.3,0.0,0.9],[6.3,6.9,0.9,0.9],[6.9,7.15,0.9,0.0]]
+	var bands = [[6.34,6.53,0.0,0.37],[6.53,6.67,0.37,0.37],[6.67,6.86,0.37,0.0]]
 	for i in range(96):
 		var a0 = TAU*i/96.0
 		var a1 = TAU*(i+1)/96.0
@@ -98,7 +109,7 @@ func stage_ring(center: Vector3):
 	add_child(ring)
 
 func floor_bit(p: Vector3, spot: float):
-	if absf(spot-6.6) < 1.0:
+	if spot < 7.55:
 		return
 	match biome:
 		0: flower(p,[Color("#ffffff"),Color("#ffe066"),Color("#ff8fb1")][rng.randi()%3])
@@ -108,12 +119,14 @@ func floor_bit(p: Vector3, spot: float):
 
 func decorate(p: Vector3):
 	var roll = rng.randf()
+	if biome!=0 and roll<[0.0,0.2,0.33,0.16][biome]:
+		nest(p,1.46,0.21)
 	match biome:
 		0:
-			if roll < 0.2: lollipop_tree(p,Color("#4fb048").lightened(rng.randf()*0.08),rng,rng.randf_range(0.85,1.2))
-			elif roll < 0.42: bush(p,Color("#58b84a"),rng)
+			if roll < 0.31: grove_tree(p,c("top").lerp(c("top2"),rng.randf()),rng,rng.randf_range(0.78,1.15))
+			elif roll < 0.49: bush(p,c("top2"),rng)
 			elif roll < 0.55: flower(p,[Color("#ff6f8e"),Color("#ffe066"),Color("#ffffff"),Color("#9fd1ff")][rng.randi()%4])
-			elif roll < 0.6: rock(p,Color("#b9b4a6"),rng)
+			elif roll < 0.65: rock(p,Color("#897d69"),rng,1.0,true)
 		1:
 			if roll < 0.12: cactus(p)
 			elif roll < 0.2: mesa(p)
@@ -143,10 +156,10 @@ func cactus(p: Vector3):
 func mesa(p: Vector3):
 	var colors = [Color("#d9844f"),Color("#eaa66a"),Color("#c9703f")]
 	for i in range(3):
-		put("disc",p+Vector3(0,0.3+i*0.55,0),Vector3(2.2-i*0.45,0.55,1.9-i*0.4),colors[i],rng.randf()*TAU)
+		put("disc",p+Vector3(0,0.24+i*0.53,0),Vector3(2.2-i*0.45,0.55,1.9-i*0.4),colors[i],rng.randf()*TAU)
 
 func pine(p: Vector3):
-	put("post",p+Vector3(0,0.4,0),Vector3(0.3,0.8,0.3),Color("#7a5038"))
+	put("bark",p+Vector3(0,0.36,0),Vector3(0.77,1.05,0.77),Color("#7a5038"))
 	for i in range(3):
 		var s = 1.9-i*0.5
 		put("cone",p+Vector3(0,0.95+i*0.7,0),Vector3(s,1.1,s),Color("#3f8f6a").darkened(i*0.04))
