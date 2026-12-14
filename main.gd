@@ -91,8 +91,7 @@ var attack_cd = 0.0
 var attack_button: Button
 var chain_hits = 0
 var chain_left = 0.0
-var plots = preload("res://camp_plots.gd").new()
-var build_help = Label.new()
+var legacy_bonuses = [0,0,0]
 var camp: Node3D
 var camp_hint: Label3D
 var camp_life
@@ -160,6 +159,8 @@ func eligible_gen(gen: int):
 	return gen <= book.unlocked_generation() and (generations.is_empty() or gen in generations)
 
 func stone_slots(p):
+	if sandbox_mode and not dex.species.is_empty():
+		return 9
 	return mini(9,maxi(int(p.get("stone",0)),1+int(p.get("wins",0)/10)))
 
 func normalize_gems(p):
@@ -301,6 +302,9 @@ func _ready():
 			equip(starter,i,false)
 	create_camp()
 	load_game()
+	if sandbox_mode and has_data:
+		unlock_developer_save()
+		save_game()
 	apply_training_floor()
 	if not sandbox_mode and not FileAccess.file_exists(save_path):
 		for member in team:
@@ -498,7 +502,7 @@ func equip_individual():
 	refresh()
 
 func toggle_collection():
-	if active or plots.editing:
+	if active:
 		return
 	collection_open = not collection_open
 	if collection_open:
@@ -510,7 +514,7 @@ func toggle_collection():
 	refresh()
 
 func open_gallery():
-	if not active and not plots.editing and not collection_open:
+	if not active and not collection_open:
 		gallery.beveled = rounded_edges
 		gallery.open(range(1,1026),team[controlled].id,team[controlled].shiny,make_model,dex)
 		gallery.handle_key(KEY_G)
@@ -523,8 +527,6 @@ func select_fighter(i: int):
 func create_camp():
 	camp = Node3D.new()
 	add_child(camp)
-	plots.host_game = self
-	camp.add_child(plots)
 	camp_life = preload("res://camp_life.gd").new()
 	camp.add_child(camp_life)
 	camp_life.setup(self)
@@ -613,6 +615,8 @@ func change_leader(index: int):
 	next.rotation.y = old.rotation.y
 	controlled = index
 	reset_chain()
+	play_sound("switch")
+	burst(primary_type(team[index].id),front,front,false,false,"switch")
 
 const SUPPORT_POWER = 0.3
 const ASSIST_RADIUS = 5.5
@@ -676,7 +680,7 @@ func follow_formation(delta: float):
 var gate_inside = false
 
 func open_expeditions():
-	if active or collection_open or plots.editing:
+	if active or collection_open:
 		return
 	walking = false
 	gate_inside = team[controlled].node.position.distance_to(Coast.GATE)<1.8
@@ -2136,13 +2140,13 @@ func evolve(target=-1):
 	team[slot].potential = p.get("potential",100)
 	team[slot].move_style = p.get("move_style",0)
 	apply_stats(team[slot])
-	play_sound("recruit")
+	play_sound("evolution")
 	notice = "Evolved into " + str(candidate.name)
 	save_game()
 	refresh()
 
 func clear_xp() -> int:
-	return 40 + mini(wave,25)*25 + 15*plots.level(1)
+	return 40 + mini(wave,25)*25 + 15*legacy_bonuses[1]
 
 func award_xp():
 	for p in team:
@@ -2157,7 +2161,7 @@ func equip_selected():
 		return
 	var id = picker.get_selected_id()
 	roster[id] = true
-	equip(id,slot_picker.get_selected_id(),false)
+	equip(id,slot_picker.get_selected_id(),false,Training.CAP if sandbox_mode else 1)
 	save_game()
 	refresh()
 
@@ -2247,6 +2251,45 @@ func welcome(id,recipe):
 	save_game()
 	refresh()
 
+# Idempotent on existing dev saves. Preserve individual IDs, gear and best times.
+func unlock_developer_save():
+	if not sandbox_mode or dex.species.size()!=1025:
+		return
+	book.cleared = book.FINAL_STAGE
+	wave = book.cleared
+	book.fruits = maxi(book.fruits,999)
+	food = maxi(food,99999)
+	for i in range(pantry.size()):
+		pantry[i] = maxi(int(pantry[i]),999)
+	while bag.size()<81:
+		bag.append([[180,0],[0,45],[180,45]][bag.size()%3].duplicate())
+	stones = bag.size()
+	var owned = {}
+	for entry in captures:
+		next_uid = maxi(next_uid,int(entry.uid)+1)
+		owned[int(entry.id)*2+int(entry.shiny)] = true
+	for member in team:
+		if not member.get("uid",0):
+			member.uid = allocate_uid()
+			captures.append({"uid":member.uid,"id":member.id,"shiny":member.shiny,"seen":true})
+		member.level = Training.CAP
+		member.xp = 0
+		apply_stats(member)
+		owned[int(member.id)*2+int(member.shiny)] = true
+	var collection: Array[Dictionary] = []
+	for id in range(1025,0,-1):
+		roster[id] = true
+		for shiny in [true,false]:
+			if owned.has(id*2+int(shiny)):
+				continue
+			var entry = roll_individual(id,shiny)
+			entry.level = Training.CAP
+			entry.seen = true
+			collection.append(entry)
+	collection.append_array(captures)
+	captures = collection
+	sync_party()
+
 func load_game():
 	if not FileAccess.file_exists(save_path):
 		return
@@ -2267,7 +2310,11 @@ func load_game():
 		if int(gen) in range(1,book.unlocked_generation()+1):
 			generations.append(int(gen))
 	recipe_book = d.get("recipes",{})
-	plots.restore(d.get("buildings",{}))
+	# Carry purchased passive perks forward without keeping the placement system.
+	var perks = d.get("camp_bonuses",[])
+	for i in range(3):
+		var rank = perks[i] if i<perks.size() else d.get("buildings",{}).get(str(i),{}).get("level",0)
+		legacy_bonuses[i] = clampi(int(rank),0,2)
 	next_uid = maxi(1,int(d.get("next_uid",1)))
 	for entry in d.get("captures",[]):
 		if not entry.has("uid"):
@@ -2307,7 +2354,7 @@ func refresh():
 
 func start_wave():
 	walking = false
-	if active or plots.editing or collection_open or ui.report.visible:
+	if active or collection_open or ui.report.visible:
 		return
 	if book.selected == book.RAID and legendary_pool.is_empty():
 		notice = "Raid unavailable: species database missing."
@@ -2409,6 +2456,7 @@ func spawn_room():
 			n.add_child(sparkle)
 			sparkle.position.y = 2.5
 		if boss:
+			soundtrack.track(true,true)
 			play_sound("boss")
 			n.scale = Vector3.ONE * 2.3
 		var role = BOSS_MOVES[biome][0] if boss else ["bite","rush","lob","bite"][i%4]
@@ -2543,6 +2591,7 @@ func strike():
 			e.zone = null
 			e.windup = 0.0
 			e.attack_wait = 1.35
+			play_sound("break")
 			pulse(e.node.position+Vector3.UP,Color.WHITE)
 		if e.windup <= 0 and not e.boss:
 			var knockback = 0.9 if finisher else 0.22
@@ -2553,7 +2602,7 @@ func strike():
 		return
 	attack_cd = 0.35
 	p.swing = 0.2
-	play_sound("hit")
+	play_sound("finish" if finisher else ("combo" if chain_hits==1 else "hit"))
 	if finisher:
 		ui.report.members[controlled].finishers += 1
 		reset_chain()
@@ -2604,6 +2653,7 @@ func swap_attack():
 	if not active or team[controlled].hp<=0:
 		return
 	type_changes[controlled] = not type_changes.get(controlled,false)
+	play_sound("switch")
 	reset_chain()
 	ui.refresh_moves()
 
@@ -2637,7 +2687,15 @@ func basic_hit(slot,e,finisher,automatic):
 		factor = type_multiplier(kind,e.id)
 	var power = p.attack*(1.0 if slot==controlled else SUPPORT_POWER)
 	var damage = power*defense_factor(e.id)*(1.5 if finisher else 1.0)*factor
-	burst(kind,p.node.position,e.node.position,finisher)
+	var pattern = "finish" if finisher else ("return" if chain_hits==1 else "cut")
+	burst(kind,p.node.position,e.node.position,finisher,false,"" if slot!=controlled else pattern)
+	if slot==controlled:
+		if automatic:
+			play_sound("hit")
+		if factor>1.0:
+			play_sound("advantage")
+		elif factor<1.0:
+			play_sound("guard")
 	damage_popup(e.node.position,damage,factor)
 	if factor==0:
 		return false
@@ -2672,6 +2730,7 @@ func enemy_impact(e,target):
 	ui.report.members[controlled].taken += minf(target.hp,damage)
 	target.hp = maxf(0,target.hp-damage)
 	invulnerable = 0.38
+	play_sound("hurt")
 	impact(target,0.13 if e.boss else 0.075)
 	damage_popup(target.node.position,damage,factor,true)
 	if target.node.position.distance_to(center)>1.0:
@@ -2686,6 +2745,7 @@ func blast():
 	ui.report.members[controlled].specials += 1
 	play_sound("special")
 	var profile = elemental_profile(team[controlled].id)
+	soundtrack.element(profile.kind)
 	notice = profile.name
 	team[controlled].swing = 0.2
 	var origin = team[controlled].node.position
@@ -2696,7 +2756,7 @@ func blast():
 		var resistance = 100.0 / (50.0 + float(dex.get_species(e.id).get("special_defense",50)))
 		var effectiveness = type_multiplier(profile.kind,e.id)
 		var damage = special_power(team[controlled]) * profile.mult * resistance * effectiveness * [1.0,0.65,1.65][style]
-		burst(profile.kind,origin,e.node.position,true)
+		burst(profile.kind,origin,e.node.position,true,false,"surge")
 		damage_popup(e.node.position,damage,effectiveness)
 		if effectiveness==0:
 			continue
@@ -2740,7 +2800,11 @@ func cleanup():
 			if is_instance_valid(enemies[i].zone):
 				enemies[i].zone.queue_free()
 			var location = enemies[i].node.position
+			burst(primary_type(enemies[i].id),location,location,enemies[i].boss,false,"knockout")
+			if enemies[i].boss:
+				play_sound("break")
 			if enemies[i].has("chest"):
+				play_sound("chest")
 				ui.report.chests += 1
 				enemies[i].chest.burst(self)
 				pulse(location+Vector3.UP*2,Color.GOLD)
@@ -2759,8 +2823,8 @@ func cleanup():
 		reset_chain()
 		if room == 3:
 			loot.scatter(Vector3(0,0,trail_center()-1),1,true)
-			if plots.level(0) > 0:
-				loot.scatter(Vector3(1,0,trail_center()-1),3*plots.level(0))
+			if legacy_bonuses[0] > 0:
+				loot.scatter(Vector3(1,0,trail_center()-1),3*legacy_bonuses[0])
 		notice = "Gathering rewards…"
 	refresh()
 
@@ -2770,6 +2834,7 @@ func finish_room():
 		if room < 3:
 			traveling = true
 			walking = false
+			play_sound("trail")
 			notice = "Trail clear   •   Moving to the next clearing"
 			refresh()
 			return
@@ -2818,40 +2883,10 @@ func save_game():
 		var saved: Array = []
 		for p in team:
 			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":8,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"buildings":plots.records,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
-
-func build_key(key: int):
-	if not plots.editing:
-		plots.editing = true
-		plots.choose(0)
-	elif key in [KEY_B,KEY_ESCAPE]:
-		plots.editing = false
-		plots.redraw()
-		notice = ""
-	elif key in [KEY_1,KEY_2,KEY_3]:
-		plots.choose([KEY_1,KEY_2,KEY_3].find(key))
-	elif key in [KEY_LEFT,KEY_RIGHT]:
-		plots.plot = posmod(plots.plot+(1 if key == KEY_RIGHT else -1),plots.PLOTS.size())
-		plots.redraw()
-	elif key == KEY_R:
-		plots.turns = (plots.turns+1)%4
-		plots.redraw()
-	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
-		notice = plots.commit(key == KEY_U)
-	build_help.visible = plots.editing
-	camp_hint.visible = not plots.editing
-	for station in stations:
-		station.label.visible = not plots.editing
-	if plots.editing:
-		build_help.text = "%s Garden   %s Yard   %s Windmill   |   %s %s Plot   %s Rotate   %s Cancel\n" % [
-			bindings.title(KEY_1,"build"),bindings.title(KEY_2,"build"),bindings.title(KEY_3,"build"),
-			bindings.title(KEY_LEFT,"build"),bindings.title(KEY_RIGHT,"build"),bindings.title(KEY_R,"build"),bindings.title(KEY_ESCAPE,"build")]
-		build_help.text += plots.prompt(bindings.title(KEY_ENTER,"build"),bindings.title(KEY_U,"build"))
-		if key not in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
-			notice = "Building preview   •   Plot %d of 6" % (plots.plot+1)
-	refresh()
+		f.store_string(JSON.stringify({"version":8,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"camp_bonuses":legacy_bonuses,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func dodge(direction: Vector3):
+	var perfect = false
 	if not active or enemies.is_empty() or dash_cd > 0:
 		return
 	var p = team[controlled]
@@ -2863,6 +2898,7 @@ func dodge(direction: Vector3):
 		if enemy.zone.contains_point(p.node.position):
 			ui.report.members[controlled].perfect += 1
 			perfect_feedback = 0.95
+			perfect = true
 			cooldown = 0.0
 			attack_cd = 0.0
 			pulse(p.node.position,Color.AQUAMARINE)
@@ -2870,11 +2906,14 @@ func dodge(direction: Vector3):
 			break
 	if direction == Vector3.ZERO:
 		direction = -p.node.transform.basis.z
+	var from_pos = p.node.position
 	p.node.position += direction.normalized()*3.0
 	clamp_position(p.node)
-	play_sound("dodge")
+	burst(basic_type(controlled),from_pos,p.node.position,perfect,false,"perfect" if perfect else "dash")
+	if not perfect:
+		play_sound("dodge")
 	ui.report.members[controlled].dodges += 1
-	dash_cd = 1.2-0.1*plots.level(2)
+	dash_cd = 1.2-0.1*legacy_bonuses[2]
 	invulnerable = maxf(invulnerable,0.35)
 	pulse(p.node.position,Color.WHITE)
 
@@ -2927,12 +2966,6 @@ func _input(event):
 			return
 		get_viewport().set_input_as_handled()
 		return
-	if plots.editing:
-		get_viewport().set_input_as_handled()
-		var build = bindings.resolve("build",code)
-		if build:
-			build_key(build)
-		return
 	var key = bindings.resolve("play",code)
 	if not key:
 		return
@@ -2948,9 +2981,6 @@ func _input(event):
 				notice = ""
 				refresh()
 		KEY_V: open_gallery()
-		KEY_B:
-			if not active:
-				build_key(KEY_B)
 		KEY_E: interact_camp()
 		KEY_ENTER: open_expeditions()
 		KEY_C: toggle_collection()
@@ -2966,7 +2996,7 @@ func _input(event):
 				toggle_auto()
 
 func _unhandled_input(event):
-	if ui.report.visible or collection_open or gallery.visible or plots.editing or traveling:
+	if ui.report.visible or collection_open or gallery.visible or traveling:
 		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.index != 0:
@@ -3124,14 +3154,12 @@ func _process(delta):
 	ui.tick()
 	if not active:
 		var spot = team[controlled].node.position
-		if plots.editing:
-			spot = plots.PLOTS[plots.plot]
 		var look = Vector3(clampf(spot.x*0.75,-7.5,7.5),0,clampf(spot.z*0.75,-6.5,5.5))
 		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+look,minf(1,delta*5))
 		camera_rig.look_at(camera_rig.position-Vector3(0,11,13))
 		if camp_life:
 			camp_life.tick(delta,team[controlled].node)
-		if not plots.editing and not collection_open:
+		if not collection_open:
 			camp_walk(delta)
 		return
 	var lead = team[controlled]
@@ -3210,6 +3238,8 @@ func _process(delta):
 			e.endpoint = e.zone.arm(e.node.position,target.node.position,e.role)
 			e.zone.telegraph(enemy_type(e),e.node.position,ui.ui_font)
 			e.windup = e.zone.duration
+			if e.boss or e.zone.contains_point(target.node.position):
+				play_sound("warning")
 	if lead.hp <= 0:
 		switch_fighter()
 		if team[controlled].hp <= 0:
