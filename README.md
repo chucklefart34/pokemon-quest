@@ -19,3 +19,9 @@ Pick a teammate at the Training stone. The Power Charm holds up to nine stones. 
 ## Dungeon support
 
 The two teammates follow the lead and close in on nearby enemies, even with Auto off. Each support hit deals 30% of its normal damage with type matchups and stone bonuses included. Switch leaders to put the new lead at full strength immediately. HP and permanent stats stay unchanged.
+
+## Kitchen and dungeon rewards
+
+Normal cooking and the five-fruit pot roll 90% base forms, 9% middle evolutions and 1% final or single-stage species. If a tier is unavailable within your selected types and generations, the least-evolved available group takes its place. Species stew favors your selection within the rolled tier. Legendary Feast keeps its own pool.
+
+Press **1**, **2** or **3** in camp or during combat to take control of a living teammate. The lead model is 20% larger. Build mode keeps its building shortcuts. The clear screen opens with Power Stones and recruits together. Select a portrait for details.
