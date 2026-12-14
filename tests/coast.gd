@@ -108,6 +108,9 @@ func check_coast():
 		quit(1)
 		return
 	check_result(game.model_catalog.size() == 1025,"All custom models registered")
+	check_result(game.sculpt_catalog.catalog.size()==252,"All requested revised models")
+	for revised_id in range(494,650):
+		check_result(game.sculpt_catalog.catalog.has(revised_id),"Unova sculpt %d" % revised_id)
 	var party_node = game.team[0].node
 	for johto_id in range(152,252):
 		check_result(game.model_catalog.has(johto_id),"Johto model %d registered" % johto_id)
@@ -122,6 +125,8 @@ func check_coast():
 			var field = game.make_model(number,Vector3.ZERO,alternate)
 			check_result(field.get_meta("model_source","")!="Placeholder","Dedicated regional geometry %d" % number)
 			if field.get_meta("model_source","") == "Built-in":
+				if game.sculpt_catalog.catalog.has(number):
+					check_result(field.get_meta("revised_sculpt",false) and field.get_child_count()>4,"Revised model %d" % number)
 				var dots = field.get_children().filter(func(node): return node.has_meta("dot_eye"))
 				check_result(dots.size() == {41:0,51:6,80:4,81:1,82:3,84:4,85:6,102:12,103:6,110:4,115:4,120:0,121:0,201:1,203:4,337:1,344:4,355:1,356:1,374:1,377:0,378:0,379:0,415:6,462:1,477:1,486:0,524:0,561:1,584:4,634:4,635:6,679:1,681:1,688:4,781:1,793:0,796:0,798:0,805:1,806:0,808:1,809:1,837:1,856:0,867:1,870:12,886:4,887:6,894:0,895:0,924:4,925:8,952:4,961:6,965:1,966:1,989:3,993:6}.get(number,2),"Dot count %d" % number)
 				for dot in dots:
