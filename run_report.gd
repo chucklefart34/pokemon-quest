@@ -176,7 +176,7 @@ func show_rewards():
 		prize_grid = ui.put(panel,Grid.new(),290,40,284,303)
 		prize_grid.setup(ui,"recruits",284,303)
 		prize_grid.replace_ids(recruits)
-		prize_grid.item_selected.connect(inspect_recruit)
+		prize_grid.item_activated.connect(inspect_recruit)
 
 func switch_tab(i):
 	choice = i
