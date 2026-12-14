@@ -94,7 +94,9 @@ func held(command: int, context = "play") -> bool:
 	return Input.is_physical_key_pressed(mapping[context][command])
 
 func key_text(code: int) -> String:
-	var local = DisplayServer.keyboard_get_keycode_from_physical(code)
+	var local = code
+	if DisplayServer.get_name() in ["Windows","macOS","X11","Wayland"]:
+		local = DisplayServer.keyboard_get_keycode_from_physical(code)
 	var caption = OS.get_keycode_string(local if local else code)
 	if caption.is_empty():
 		return "Key %d" % code
