@@ -7,7 +7,7 @@ def rows(name):
 def main():
     species = {int(r["id"]):r for r in rows("pokemon_species") if 1 <= int(r["id"]) <= 1025}
     names = {int(r["pokemon_species_id"]):r["name"] for r in rows("pokemon_species_names") if r["local_language_id"] == "9"}
-    defaults = {int(r["species_id"]):int(r["id"]) for r in rows("pokemon") if r["is_default"] == "1"}
+    defaults = {int(r["species_id"]):r for r in rows("pokemon") if r["is_default"] == "1"}
     stats = {}
     for r in rows("pokemon_stats"):
         stats.setdefault(int(r["pokemon_id"]), {})[int(r["stat_id"])] = int(r["base_stat"])
@@ -18,9 +18,11 @@ def main():
     result = []
     for i in range(1,1026):
         s = species[i]
-        p = defaults[i]
+        p = int(defaults[i]["id"])
+        height_dm = int(defaults[i]["height"])
+        assert height_dm > 0
         st = stats[p]
-        result.append(dict(id=i,name=names[i],generation=int(s["generation_id"]),
+        result.append(dict(id=i,name=names[i],height_dm=height_dm,generation=int(s["generation_id"]),
             legendary=s["is_legendary"]=="1",mythical=s["is_mythical"]=="1",
             evolves_from=int(s["evolves_from_species_id"] or 0),
             hp=st[1],attack=st[2],defense=st[3],special_attack=st[4],
