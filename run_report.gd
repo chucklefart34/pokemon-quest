@@ -89,7 +89,7 @@ func present():
 	tabs = []
 	show()
 	ui.plate(self,46,31,1060,656,ui.INK)
-	ui.label(self,"Dungeon complete",78,46,442,49,33,ui.GOLD)
+	ui.label(self,"World Champion!" if stage==g.book.FINAL_STAGE else "Dungeon complete",78,46,650,49,33,ui.GOLD)
 	ui.label(self,g.book.stage_name(stage)+"   /   "+area,79,96,600,26,17,ui.MUTED)
 	ui.label(self,"%.2f s" % g.book.elapsed,796,45,271,48,33,ui.CREAM,false).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.label(self,"NEW BEST" if personal_best else "Best   %.2f s" % g.book.best[str(stage)],823,92,244,27,16,ui.MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -107,7 +107,7 @@ func present():
 		var caption = ["Stats","Combat","Loot","Recruits","Rewards"][i]
 		tabs.append(ui.action(self,caption,498+TAB_ORDER.find(i)*116,143,110,45,switch_tab.bind(i)))
 	panel = ui.put(self,Control.new(),498,202,574,356)
-	ui.label(self,unlock if unlock!="" else "All rewards saved   •   Clear #%d" % g.book.clears[str(stage)],78,563,986,31,17,ui.MINT,true)
+	ui.label(self,unlock if unlock!="" else "All rewards saved   •   Clear #%d" % g.book.clears[str(stage)],78,563,986,31,14 if unlock.length()>65 else 17,ui.MINT,true)
 	ui.action(self,"Camp   "+g.bindings.title(KEY_ESCAPE,"menu"),78,609,292,53,leave.bind(0))
 	ui.action(self,"Replay",386,609,306,53,leave.bind(stage),ui.SKY)
 	if stage<g.book.RAID:
