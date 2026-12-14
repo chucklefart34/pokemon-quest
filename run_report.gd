@@ -108,7 +108,7 @@ func present():
 		tabs.append(ui.action(self,caption,498+TAB_ORDER.find(i)*116,143,110,45,switch_tab.bind(i)))
 	panel = ui.put(self,Control.new(),498,202,574,356)
 	ui.label(self,unlock if unlock!="" else "All rewards saved   •   Clear #%d" % g.book.clears[str(stage)],78,563,986,31,17,ui.MINT,true)
-	ui.action(self,"Camp   Esc",78,609,292,53,leave.bind(0))
+	ui.action(self,"Camp   "+g.bindings.title(KEY_ESCAPE,"menu"),78,609,292,53,leave.bind(0))
 	ui.action(self,"Replay",386,609,306,53,leave.bind(stage),ui.SKY)
 	if stage<g.book.RAID:
 		ui.action(self,"Next dungeon   ›" if stage<g.book.FINAL_STAGE else "Legendary Raid   ›",708,609,363,53,leave.bind(stage+1),ui.GOLD)
