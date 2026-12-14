@@ -321,6 +321,32 @@ func check_coast():
 	check_result(second.stones == before_stones+1 and p.stone == 1 and is_equal_approx(p.attack,before_attack-25),"Remove one stone")
 	second.equip_stone()
 	check_result(second.stones == before_stones and p.stone == 2 and is_equal_approx(p.attack,before_attack),"Stone round trip")
+	var old_bag = second.bag.duplicate(true)
+	second.bag.clear()
+	for j in range(10):
+		second.bag.append([80+j,15+j])
+	second.stones = 10
+	second.selected_gem = 0
+	second.open_station(3)
+	check_result(second.ui.bag_keys.size()==9 and second.ui.sockets[2].disabled,"Charm shows nine spare tiles and locked sockets")
+	second.ui.bag_next.pressed.emit()
+	check_result(second.selected_gem==9 and second.ui.bag_keys[1].disabled and second.ui.bag_next.disabled,"Final partial stone page")
+	second.ui.sockets[0].pressed.emit()
+	var previous_gem = p.gems[0]
+	check_result(not second.ui.stone_apply.disabled and second.ui.stone_apply.text=="Swap stones","Full charm allows direct swap")
+	second.ui.stone_apply.pressed.emit()
+	check_result(p.gems[0]==[89,24] and second.bag[9]==previous_gem and second.stones==10 and p.stone==2 and is_equal_approx(p.attack,before_attack-1),"Swap the selected stone without losing progress")
+	second.ui.sockets[0].pressed.emit()
+	second.ui.stone_apply.pressed.emit()
+	check_result(p.gems[0]==previous_gem and is_equal_approx(p.attack,before_attack),"Reverse swap restores original stats")
+	second.bag = old_bag
+	second.stones = before_stones
+	second.selected_gem = 0
+	second.ui.choose_slot(1)
+	check_result(second.socket==-1 and second.ui.stone_remove.disabled,"Teammate selection clears socket")
+	second.ui.choose_slot(0)
+	second.toggle_collection()
+	second.save_game()
 	second.stone_chance = 0.0
 	second.boss_stone_chance = 0.0
 	second.start_wave()
@@ -357,6 +383,31 @@ func check_coast():
 	second.plan_coverage()
 	dummy.id = 7
 	var initial_hp = dummy.hp
+	var helper = second.team[2]
+	var normal_attack = helper.attack
+	var helper_pos = helper.node.position
+	var foe_pos = dummy.node.position
+	var saved_lead = p.node.position
+	second.room = 3
+	p.node.position = Vector3(0,0,second.trail_center())
+	helper.node.position = p.node.position+Vector3(1,0,2)
+	dummy.node.position = p.node.position+Vector3(0,0,-4)
+	dummy.hp = 50000.0
+	helper.assist_cd = 0.0
+	for tick in range(36):
+		second.follow_formation(1.0/60)
+	var assist = 50000.0-dummy.hp
+	check_result(assist>0 and helper.node.position.distance_to(dummy.node.position)<2.5 and not second.team[1].node.visible,"Support closes on a third-room enemy while a KO stays out")
+	second.change_leader(2)
+	dummy.hp = 50000.0
+	second.basic_hit(2,dummy,false,true)
+	check_result(is_equal_approx(assist,(50000.0-dummy.hp)*0.3) and helper.attack==normal_attack,"Support deals 30 percent while the auto lead retains full attack")
+	second.change_leader(0)
+	second.room = 1
+	p.node.position = saved_lead
+	helper.node.position = helper_pos
+	dummy.node.position = foe_pos
+	dummy.hp = initial_hp
 	second.basic_hit(0,dummy,false,false)
 	check_result(absf(initial_hp-dummy.hp-p.attack*second.defense_factor(7)*2.0)<0.01,"Grass strike receives 2x against Water")
 	dummy.hp = initial_hp
