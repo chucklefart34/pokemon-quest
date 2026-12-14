@@ -87,6 +87,43 @@ func launch(element,origin,target,strong,enemy,full,pattern="",radius=0.0,inner=
 		duration = 0.61
 	draw_frame(0.0)
 
+# A tapered crescent travels with the attacker, even on a miss.
+var sweep_anchor: Node3D
+var sweep_side = 1.0
+var sweep_height = 0.7
+
+func sweep(element, actor: Node3D, side, heavy):
+	palette(element)
+	path = "sweep"
+	sweep_anchor = actor
+	sweep_side = side
+	accent = heavy
+	duration = 0.34 if heavy else 0.29
+	var height = actor.get_meta("field_top",1.4)
+	sweep_height = clampf(height*0.6,0.45,1.35)
+	reach = clampf(height*0.52+0.8,1.2,2.1)+(0.32 if heavy else 0.0)
+	draw_frame(0.0)
+
+func sweep_frame(t):
+	if not is_instance_valid(sweep_anchor):
+		queue_free()
+		return
+	global_transform = sweep_anchor.global_transform
+	var head = smoothstep(0.07,0.67,t)
+	var tail = smoothstep(0.23,0.94,t)
+	var prior = Vector3.ZERO
+	for j in range(15):
+		var u = j/14.0
+		var phase = lerpf(tail,head,u)
+		var a = (phase-0.5)*2.64*sweep_side
+		var lift = (0.53-phase)*0.66 if not accent else 0.52*sin(phase*PI)
+		var tip = Vector3(sin(a)*reach,sweep_height+lift,-cos(a)*reach-0.14)
+		if j>0:
+			var width = (0.16 if accent else 0.105)*sin(PI*t)*sqrt(u)
+			line(prior,tip,width,hot if u>0.72 else tint)
+			line(prior*0.89,tip*0.89,width*0.43,Color("#ffcf58") if accent else hot)
+		prior = tip
+
 func prepare(element):
 	palette(element)
 	set_process(false)
@@ -216,6 +253,10 @@ func flourish(t,r,w):
 
 func draw_frame(t):
 	count = 0
+	if path=="sweep":
+		sweep_frame(t)
+		batch.visible_instance_count = count
+		return
 	fade = 1.0-smoothstep(0.35,1.0,t)
 	var ease = 1.0-pow(1.0-t,3)
 	var r = reach*(0.2+0.84*ease)
