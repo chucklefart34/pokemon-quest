@@ -2,6 +2,7 @@ extends Control
 
 const SpriteView = preload("res://toy_sprite.gd")
 signal item_selected(index)
+signal item_activated(index)
 var ui
 var ids = []
 var selected = -1
@@ -54,6 +55,7 @@ func choose(cell):
 	if index>=0 and index<ids.size():
 		select(index)
 		item_selected.emit(index)
+		item_activated.emit(index)
 
 func turn(step):
 	if ids.size()<=9:
