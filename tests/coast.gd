@@ -458,6 +458,20 @@ func check_coast():
 			check_result(fx.batch.visible_instance_count>0 and fx.batch.visible_instance_count<80,"Visible effect within budget for "+element)
 		fx._process(0.65)
 		check_result(fx.is_queued_for_deletion(),"Effect expires")
+	for pattern in ["cut","return","finish","surge","cast","dash","perfect","knockout","switch"]:
+		for kind in second.MoveEffect.MOVES:
+			var variant = second.MoveEffect.new()
+			variant.launch(kind,Vector3(2,0,1),Vector3.ZERO,true,false,true,pattern,4.5)
+			for fraction in [0.0,0.28,0.6,0.94]:
+				variant.draw_frame(fraction)
+				check_result(variant.count>0 and variant.count<80,"Bounded "+kind+" "+pattern)
+			variant.free()
+	check_result(second.soundtrack.tracks.size()==3 and second.soundtrack.players.size()==second.soundtrack.CUES.size(),"All audio imported")
+	for score in second.soundtrack.tracks.values():
+		check_result(score.stream.loop_end>0 and score.stream.get_length()>24,"Loopable score")
+	second.soundtrack.track(true,true)
+	check_result(second.soundtrack.current=="boss_theme","Boss score")
+	second.soundtrack.track(true)
 	var dummy = second.enemies[0]
 	var old_id = dummy.id
 	var starting_id = p.id
@@ -618,37 +632,14 @@ func check_coast():
 	second.loot.scatter(Vector3(8,0,6),1)
 	check_result(second.loot.tick(0.4,Vector3.ZERO,false) == Vector2i.ZERO,"Distant loot waits")
 	check_result(second.loot.bank_all() == Vector2i(1,0),"Defeat preserves outstanding food")
-	second.build_key(KEY_B)
-	check_result(second.ui.construction.visible and not second.ui.dock.visible,"Build mode has dedicated controls")
-	second.build_key(KEY_R)
-	second.build_key(KEY_ENTER)
-	check_result(second.food == 7 and second.plots.level(0) == 1,"Build garden")
-	second.build_key(KEY_B)
-	second.build_key(KEY_U)
-	check_result(second.food == 7 and second.plots.level(0) == 1,"Unaffordable upgrade blocked")
-	second.build_key(KEY_RIGHT)
-	second.build_key(KEY_ENTER)
-	check_result(second.food == 7 and second.plots.records["0"].plot == 1,"Relocation is free")
-	second.food = 48
-	second.build_key(KEY_B)
-	second.build_key(KEY_2)
-	second.build_key(KEY_RIGHT)
-	second.build_key(KEY_ENTER)
-	check_result(second.food == 48 and second.plots.level(1) == 0,"Block overlap")
-	second.build_key(KEY_LEFT)
-	second.build_key(KEY_ENTER)
-	second.build_key(KEY_B)
-	second.build_key(KEY_U)
-	second.build_key(KEY_B)
-	second.build_key(KEY_3)
-	second.build_key(KEY_ENTER)
+	check_result(not second.bindings.mapping.has("build") and second.bindings.resolve("play",KEY_B)==0,"Camp has no building shortcuts")
+	second.save_game()
+	var saved_food = second.food
 	var restored = preload("res://main.gd").new()
 	restored.save_path = second.save_path
 	second.free()
 	root.add_child(restored)
-	check_result(restored.food == 0 and restored.plots.records.size() == 3,"Costs and saved structures")
-	check_result(restored.plots.level(0) == 2 and restored.plots.records["0"].turns == 1,"Rank and rotation persist")
-	check_result(restored.clear_xp() == 80 and restored.plots.level(2) == 1,"Camp bonuses restored")
+	check_result(restored.food==saved_food and restored.clear_xp()==65,"Default camp rewards survive reload")
 	restored.treasure_chance = 1.0
 	restored.stone_chance = 1.0
 	check_result(restored.book.cleared == 1 and restored.book.best.has("1"),"Saved record and unlock")
@@ -788,6 +779,21 @@ func check_coast():
 	check_result(fresh.book.cleared==0 and fresh.book.selected==1 and fresh.book.fruits==0 and fresh.captures.size()==3,"New campaign after reset")
 	check_result(not fresh.rounded_edges and fresh.team[0].id==1 and fresh.team[1].id==4 and fresh.team[2].id==7,"Reset preserves display preferences and restores starters")
 	check_result(FileAccess.file_exists(slot),"Fresh game saved")
+	var original_regular = FileAccess.get_file_as_string(slot)
+	fresh.unlock_developer_save()
+	check_result(fresh.captures.size()==3 and fresh.book.cleared==0,"Dev unlock gated")
+	fresh.sandbox_mode = true
+	fresh.save_path = slot+".sandbox"
+	fresh.unlock_developer_save()
+	check_result(fresh.book.limit()==226 and fresh.book.fruits>=5 and fresh.bag.size()>=27,"All stages, raids and dev resources")
+	var form_ids = {}
+	for entry in fresh.captures:
+		form_ids[int(entry.id)*2+int(entry.shiny)] = true
+	check_result(form_ids.size()==2050 and fresh.roster.size()==1025 and fresh.stone_slots(fresh.team[0])==9,"Both forms and sockets available")
+	fresh.save_game()
+	fresh.unlock_developer_save()
+	check_result(fresh.captures.size()==2050 and FileAccess.get_file_as_string(slot)==original_regular,"Repeat unlock preserves regular file and avoids duplicate recruits")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh.save_path))
 	fresh.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	await process_frame
