@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Quest Ultimate"
-run/main_scene="res://main.tscn"
+run/main_scene="res://title.tscn"
 config/icon="res://icon.png"
 [display]
 window/size/viewport_width=1152
