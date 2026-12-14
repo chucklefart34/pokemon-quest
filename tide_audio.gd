@@ -24,10 +24,19 @@ var output_enabled = DisplayServer.get_name()!="headless"
 
 func make_voice(key):
 	var path = "res://audio/generated/"+key+".wav"
-	if not ResourceLoader.exists(path):
+	var stream
+	if key=="shiny":
+		var sample = JSON.parse_string(FileAccess.get_file_as_string("res://data/shiny.json"))
+		if sample is Dictionary:
+			stream = AudioStreamMP3.new()
+			stream.data = Marshalls.base64_to_raw(sample.mp3)
+			stream.loop = false
+	if stream==null and ResourceLoader.exists(path):
+		stream = load(path)
+	if stream==null:
 		return null
 	var voice = AudioStreamPlayer.new()
-	voice.stream = load(path)
+	voice.stream = stream
 	voice.volume_db = -80
 	add_child(voice)
 	return voice
