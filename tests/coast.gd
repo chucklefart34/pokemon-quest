@@ -657,7 +657,7 @@ func check_coast():
 		enemy.hp = 0
 	restored.cleanup()
 	restored.cleanup()
-	check_result(restored.loot.bank_all() == Vector2i(15,7),"Carrier stacks with five stone rolls, garden and clear bonus")
+	check_result(restored.loot.bank_all() == Vector2i(9,7),"Five foes, four chest food, five stone rolls, chest and clear stones")
 	check_result(restored.loot.bank_all() == Vector2i.ZERO,"Treasure cannot pay twice")
 	check_result(restored.reward_feed.get_child_count() <= 4,"Reward feed stays bounded")
 	check_result(restored.captures.size() > prior_count,"Loot and recruitment can coincide")
@@ -779,6 +779,28 @@ func check_coast():
 	check_result(fresh.book.cleared==0 and fresh.book.selected==1 and fresh.book.fruits==0 and fresh.captures.size()==3,"New campaign after reset")
 	check_result(not fresh.rounded_edges and fresh.team[0].id==1 and fresh.team[1].id==4 and fresh.team[2].id==7,"Reset preserves display preferences and restores starters")
 	check_result(FileAccess.file_exists(slot),"Fresh game saved")
+	# Verify migration on a separate copy without touching the campaign file.
+	var legacy_path = slot+".legacy"
+	var prior_save = JSON.parse_string(FileAccess.get_file_as_string(slot))
+	prior_save.erase("camp_bonuses")
+	prior_save.buildings = {"0":{"level":2},"1":{"level":1},"2":{"level":1}}
+	var legacy_file = FileAccess.open(legacy_path,FileAccess.WRITE)
+	legacy_file.store_string(JSON.stringify(prior_save))
+	legacy_file.close()
+	var legacy_game = preload("res://main.gd").new()
+	legacy_game.save_path = legacy_path
+	root.add_child(legacy_game)
+	check_result(legacy_game.legacy_bonuses==[2,1,1],"Transfer existing passive perks")
+	legacy_game.treasure_chance = 0
+	legacy_game.start_wave()
+	legacy_game.room = 3
+	var expected_food = legacy_game.enemies.size()+6
+	for enemy in legacy_game.enemies:
+		enemy.hp = 0
+	legacy_game.cleanup()
+	check_result(legacy_game.loot.bank_all().x==expected_food and legacy_game.clear_xp()==80,"Carry over food and XP bonuses")
+	legacy_game.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy_path))
 	var original_regular = FileAccess.get_file_as_string(slot)
 	fresh.unlock_developer_save()
 	check_result(fresh.captures.size()==3 and fresh.book.cleared==0,"Dev unlock gated")
