@@ -684,17 +684,18 @@ func build_settings(page):
 	code_box.visible = not g.sandbox_mode
 	code_box.text_submitted.connect(func(_text): mode_request())
 	action(settings,"Return to regular play" if g.sandbox_mode else "Enter dev mode",340,260,238,48,mode_request,MINT)
-	action(settings,"Keybinds",0,325,287,48,bind_panel.open,MINT)
-	reset_button = action(settings,"Reset account data",299,325,297,48,prompt_reset.bind(true),CORAL)
+	action(settings,"Keybinds",0,325,165,48,bind_panel.open,MINT)
+	action(settings,"Title screen",174,325,181,48,g.return_title,GOLD)
+	reset_button = action(settings,"Reset this save",364,325,232,48,prompt_reset.bind(true),CORAL)
 	put(page,bind_panel,0,0,596,375)
 	bind_panel.setup(self,g.bindings)
 	reset_panel = put(page,Control.new(),0,0,596,375)
 	plate(reset_panel,0,0,596,375,NAVY)
-	var slot = "developer" if g.sandbox_mode else "regular"
+	var slot = "developer" if g.sandbox_mode else "slot %d" % g.journey_slot
 	label(reset_panel,"Reset your %s save?" % slot,16,13,564,46,24,CORAL,true)
 	label(reset_panel,"Removes your team, collection, inventory and recipes.",12,67,572,35,16,CREAM,true)
 	label(reset_panel,"Clears camp upgrades, stages and records.",12,102,572,35,16,CREAM,true)
-	label(reset_panel,"Your other save and display and audio settings stay.",12,137,572,35,16,MUTED,true)
+	label(reset_panel,"Other slots and sound settings stay.",12,137,572,35,16,MUTED,true)
 	reset_message = label(reset_panel,"",10,181,576,36,16,GOLD,true)
 	reset_code = put(reset_panel,LineEdit.new(),101,222,394,52)
 	reset_code.placeholder_text = "RESET"
@@ -754,7 +755,11 @@ func build_box():
 	action(team_page,"Recruits",0,110,288,57,switch_page.bind(0))
 	action(team_page,"Evolution",306,110,290,57,switch_page.bind(8))
 	action(team_page,"Power Stones",0,186,288,57,switch_page.bind(3))
-	action(team_page,"Heal team  •  3 food",306,186,290,57,g.cook,GOLD)
+	meal = action(team_page,"Heal team  •  3 food",306,186,290,57,g.cook,GOLD)
+	fruit_title = label(team_page,"",306,186,290,57,16,GOLD,true)
+	for i in range(2):
+		fruit_heals.append(action(team_page,"",i*306,256,290,57,feed.bind(i),GOLD))
+	fruit_help = label(team_page,"",0,319,596,49,15,MINT,true)
 	if g.sandbox_mode:
 		action(team_page,"Toggle shiny lead",0,267,596,54,g.toggle_shiny)
 	var hub = pages[directory]
@@ -1035,6 +1040,9 @@ func evolution_choices(member):
 	for node in tools_page.get_children():
 		tools_page.remove_child(node)
 		node.queue_free()
+	if g.rules.mode==g.Rules.LITTLE or member.get("retired",false):
+		label(tools_page,"Evolution unavailable",0,150,596,45,22,MINT,true)
+		return
 	var targets = g.dex.children.get(int(member.id),[])
 	if targets.is_empty():
 		put(tools_page,Portrait.new(),168,20,260,228).show_toy(g,member.id,member.shiny)
@@ -1088,6 +1096,36 @@ func show_preview():
 	if choice==1 and g.collection_open:
 		show_species()
 
+var meal: Button
+var fruit_title: Label
+var fruit_help: Label
+var fruit_heals = []
+
+func feed(choice_index):
+	var choices = g.matching_fruit(g.team[g.slot_picker.get_selected_id()])
+	if choice_index<choices.size():
+		g.heal_fruit(choices[choice_index])
+
+func sync_healing(member):
+	var needs_fruit = g.rules.tier>0
+	meal.visible = not needs_fruit
+	fruit_title.visible = needs_fruit
+	fruit_help.visible = needs_fruit
+	fruit_title.text = "Fruit care   +20% HP"
+	var types = g.dex.get_species(member.id).get("types",["normal"])
+	var choices = g.matching_fruit(member)
+	var retired = member.get("retired",false)
+	var empty = g.first_ready()<0
+	for i in range(2):
+		var key = fruit_heals[i]
+		key.visible = needs_fruit and i<choices.size() and not retired
+		if key.visible:
+			var flavor = choices[i]
+			var count = int(g.pantry[flavor])
+			key.text = ("Gather " if empty and count==0 else "")+g.FLAVORS[flavor]+" fruit  ×"+str(count)
+			key.disabled = member.hp>=member.max_hp or (count==0 and not empty)
+	fruit_help.text = "Retired permanently" if retired else " / ".join(types).capitalize()+"   •   Select a matching fruit"
+
 func sync_slot():
 	paint(soft,MINT if g.rounded_edges else SLATE)
 	paint(sharp,SLATE if g.rounded_edges else MINT)
@@ -1098,12 +1136,17 @@ func sync_slot():
 	var member = g.team[maxi(0,g.slot_picker.selected)]
 	if choice==8:
 		evolution_choices(member)
+	if choice==6:
+		sync_healing(member)
 	g.move_picker.select(int(member.get("move_style",0)))
 	for i in range(3):
 		paint(slots[i],MINT if i==g.slot_picker.selected else SLATE)
+		slots[i].modulate = Color("#908890") if g.team[i].get("retired",false) else Color.WHITE
 		slot_icons[i].show_toy(g,g.team[i].id,g.team[i].shiny)
 	detail.text = str(g.dex.get_species(member.id).name)+"\nLevel %d   •   %s\nHP %d / %d   ATK %d\n%d Power Stones equipped" % [member.level,g.Training.progress(member),member.hp,member.max_hp,member.attack,member.stone]
 
+	if member.get("retired",false):
+		detail.text = str(g.dex.get_species(member.id).name)+"   •   Retired\nChoose a living recruit to\nreplace this teammate."
 	if choice != 3:
 		return
 	refresh_board(member)
@@ -1169,6 +1212,10 @@ func redraw():
 		sync_slot()
 		roster_note.text = ["%d recruits  •  %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food  •  %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Choose a stop on the route"][choice]
 		menu_note.text = g.notice if not g.notice.is_empty() else help_text[choice]
+		if choice in [5,6,7]:
+			roster_note.text = ("Developer" if g.sandbox_mode else "Save %d" % g.journey_slot)+"   •   "+g.rules_summary()
+		if choice in [2,4] and g.rules.mode!=g.Rules.CLASSIC and g.notice.is_empty():
+			menu_note.text = g.rules_summary()
 		if bind_panel.visible:
 			roster_note.text = "Keyboard controls"
 			menu_note.text = "Changes save automatically on this device."
@@ -1179,7 +1226,7 @@ func redraw():
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
-	leader_arrow.visible = not g.collection_open and not g.team.is_empty()
+	leader_arrow.visible = not g.collection_open and not g.team.is_empty() and not g.team[g.controlled].get("retired",false)
 	if leader_arrow.visible:
 		var lead = g.team[g.controlled].node
 		var top_point = lead.global_position+Vector3.UP*(lead.get_meta("field_top",1.5)*g.LEAD_SCALE+0.14)
