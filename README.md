@@ -10,7 +10,7 @@ Backgrounds follow Pokémon Rumble's soft toy look: `toy_ground.gd` builds one s
 
 ## Camp
 
-The camp is a larger island with a central plaza and dirt paths to the Expedition gate, Cooking pot and Training stone, with build plots around the edges. Your 20 most recently obtained recruits always roam it, and you can pick up to 10 more with **Camp walk** on the Recruits page (`camp_life.gd`). Recruits you haven't seen on the Recruits screen yet wear a bobbing gold **!** and show "NEW!" on their name tag when you walk up; the mark clears once their tile has been shown.
+The camp is a larger island with a central plaza and dirt paths to the Expedition gate, Cooking pot and Training stone. Your 20 most recently obtained recruits always roam it, and you can pick up to 10 more with **Camp walk** on the Recruits page (`camp_life.gd`). Recruits you haven't seen on the Recruits screen yet wear a bobbing gold **!** and show "NEW!" on their name tag when you walk up; the mark clears once their tile has been shown.
 
 ## Power Stones
 
@@ -24,10 +24,16 @@ The two teammates follow the lead and close in on nearby enemies, even with Auto
 
 Normal cooking and the five-fruit pot roll 90% base forms, 9% middle evolutions and 1% final or single-stage species. If a tier is unavailable within your selected types and generations, the least-evolved available group takes its place. Species stew favors your selection within the rolled tier. Legendary Feast keeps its own pool.
 
-Press **1**, **2** or **3** in camp or during combat to take control of a living teammate. The lead model is 20% larger. Build mode keeps its building shortcuts. The clear screen opens with Power Stones and recruits together. Select a portrait for details.
+Press **1**, **2** or **3** in camp or during combat to take control of a living teammate. The lead model is 20% larger. The clear screen opens with Power Stones and recruits together. Select a portrait for details.
 
 ## Keyboard controls
 
 Open **Settings → Keybinds**, select a key, and press its replacement. Use the arrows to change pages. Each action takes one physical key, including modifiers and Escape. Tap Cancel to leave a binding unchanged. Some keys are reserved by the operating system.
 
-A conflict within the same control group offers a swap. Gameplay, building, gallery and menu controls can reuse keys independently. Changes save on this device. **Restore all defaults** resets just the keyboard controls. F toggles Auto in battle and Enter starts the selected expedition from camp by default.
+A conflict within the same control group offers a swap. Gameplay, gallery and menu controls can reuse keys independently. Changes save on this device. **Restore all defaults** resets just the keyboard controls. F toggles Auto in battle and Enter opens the expedition map from camp by default.
+
+## Audio and testing
+
+Run `python tools/import_dex.py` before opening the project to refresh species data and generate the soundtrack. To render audio alone, run `python tools/render_audio.py`. Both exports use the generated WAV files.
+
+Developer mode has its own save. On entry it unlocks every region, the raid, all Power Stone slots, and both normal and shiny recruits. It refills cooking supplies and stones. Normal campaign progress remains separate. Former camp upgrades still provide their passive bonuses.
