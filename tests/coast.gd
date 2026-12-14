@@ -235,7 +235,20 @@ func check_coast():
 	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
 	game.ui.switch_page(9)
-	check_result(game.ui.pages[9].get_child_count()==29 and not game.ui.party_panel.visible,"Map renders 25 dungeons and region navigation")
+	check_result(game.ui.map_tiles.size()==25 and not game.ui.map_tiles[0].disabled and game.ui.map_tiles[1].disabled and not game.ui.party_panel.visible,"Map renders 25 dungeons and region navigation")
+	var routes_seen = []
+	var atlas = game.ui.pages[9].get_child(0)
+	for route in atlas.ROUTES:
+		check_result(route.size()==25 and not routes_seen.has(route),"Unique regional route")
+		routes_seen.append(route)
+		for i in range(route.size()):
+			var stop = Vector2(route[i][0],route[i][1])
+			check_result(Rect2(22,22,656,331).has_point(stop),"Stage inside atlas")
+			for j in range(i):
+				check_result(stop.distance_to(Vector2(route[j][0],route[j][1]))>44,"Separate tap targets")
+	check_result(routes_seen.size()==9,"Nine regional maps")
+	game.ui.pick_stage(2)
+	check_result(game.ui.map_stage==1,"Cannot select locked dungeon")
 	game.ui.map_region(1)
 	check_result(game.ui.region_view==1,"No paging into locked regions")
 	game.ui.back()
@@ -385,7 +398,21 @@ func check_coast():
 	second.save_game()
 	second.stone_chance = 0.0
 	second.boss_stone_chance = 0.0
-	second.start_wave()
+	for cap in second.ui.keycaps:
+		check_result(cap.z_index==0,"Key labels stay in dock draw order")
+	check_result(second.field_extent(25)<second.field_extent(6) and second.field_extent(6)<second.field_extent(321),"Species height scaling")
+	var gate_lead = second.team[second.controlled].node
+	var before_gate = gate_lead.position
+	gate_lead.position = second.Coast.GATE
+	second.camp_walk(0.0)
+	check_result(second.collection_open and second.ui.choice==9 and not second.active,"Walking through gate opens atlas")
+	second.toggle_collection()
+	second.camp_walk(0.0)
+	check_result(not second.collection_open,"Closing map does not reopen while inside gate")
+	gate_lead.position = before_gate
+	second.open_expeditions()
+	second.ui.map_tiles[0].pressed.emit()
+	second.ui.launch_map()
 	check_result(second.ui.fight.visible and not second.ui.home.visible,"Battle controls replace camp actions")
 	check_result(second.ui.bars.size() == 3 and second.ui.bars[0].value == second.team[0].hp,"Team health readout")
 	var shortcut = InputEventKey.new()
@@ -402,11 +429,13 @@ func check_coast():
 		shortcut.physical_keycode = [KEY_1,KEY_2,KEY_3][slot]
 		second._input(shortcut)
 		second.animate_toys(0.016)
+		second.ui.tick()
+		check_result(second.ui.leader_arrow.visible,"Leader arrow visible after switch")
 		check_result(second.controlled==slot,"Party shortcut %d" % (slot+1))
 		for i in range(3):
 			var teammate = second.team[i].node
 			var model_size = teammate.get_node("WobbleVisual").scale
-			check_result(model_size.is_equal_approx(Vector3.ONE*(1.2 if i==slot else 1.0)) and teammate.scale.is_equal_approx(Vector3.ONE),"Only the controlled toy grows")
+			check_result(model_size.is_equal_approx(Vector3.ONE*teammate.get_meta("field_scale")*(1.2 if i==slot else 1.0)) and teammate.scale.is_equal_approx(Vector3.ONE),"Only the controlled toy grows")
 	second.team[1].hp = 0
 	shortcut.physical_keycode = KEY_2
 	second._input(shortcut)
@@ -732,6 +761,7 @@ func check_coast():
 	replay.mix_fruit()
 	check_result(replay.captures.size()==before_mix+1 and replay.pantry==[3,1,3,0,3] and replay.pot.is_empty(),"Custom pot charges exactly five fruit")
 	for num in range(1,1026):
+		check_result(replay.dex.get_species(num).get("height_dm",0)>0,"Imported species height %d" % num)
 		check_result(replay.model_catalog.has(num),"Custom geometry registered after reload %d" % num)
 	replay.open_station(5)
 	replay.set_edges(false)
