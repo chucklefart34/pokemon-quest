@@ -42,7 +42,64 @@ func check_landscape():
 			check_result(is_zero_approx(zone.height_at(0,z)),"Walkable route between rooms")
 		zone.free()
 
+func check_journeys():
+	var title = preload("res://title.tscn").instantiate()
+	root.add_child(title)
+	title.slot = 3
+	title.setup()
+	title.set_tier(2)
+	title.cycle(-1)
+	check_result(title.config.mode==4 and title.config.tier==2,"Wrap challenge selection")
+	title.choose_slot()
+	title.free()
+	var rules = preload("res://journey.gd")
+	check_result(rules.path(1)=="user://coast_progress.json" and rules.path(2)!=rules.path(3) and rules.path(1)!=rules.path(2),"Independent slots and legacy save")
+	var test_path = "user://journey-%d.json" % Time.get_ticks_usec()
+	var run = preload("res://main.gd").new()
+	run.save_path = test_path
+	root.add_child(run)
+	check_result(run.rules.tier==0 and run.rules.hp_scale()==1.0 and run.rules.damage_scale()==1.0,"Original Easy tuning")
+	run.rules.mode = rules.SHINY
+	check_result(not run.rules.eligible(4,false,run) and run.rules.eligible(4,true,run) and run.shiny_denominator(false)==1000 and run.shiny_denominator(true)==500,"Shiny only keeps rates")
+	run.rules.mode = rules.SPECIES
+	check_result(not run.rules.eligible(1,true,run) and run.rules.eligible(25,false,run),"Species Clause checks history")
+	run.rules.mode = rules.LITTLE
+	check_result(run.rules.eligible(1,false,run) and not run.rules.eligible(2,false,run),"Little Cup stages")
+	run.rules.tier = 1
+	run.rules.mode = rules.NUZLOCKE
+	run.open_station(6)
+	run.ui.choose_slot(0)
+	var lead = run.team[0]
+	lead.hp = 0.3*lead.max_hp
+	run.heal_fruit(1)
+	check_result(is_equal_approx(lead.hp,0.3*lead.max_hp) and run.pantry[1]==3,"Reject mismatched fruit")
+	run.heal_fruit(4)
+	check_result(is_equal_approx(lead.hp,0.5*lead.max_hp) and run.pantry[4]==2,"Consume one grass fruit")
+	var kept = lead.hp
+	run.award_xp()
+	check_result(is_equal_approx(lead.hp,kept),"Level changes do not heal")
+	run.toggle_collection()
+	run.rules.tier = 2
+	run.start_wave()
+	check_result(is_equal_approx(lead.hp,kept),"Start preserves HP")
+	for foe in run.enemies:
+		foe.shiny = true
+		foe.hp = 0.0
+	run.cleanup()
+	check_result(run.captures.size()==4 and not run.rules.available(9) and run.rules.available(10),"One recruit per ten stages")
+	run.retire(lead)
+	run.free()
+	var again = preload("res://main.gd").new()
+	again.save_path = test_path
+	root.add_child(again)
+	check_result(again.rules.tier==2 and again.rules.mode==rules.NUZLOCKE and not again.can_cook(),"Persist challenge and kitchen lock")
+	again.start_wave()
+	check_result(again.controlled==1 and again.team[0].hp==0 and again.team[0].retired and not again.team[0].node.visible,"Permadeath survives reload")
+	again.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+
 func check_coast():
+	check_journeys()
 	check_landscape()
 	check_camp_walkers()
 	var training = preload("res://training.gd")
