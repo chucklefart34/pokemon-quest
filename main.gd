@@ -11,6 +11,7 @@ var boss_caption = Label.new()
 var dash_hint = Label.new()
 var status: Label
 var team_cards: Array[Button] = []
+var bindings = preload("res://keybinds.gd").new()
 var ui = preload("res://island_ui.gd").new()
 var move_button: Button
 var collection_panel: PanelContainer
@@ -290,6 +291,7 @@ func _ready():
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(ui)
+	gallery.bindings = bindings
 	ui.mount(self)
 	if not sandbox_mode:
 		roster.clear()
@@ -2827,7 +2829,10 @@ func build_key(key: int):
 	for station in stations:
 		station.label.visible = not plots.editing
 	if plots.editing:
-		build_help.text = "1 Garden    2 Training yard    3 Windmill     |     ← → Plot    R Rotate    Esc Cancel\n" + plots.prompt()
+		build_help.text = "%s Garden   %s Yard   %s Windmill   |   %s %s Plot   %s Rotate   %s Cancel\n" % [
+			bindings.title(KEY_1,"build"),bindings.title(KEY_2,"build"),bindings.title(KEY_3,"build"),
+			bindings.title(KEY_LEFT,"build"),bindings.title(KEY_RIGHT,"build"),bindings.title(KEY_R,"build"),bindings.title(KEY_ESCAPE,"build")]
+		build_help.text += plots.prompt(bindings.title(KEY_ENTER,"build"),bindings.title(KEY_U,"build"))
 		if key not in [KEY_ENTER,KEY_KP_ENTER,KEY_U]:
 			notice = "Building preview   •   Plot %d of 6" % (plots.plot+1)
 	refresh()
@@ -2860,79 +2865,87 @@ func dodge(direction: Vector3):
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
-	if collection_open and ui.reset_panel.visible:
-		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-			ui.back()
-			get_viewport().set_input_as_handled()
+	if not event is InputEventKey or not event.pressed:
 		return
-	if collection_open and event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE and not search_box.has_focus() and not ui.code_box.has_focus():
-		ui.back()
+	var code = event.physical_keycode if event.physical_keycode else event.keycode
+	if collection_open and ui.bind_panel.visible:
 		get_viewport().set_input_as_handled()
+		if not event.echo:
+			ui.bind_panel.handle(code)
 		return
+	if event.echo:
+		return
+	var nav = bindings.resolve("menu",code)
 	if ui.report.visible:
-		if event is InputEventKey and event.pressed and not event.echo:
-			match event.physical_keycode:
-				KEY_ESCAPE: ui.report.leave(0)
-				KEY_LEFT: ui.report.turn(-1)
-				KEY_RIGHT: ui.report.turn(1)
-			get_viewport().set_input_as_handled()
+		match nav:
+			KEY_ESCAPE,KEY_C: ui.report.leave(0)
+			KEY_LEFT: ui.report.turn(-1)
+			KEY_RIGHT: ui.report.turn(1)
+		get_viewport().set_input_as_handled()
 		return
 	if gallery.visible:
-		if not event is InputEventKey:
+		gallery.handle_key(bindings.resolve("gallery",code))
+		get_viewport().set_input_as_handled()
+		return
+	if collection_open:
+		var focus = get_viewport().gui_get_focus_owner()
+		if focus is LineEdit:
+			if code==KEY_ESCAPE:
+				focus.release_focus()
+				if ui.reset_panel.visible:
+					ui.back()
+				elif focus==search_box:
+					toggle_collection()
+				get_viewport().set_input_as_handled()
 			return
-		if event is InputEventKey and event.pressed and not event.echo:
-			gallery.handle_key(event.physical_keycode)
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not active and not plots.editing and not collection_open:
-		open_gallery()
-		get_viewport().set_input_as_handled()
-		return
-	if collection_open and ui.code_box.has_focus():
-		if event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:
-			ui.code_box.release_focus()
-		return
-	if search_box and search_box.has_focus():
-		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-			search_box.release_focus()
+		if nav==KEY_ESCAPE:
+			ui.back()
+		elif nav==KEY_C and not ui.reset_panel.visible:
 			toggle_collection()
+		elif ui.choice in [0,1] and nav in [KEY_LEFT,KEY_RIGHT]:
+			var browser = individual_picker if ui.choice==0 else picker
+			browser.turn(-1 if nav==KEY_LEFT else 1)
+		else:
+			return
+		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if collection_open:
-			if ui.choice in [0,1] and event.physical_keycode in [KEY_LEFT,KEY_RIGHT]:
-				var browser = individual_picker if ui.choice==0 else picker
-				browser.turn(-1 if event.physical_keycode==KEY_LEFT else 1)
-				get_viewport().set_input_as_handled()
-			if event.physical_keycode in [KEY_ESCAPE,KEY_C]:
-				toggle_collection()
-				get_viewport().set_input_as_handled()
-			return
-		if not active and not collection_open and (plots.editing or event.physical_keycode == KEY_B):
-			get_viewport().set_input_as_handled()
-			build_key(event.physical_keycode)
-			return
-		var key = event.physical_keycode if event.physical_keycode else event.keycode
-		if key in [KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3]:
-			get_viewport().set_input_as_handled()
-			if not traveling:
-				select_fighter([KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key)%3)
-			return
-		match event.physical_keycode:
-			KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
-				if not active and not collection_open:
-					book.select(1 if event.physical_keycode == KEY_BRACKETRIGHT else -1)
-					notice = ""
-					refresh()
-			KEY_E: interact_camp()
-			KEY_C: toggle_collection()
-			KEY_SPACE:
-				if active:
-					get_viewport().set_input_as_handled()
-					strike()
-			KEY_Q: blast()
-			KEY_R: swap_attack()
-			KEY_TAB: switch_fighter()
-			KEY_SHIFT: dodge(movement())
+	if plots.editing:
+		get_viewport().set_input_as_handled()
+		var build = bindings.resolve("build",code)
+		if build:
+			build_key(build)
+		return
+	var key = bindings.resolve("play",code)
+	if not key:
+		return
+	get_viewport().set_input_as_handled()
+	if key in [KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3]:
+		if not traveling:
+			select_fighter([KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key)%3)
+		return
+	match key:
+		KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+			if not active:
+				book.select(1 if key==KEY_BRACKETRIGHT else -1)
+				notice = ""
+				refresh()
+		KEY_V: open_gallery()
+		KEY_B:
+			if not active:
+				build_key(KEY_B)
+		KEY_E: interact_camp()
+		KEY_ENTER: start_wave()
+		KEY_C: toggle_collection()
+		KEY_SPACE:
+			if active:
+				strike()
+		KEY_Q: blast()
+		KEY_R: swap_attack()
+		KEY_TAB: switch_fighter()
+		KEY_SHIFT: dodge(movement())
+		KEY_F:
+			if active:
+				toggle_auto()
 
 func _unhandled_input(event):
 	if ui.report.visible or collection_open or gallery.visible or plots.editing or traveling:
@@ -2971,7 +2984,7 @@ func _unhandled_input(event):
 	get_viewport().set_input_as_handled()
 
 func movement() -> Vector3:
-	var keys = Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
+	var keys = Vector3(float(bindings.held(KEY_D))-float(bindings.held(KEY_A)),0,float(bindings.held(KEY_S))-float(bindings.held(KEY_W))).normalized()
 	if keys != Vector3.ZERO:
 		walking = false
 	if walking:
@@ -3029,10 +3042,10 @@ func animate_toys(delta: float):
 func update_battle_hud():
 	dash_hint.visible = active and not enemies.is_empty()
 	if dash_hint.visible:
-		dash_hint.text = "SHIFT   Dodge ready" if dash_cd <= 0 else "SHIFT   %.1fs" % dash_cd
+		dash_hint.text = bindings.title(KEY_SHIFT)+("   Dodge ready" if dash_cd <= 0 else "   %.1fs" % dash_cd)
 		dash_hint.modulate = Color("#9bffdb") if dash_cd <= 0 else Color.WHITE
 		if perfect_feedback > 0:
-			dash_hint.text = "Perfect dodge!   Q ready" if cooldown <= 0 else "Perfect dodge!"
+			dash_hint.text = "Perfect dodge!   "+bindings.title(KEY_Q)+" ready" if cooldown <= 0 else "Perfect dodge!"
 			dash_hint.modulate = Color("#85ffdf")
 		if invulnerable > 0 and perfect_feedback <= 0:
 			dash_hint.text = "Protected   %.1fs" % invulnerable
@@ -3095,7 +3108,7 @@ func _process(delta):
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
 		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*individual_factor(lead,"speed")*0.035,4.0,9.0)
 		clamp_position(lead.node)
-	update_attack(delta,Input.is_physical_key_pressed(KEY_SPACE) or attack_button.button_pressed)
+	update_attack(delta,bindings.held(KEY_SPACE) or attack_button.button_pressed)
 	if enemies.is_empty():
 		return
 	if auto_mode and lead.hp>0:
