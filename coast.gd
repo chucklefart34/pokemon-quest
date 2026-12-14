@@ -46,25 +46,24 @@ func height_at(x: float, z: float) -> float:
 
 func paint_at(x: float, z: float, h: float, slope: float) -> Color:
 	var mottle = noise.get_noise_2d(x*0.9+100,z*0.9)
-	var grass = Color("#8fd162").lerp(Color("#7cc256"),smoothstep(-0.1,0.35,mottle))
-	var near = route_distance(x,z)
-	var path = Color("#e3c08a").lerp(Color("#d8b27b"),smoothstep(-0.2,0.3,mottle))
+	var grass = Color("#83b560").lerp(Color("#6a9f55"),smoothstep(-0.1,0.35,mottle))
+	var near = route_distance(x,z)+noise.get_noise_2d(x*2.2+70,z*2.2)*0.34
+	var path = Color("#d9b17e").lerp(Color("#c99a68"),smoothstep(-0.2,0.3,mottle))
 	var plaza = Vector2(x,z-PLAZA.z).length()
-	if plaza < PLAZA_RADIUS+0.3:
-		path = Color("#e6cf9f")
-	var tint = grass.lerp(path,1.0-smoothstep(-0.25,0.35,near))
+	path = path.lerp(Color("#e1be86"),1.0-smoothstep(2.8,4.1,plaza))
+	var verge = grass.lerp(Color("#9fa557"),1.0-smoothstep(0.1,1.1,near))
+	var tint = verge.lerp(path,1.0-smoothstep(-0.48,0.48,near))
 	# Painted ring round the plaza.
-	tint = tint.lerp(Color("#c99a62"),(1.0-smoothstep(0.0,0.28,absf(plaza-PLAZA_RADIUS)))*0.9)
+	tint = tint.lerp(Color("#c99a62"),(1.0-smoothstep(0.0,0.48,absf(plaza-PLAZA_RADIUS)))*0.42)
 	# Sand rim and wet sand down to the water.
 	var s = shore(x,z)
 	tint = tint.lerp(Color("#ffe1a0"),smoothstep(-2.2,-1.0,s))
 	tint = tint.lerp(Color("#e8c486"),smoothstep(1.2,2.8,s))
 	# Cliffs: rock faces on steep parts, grass on top.
-	if h > 0.15:
-		var rock = Color("#9b8d84").lerp(Color("#857870"),smoothstep(-0.3,0.3,mottle))
-		var cap = Color("#6cbf53").lerp(Color("#7dca5c"),smoothstep(-0.2,0.4,mottle))
-		tint = cap.lerp(rock,smoothstep(0.45,0.9,slope))
-	return tint
+	var rock_face = Color("#87715b").lerp(Color("#725e50"),smoothstep(-0.3,0.3,mottle))
+	var cap = Color("#548749").lerp(Color("#659554"),smoothstep(-0.2,0.4,mottle))
+	var bluff = cap.lerp(rock_face,smoothstep(0.34,0.86,slope))
+	return tint.lerp(bluff,smoothstep(0.0,0.54,h))
 
 func _ready():
 	rng.seed = 2026
@@ -91,9 +90,9 @@ func _ready():
 	shallows.material_override = shallow_paint
 	shallows.position = Vector3(0,SEA+0.01,1)
 	add_child(shallows)
-	ground(Rect2(-26,-24,52,48),0.5,height_at,paint_at)
 	waterfall()
 	scenery()
+	ground(Rect2(-26,-24,52,48),0.32,height_at,paint_at)
 	flush()
 	for i in range(26):
 		var x = (i-12.5)*1.5
@@ -125,12 +124,12 @@ func at(x: float, z: float) -> Vector3:
 func scenery():
 	for spot in [Vector2(-17,10.5),Vector2(17,10.5),Vector2(-18,3),Vector2(18,-1.5),Vector2(-17.6,-6),Vector2(17.5,6),Vector2(-13.5,14.2),Vector2(14,14.4)]:
 		palm(at(spot.x,spot.y),rng.randf_range(2.4,3.2),rng)
-	for spot in [Vector2(-17.5,-1),Vector2(17.6,2.5),Vector2(-16.8,-10.2),Vector2(16.8,-9.6),Vector2(-9,-13.2),Vector2(-4.5,-13.4),Vector2(11,-13.2),Vector2(15.5,-12.6)]:
-		lollipop_tree(at(spot.x,spot.y),Color("#4fb048").lightened(rng.randf()*0.1),rng,rng.randf_range(1.0,1.3))
-	for spot in [Vector2(-16.5,6.5),Vector2(16.5,-5),Vector2(-16,-3),Vector2(16.4,8.8),Vector2(-6,-12.4),Vector2(4.5,-12.4)]:
-		bush(at(spot.x,spot.y),Color("#58b84a"),rng)
+	for spot in [Vector2(-17.5,-1),Vector2(17.6,2.5),Vector2(-16.8,-10.2),Vector2(16.8,-9.6),Vector2(-11,-13.8),Vector2(-8.2,-13.6),Vector2(-5.4,-13.3),Vector2(-3.3,-14.7),Vector2(3.3,-14.5),Vector2(10,-13.7),Vector2(12.4,-13.8),Vector2(15.5,-12.6)]:
+		grove_tree(at(spot.x,spot.y),Color("#377f48").lightened(rng.randf()*0.1),rng,rng.randf_range(1.0,1.3))
+	for spot in [Vector2(-16.5,6.5),Vector2(16.5,-5),Vector2(-16,-3),Vector2(16.4,8.8),Vector2(-6,-12.4),Vector2(4.5,-12.4),Vector2(-10.2,-12.4),Vector2(9,-12.2),Vector2(12,-12.3),Vector2(-3.4,-12.6)]:
+		bush(at(spot.x,spot.y),Color("#559445"),rng)
 	for spot in [Vector2(-15.5,-10.6),Vector2(15.5,10),Vector2(-15.8,9),Vector2(3.5,-12.6)]:
-		rock(at(spot.x,spot.y),Color("#c2bcae"),rng)
+		rock(at(spot.x,spot.y),Color("#918675"),rng,1.0,true)
 	# Lanterns along the paths.
 	for spot in [Vector2(-1.9,-4),Vector2(1.9,-7),Vector2(-4.6,-1.3),Vector2(4.6,-1.3),Vector2(-1.9,6.5),Vector2(1.9,9.5)]:
 		var p = Vector3(spot.x,0,spot.y)
@@ -148,11 +147,13 @@ func scenery():
 	put("post",Vector3(2.9,0.6,-1.2),Vector3(0.14,1.2,0.14),Color("#8a5a36"))
 	put("box",Vector3(2.9,1.05,-1.2),Vector3(1.1,0.42,0.12),Color("#e2b878"),0.3)
 	# Scattered meadow flowers away from the paths.
-	for i in range(70):
+	for i in range(28):
 		var x = rng.randf_range(-15,15)
 		var z = rng.randf_range(-10.5,11)
 		if route_distance(x,z) > 1.0 and Vector2(x,z).distance_to(Vector2(POT.x,POT.z)) > 2.5 and Vector2(x,z).distance_to(Vector2(STONE.x,STONE.z)) > 2.5:
-			flower(at(x,z),[Color("#ffffff"),Color("#ffe066"),Color("#ff8fb1"),Color("#9fd1ff")][rng.randi()%4])
+			var petals = [Color("#fff8da"),Color("#ffd36e"),Color("#f49792"),Color("#a5cbe2")][rng.randi()%4]
+			for j in range(rng.randi_range(2,3)):
+				flower(at(x+j*0.35,z+rng.randf_range(-0.36,0.36)),petals)
 	# Starfish and shells on the beach.
 	for i in range(8):
 		var x = rng.randf_range(-15,15)
