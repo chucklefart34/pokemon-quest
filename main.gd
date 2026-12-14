@@ -2156,6 +2156,22 @@ func update_recipe_cost():
 	else:
 		cook_button.text = "Cook & recruit (5 food)"
 
+# Roll a tier before picking a species. A targeted stew can only bias its own tier.
+func cooking_tier(id: int) -> int:
+	if not dex.children.has(id):
+		return 2
+	return 1 if dex.depth(id)>0 else 0
+
+func cooking_pool(pools: Array, roll: int) -> Array:
+	var tier = 2 if roll==99 else (1 if roll>=90 else 0)
+	if not pools[tier].is_empty():
+		return pools[tier]
+	# Narrow regional/type filters can remove a tier. Prefer the least evolved match.
+	for pool in pools:
+		if not pool.is_empty():
+			return pool
+	return []
+
 func recipe_target() -> int:
 	var recipe = recipe_picker.selected
 	if recipe == FRUIT_RECIPE:
@@ -2168,12 +2184,13 @@ func recipe_target() -> int:
 	if recipe < 0 or recipe >= FRUIT_RECIPE:
 		return 0
 	var kind = TYPES[recipe]
-	var candidates: Array[int] = []
+	var pools = [[],[],[]]
 	for species in dex.species:
 		if restricted_species(species) or not eligible_gen(int(species.generation)):
 			continue
 		if recipe == 0 or kind in species.get("types",[]):
-			candidates.append(int(species.id))
+			pools[cooking_tier(int(species.id))].append(int(species.id))
+	var candidates = cooking_pool(pools,rng.randi_range(0,99))
 	if candidates.is_empty():
 		return 0
 	if recipe == 0 and picker.get_selected_id() in candidates and rng.randf() < 0.5:
@@ -2894,6 +2911,12 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 			build_key(event.physical_keycode)
 			return
+		var key = event.physical_keycode if event.physical_keycode else event.keycode
+		if key in [KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3]:
+			get_viewport().set_input_as_handled()
+			if not traveling:
+				select_fighter([KEY_1,KEY_2,KEY_3,KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key)%3)
+			return
 		match event.physical_keycode:
 			KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
 				if not active and not collection_open:
@@ -2923,7 +2946,7 @@ func _unhandled_input(event):
 	else:
 		return
 	var point = event.position
-	if point.y < 94 or point.y >= 560:
+	if point.y < ui.HUD_TOP or point.y >= ui.HUD_BOTTOM:
 		return
 	if not active:
 		for station in stations:
@@ -2967,6 +2990,8 @@ func clamp_position(n: Node3D):
 	n.position.x = clampf(n.position.x,-9,9)
 	n.position.z = clampf(n.position.z,trail_center()-7,trail_center()+7)
 
+const LEAD_SCALE = 1.2
+
 func animate_toys(delta: float):
 	animation_clock += delta
 	var roaming = camp_life.list if camp_life and not active else []
@@ -2995,7 +3020,8 @@ func animate_toys(delta: float):
 		# Ease into the windup and release through the strike without moving the hitbox.
 		var swing = sin(PI*p.swing/0.2)
 		var brace = wind*0.12+squash*0.21
-		visual.scale = Vector3(1+brace*0.53,1-brace,1+brace*0.53)
+		var size_factor = LEAD_SCALE if n==team[controlled].node else 1.0
+		visual.scale = Vector3(1+brace*0.53,1-brace,1+brace*0.53)*size_factor
 		visual.rotation.x = -0.32*swing+0.16*squash+wind*0.2
 		visual.position.z = wind*0.12-swing*0.19
 		visual.position.y = absf(sin(visual.rotation.z))*0.32+swing*0.07
