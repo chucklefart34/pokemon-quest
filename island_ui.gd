@@ -24,6 +24,7 @@ var g
 const Portrait = preload("res://toy_sprite.gd")
 const Grid = preload("res://portrait_grid.gd")
 var leader_arrow = preload("res://leader_arrow.gd").new()
+var reveal = preload("res://cook_reveal.gd").new()
 var report = preload("res://run_report.gd").new()
 var card_icons = []
 var slots = []
@@ -317,6 +318,8 @@ func mount(game):
 	style_gallery()
 	put(self,report,0,0,1152,720)
 	report.mount(self)
+	put(self,reveal,0,0,1152,720)
+	reveal.mount(self)
 
 func style_gallery():
 	var gallery = g.gallery
