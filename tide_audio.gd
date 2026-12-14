@@ -1,85 +1,99 @@
 extends Node
 
-var bank = {}
+const CUES = ["tap","back","pickup","stone","shiny","recruit","clear","hit","combo","finish","hurt","special","dodge","perfect","boss","start","cook","equip","defeat","switch","advantage","break","guard","chest","warning","trail","evolution","flame","splash","spark","chime","crush","slice","shade"]
+const TIMBRES = {
+	"fire":"flame","water":"splash","ice":"chime","electric":"spark",
+	"rock":"crush","ground":"crush","fighting":"crush","normal":"slice",
+	"ghost":"shade","dark":"shade","poison":"shade","psychic":"chime",
+	"fairy":"chime","dragon":"flame","steel":"spark","bug":"slice",
+	"grass":"slice","flying":"slice"
+}
+const PRIORITY = {"shiny":1.15,"recruit":0.55,"clear":1.2,"perfect":0.45,"defeat":0.9,"evolution":0.95}
 var players = {}
-var music = AudioStreamPlayer.new()
+var tracks = {}
+var mix = {}
+var last = {}
 var effects_volume = 70
 var music_volume = 35
-const RATE = 22050
-const TUNES = {
-	"tap":[660,880], "back":[660,440], "pickup":[880,1318], "stone":[659,988,1318],
-	"shiny":[1047,1568,2093,1318,1760,2637,2093], "recruit":[523,659,784,1047],
-	"clear":[392,523,659,784,659,784,1047,1318], "hit":[184,92], "special":[262,392,523,784],
-	"dodge":[784,1175], "perfect":[784,988,1568], "boss":[196,147,98], "start":[392,494,587,784],
-	"cook":[330,392,440,659,880], "equip":[523,784], "defeat":[392,330,294,196]
-}
+var current = ""
+var duck = 0.0
+var gain = 1.0
+var variation = 0
+
+func make_voice(key):
+	var path = "res://audio/generated/"+key+".wav"
+	if not ResourceLoader.exists(path):
+		return null
+	var voice = AudioStreamPlayer.new()
+	voice.stream = load(path)
+	voice.volume_db = -80
+	add_child(voice)
+	return voice
 
 func _ready():
-	add_child(music)
-	for key in TUNES:
-		var step = 0.073
-		if key in ["tap","back","hit","pickup","dodge"]:
-			step = 0.037
-		elif key in ["clear","boss","defeat"]:
-			step = 0.13
-		bank[key] = render(TUNES[key],step,key)
-		var player = AudioStreamPlayer.new()
-		player.max_polyphony = 6 if key=="shiny" else 3
-		player.stream = bank[key]
-		add_child(player)
-		players[key] = player
-	bank.camp = render([523,0,659,784,0,659,587,0,440,523,659,0,587,0,392,0,523,0,784,880,0,784,659,0,587,659,523,0,392,0,494,0],0.32,"camp")
-	bank.field = render([294,440,587,0,523,440,392,440,330,494,659,587,0,494,440,0,294,440,587,784,659,587,523,440,392,330,440,0,523,494,440,330],0.21,"field")
+	for key in CUES:
+		var voice = make_voice(key)
+		if voice:
+			voice.max_polyphony = 1 if key in ["warning","tap","pickup","hurt"] else 2
+			players[key] = voice
+	for key in ["camp","field","boss_theme"]:
+		var voice = make_voice(key)
+		if voice:
+			var clip = voice.stream as AudioStreamWAV
+			clip.loop_end = int(clip.get_length()*clip.mix_rate+0.5)
+			clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			tracks[key] = voice
+			mix[key] = 0.0
 	levels(70,35)
 	track(false)
 
-func render(notes,step,key):
-	var loop = key=="camp" or key=="field"
-	var stride = int(RATE*step)
-	var length = stride*notes.size()
-	var samples = PackedByteArray()
-	samples.resize(length*2)
-	for i in range(length):
-		var j = floori(float(i)/stride)
-		var f = notes[j]
-		var t = float(i%stride)/stride
-		var phase = TAU*f*t*step
-		var value = (sin(phase)+0.21*sin(phase*2.01)+0.09*sin(phase*3))*minf(1,t*14)*(1-t)*(1-t)
-		if loop:
-			var beat = float(i%(stride*4))/(stride*4)
-			var root = [131,110,87,98][floori(j/4.0)%4] if key=="camp" else [147,131,110,98][floori(j/4.0)%4]
-			value += 0.54*sin(TAU*root*beat*step*4)*sin(PI*beat)
-		samples.encode_s16(i*2,clampi(roundi(value*17600),-32767,32767))
-	var stream = AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = samples
-	if loop:
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_end = length
-	return stream
+func track(field,boss=false):
+	var key = ("boss_theme" if boss else "field") if field else "camp"
+	if current==key or not tracks.has(key):
+		return
+	current = key
+	if not tracks[key].playing:
+		tracks[key].play()
 
-func track(field):
-	var next = bank.field if field else bank.camp
-	if music.stream!=next:
-		music.stream = next
-		music.play()
+func _process(delta):
+	duck = maxf(0,duck-delta)
+	gain = move_toward(gain,0.36 if duck>0 else 1.0,delta*(12 if duck>0 else 1.7))
+	for key in tracks:
+		var voice = tracks[key]
+		mix[key] = move_toward(mix[key],1.0 if current==key else 0.0,delta*1.9)
+		if mix[key]==0 and key!=current:
+			if voice.playing:
+				voice.stop()
+			continue
+		voice.volume_db = linear_to_db(maxf(0.00001,music_volume*0.006*mix[key]*gain))
 
 func levels(fx,bgm):
-	effects_volume = int(fx)
-	music_volume = int(bgm)
-	music.volume_db = linear_to_db(maxf(0.00001,bgm/100.0))-12
+	effects_volume = clampi(int(fx),0,100)
+	music_volume = clampi(int(bgm),0,100)
 	for key in players:
-		players[key].volume_db = linear_to_db(maxf(0.00001,fx/100.0))-(3 if key=="shiny" else (14 if key in ["hit","tap","pickup"] else 8))
+		var trim = 7 if PRIORITY.has(key) else (16 if key in ["tap","back","pickup","hit","combo","warning","hurt"] else 11)
+		players[key].volume_db = linear_to_db(maxf(0.00001,effects_volume/100.0))-trim
+	_process(0.0)
 
 func cue(key):
-	if effects_volume>0 and players.has(key):
-		players[key].play()
+	if effects_volume==0 or not players.has(key):
+		return
+	var now = Time.get_ticks_msec()
+	var gap = 240 if key in ["warning","recruit","break","guard","advantage"] else 65
+	if key!="shiny" and now-last.get(key,-1000)<gap:
+		return
+	last[key] = now
+	duck = maxf(duck,PRIORITY.get(key,0.0))
+	var voice = players[key]
+	if key in ["hit","combo","hurt","pickup","slice","break"]:
+		variation = (variation+1)%5
+		voice.pitch_scale = [1.0,1.045,0.97,1.07,0.99][variation]
+	voice.play()
+
+func element(kind):
+	cue(TIMBRES.get(kind,"slice"))
 
 func _exit_tree():
-	music.stop()
-	music.stream = null
-	for player in players.values():
-		player.stop()
-		player.stream = null
-	bank.clear()
+	for voice in players.values()+tracks.values():
+		voice.stop()
+		voice.stream = null
