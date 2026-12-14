@@ -19,6 +19,8 @@ var current = ""
 var duck = 0.0
 var gain = 1.0
 var variation = 0
+# The dummy backend has no mixer to drain queued playbacks on shutdown.
+var output_enabled = DisplayServer.get_name()!="headless"
 
 func make_voice(key):
 	var path = "res://audio/generated/"+key+".wav"
@@ -52,7 +54,7 @@ func track(field,boss=false):
 	if current==key or not tracks.has(key):
 		return
 	current = key
-	if not tracks[key].playing:
+	if output_enabled and not tracks[key].playing:
 		tracks[key].play()
 
 func _process(delta):
@@ -88,7 +90,8 @@ func cue(key):
 	if key in ["hit","combo","hurt","pickup","slice","break"]:
 		variation = (variation+1)%5
 		voice.pitch_scale = [1.0,1.045,0.97,1.07,0.99][variation]
-	voice.play()
+	if output_enabled:
+		voice.play()
 
 func element(kind):
 	cue(TIMBRES.get(kind,"slice"))
@@ -97,3 +100,5 @@ func _exit_tree():
 	for voice in players.values()+tracks.values():
 		voice.stop()
 		voice.stream = null
+	players.clear()
+	tracks.clear()
