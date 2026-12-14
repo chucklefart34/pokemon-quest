@@ -1,5 +1,7 @@
 extends ColorRect
 
+var bindings = preload("res://keybinds.gd").new()
+
 var catalog: Array = []
 var region_buttons = {}
 const REGIONS = {KEY_N:["Kanto",1,152], KEY_J:["Johto",152,252], KEY_O:["Hoenn",252,387], KEY_I:["Sinnoh",387,494], KEY_U:["Unova",494,650], KEY_K:["Kalos",650,722], KEY_L:["Alola",722,810], KEY_E:["Galar",810,906], KEY_P:["Paldea",906,1026]}
@@ -191,7 +193,7 @@ func build_grid():
 	refresh_help()
 
 func refresh_help():
-	help.text = "Use the arrows to browse   •   G for grid   •   S for shiny colors"
+	help.text = "%s / %s  Browse   •   %s  Grid   •   %s  Shiny colors" % [bindings.title(KEY_LEFT,"gallery"),bindings.title(KEY_RIGHT,"gallery"),bindings.title(KEY_G,"gallery"),bindings.title(KEY_S,"gallery")]
 
 func handle_key(key: int):
 	match key:
@@ -239,7 +241,7 @@ func handle_key(key: int):
 func _process(delta):
 	if not visible or not is_instance_valid(display):
 		return
-	var turn = int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A))
+	var turn = int(bindings.held(KEY_D,"gallery"))-int(bindings.held(KEY_A,"gallery"))
 	if turn != 0 and spin:
 		spin = false
 		refresh_help()
