@@ -603,11 +603,31 @@ func change_leader(index: int):
 	var old: Node3D = team[controlled].node
 	var next: Node3D = team[index].node
 	var front = old.position
+	team[controlled].assist_cd = ASSIST_INTERVAL
+	next.visible = true
+	old.visible = not active or team[controlled].hp > 0
 	old.position = next.position
 	next.position = front
 	next.rotation.y = old.rotation.y
 	controlled = index
 	reset_chain()
+
+const SUPPORT_POWER = 0.3
+const ASSIST_RADIUS = 5.5
+const SUPPORT_REACH = 2.5
+const ASSIST_INTERVAL = 0.7
+
+func closest_living(origin: Vector3, radius = INF):
+	var nearest = null
+	var best = radius*radius
+	for foe in enemies:
+		if foe.hp <= 0:
+			continue
+		var dist = origin.distance_squared_to(foe.node.position)
+		if dist < best:
+			best = dist
+			nearest = foe
+	return nearest
 
 func follow_formation(delta: float):
 	var leader: Node3D = team[controlled].node
@@ -615,18 +635,41 @@ func follow_formation(delta: float):
 	for i in range(team.size()):
 		if i == controlled:
 			continue
-		var follower: Node3D = team[i].node
-		var offset = Vector3(-1.35 if rank == 0 else 1.35,0,1.85)
+		var member = team[i]
+		var follower: Node3D = member.node
+		var side = -1.0 if rank == 0 else 1.0
 		rank += 1
-		var target: Vector3 = leader.position + leader.basis * offset
+		var target: Vector3 = leader.position + leader.basis * Vector3(1.35*side,0,1.85)
+		var facing = leader.rotation.y
+		var foe = null
 		if active:
+			follower.visible = member.hp > 0
+			if not follower.visible:
+				continue
+			member.assist_cd = maxf(0.0,member.get("assist_cd",0.0)-delta)
+			# Pick again after each hit so the second helper never strikes a KO.
+			foe = closest_living(leader.position,ASSIST_RADIUS)
+			if foe != null:
+				var toward: Vector3 = foe.node.position-leader.position
+				var forward = toward.normalized() if toward.length_squared()>0.01 else -leader.basis.z
+				var flank = Vector3(-forward.z,0,forward.x)*side
+				target = foe.node.position-forward*1.45+flank*1.09
+				target = leader.position+(target-leader.position).limit_length(4.25)
 			target.x = clampf(target.x,-9,9)
-			target.z = clampf(target.z,-7,7)
+			target.z = clampf(target.z,trail_center()-7,trail_center()+7)
 		else:
 			target.x = clampf(target.x,Coast.BOUNDS.position.x,Coast.BOUNDS.end.x)
 			target.z = clampf(target.z,Coast.BOUNDS.position.y,Coast.BOUNDS.end.y)
 		follower.position = follower.position.move_toward(target,delta*10.0)
-		follower.rotation.y = lerp_angle(follower.rotation.y,leader.rotation.y,minf(1.0,delta*15.0))
+		if foe != null:
+			var aim: Vector3 = foe.node.position-follower.position
+			if aim.length_squared()>0.001:
+				facing = atan2(-aim.x,-aim.z)
+			if member.assist_cd<=0.0 and aim.length()<=SUPPORT_REACH and follower.position.distance_to(leader.position)<=4.5:
+				basic_hit(i,foe,false,true)
+				member.swing = 0.2
+				member.assist_cd = ASSIST_INTERVAL
+		follower.rotation.y = lerp_angle(follower.rotation.y,facing,minf(1.0,delta*15.0))
 
 func camp_walk(delta: float):
 	var p = team[controlled]
@@ -651,6 +694,7 @@ func return_home():
 	active = false
 	traveling = false
 	for i in range(team.size()):
+		team[i].node.visible = true
 		team[i].node.position = Vector3(i*2-2,0,4)
 	biome = 0
 	build_terrain()
@@ -673,13 +717,15 @@ func walk_trail(delta):
 	var arrived = true
 	for i in range(team.size()):
 		var n = team[i].node
-		var goal = Vector3((i-1)*1.75,0,end)
+		var side = 0.0 if i==controlled else (-1.0 if i==(1 if controlled==0 else 0) else 1.0)
+		var arrival = end+absf(side)*1.5
+		var goal = Vector3(side*1.35,0,arrival)
 		if n.position.z > trail_center()-6:
 			goal.z = trail_center()-6.1
 		if n.position.distance_to(goal)>0.01:
 			n.look_at(goal,Vector3.UP)
 			n.position = n.position.move_toward(goal,delta*8.0)
-		if n.position.z > end+0.01:
+		if n.position.z > arrival+0.01:
 			arrived = false
 	if arrived:
 		traveling = false
@@ -2005,7 +2051,8 @@ func remove_stone():
 	selected_gem = bag.size()-1
 	socket = -1
 	member.stone -= 1
-	stones += 1
+	stones = bag.size()
+	play_sound("stone")
 	apply_stats(member)
 	notice = "Power Stone returned. %d still equipped." % member.stone
 	save_game()
@@ -2013,23 +2060,28 @@ func remove_stone():
 	refresh()
 
 func equip_stone():
-	if active or stones <= 0:
+	if active or bag.is_empty() or selected_gem<0 or selected_gem>=bag.size():
 		return
 	var p = team[slot_picker.get_selected_id()]
 	normalize_gems(p)
-	if p.stone >= stone_slots(p):
-		notice = "All slots filled. Remove a stone or earn another slot."
+	var incoming = bag[selected_gem]
+	if socket>=0 and socket<p.stone:
+		bag[selected_gem] = p.gems[socket]
+		p.gems[socket] = incoming
+		notice = "Swapped   +%d HP   +%d ATK" % incoming
+	elif p.stone<stone_slots(p):
+		p.gems.append(bag.pop_at(selected_gem))
+		p.stone += 1
+		selected_gem = mini(selected_gem,maxi(0,bag.size()-1))
+		notice = "Equipped   +%d HP   +%d ATK" % incoming
+	else:
+		notice = "Choose a stone on the charm to swap."
 		refresh()
 		return
-	if bag.is_empty():
-		return
-	p.gems.append(bag.pop_at(clampi(selected_gem,0,bag.size()-1)))
-	selected_gem = 0
 	socket = -1
-	stones -= 1
-	p.stone += 1
+	stones = bag.size()
 	apply_stats(p)
-	notice = "Equipped   +%d HP   +%d ATK" % p.gems.back()
+	play_sound("stone")
 	save_game()
 	show_individual()
 	refresh()
@@ -2244,7 +2296,9 @@ func start_wave():
 	active = true
 	build_terrain()
 	for i in range(team.size()):
-		team[i].node.position = Vector3(i*2-2,0,5)
+		team[i].node.visible = true
+		team[i].assist_cd = 0.25+0.15*i
+		team[i].node.position = Vector3(-1.5 if i==1 else 1.5,0,6.3) if i else Vector3(0,0,5)
 	active = true
 	controlled = 0
 	for p in team:
@@ -2548,7 +2602,8 @@ func basic_hit(slot,e,finisher,automatic):
 	if automatic and factor==0:
 		kind = coverage[slot] if kind==primary_type(p.id) else primary_type(p.id)
 		factor = type_multiplier(kind,e.id)
-	var damage = p.attack*defense_factor(e.id)*(1.5 if finisher else 1.0)*factor
+	var power = p.attack*(1.0 if slot==controlled else SUPPORT_POWER)
+	var damage = power*defense_factor(e.id)*(1.5 if finisher else 1.0)*factor
 	burst(kind,p.node.position,e.node.position,finisher)
 	damage_popup(e.node.position,damage,factor)
 	if factor==0:
@@ -3004,6 +3059,7 @@ func _process(delta):
 		return
 	credit_loot(loot.tick(delta,lead.node.position,enemies.is_empty()))
 	if enemies.is_empty():
+		follow_formation(delta)
 		if loot.pending.is_empty():
 			finish_room()
 		return
@@ -3016,21 +3072,16 @@ func _process(delta):
 	update_attack(delta,Input.is_physical_key_pressed(KEY_SPACE) or attack_button.button_pressed)
 	if enemies.is_empty():
 		return
-	for i in range(team.size()):
-		var p = team[i]
-		if p.hp <= 0 or enemies.is_empty() or (i == controlled and not auto_mode):
-			continue
-		var target = enemies[0]
-		for e in enemies:
-			if p.node.position.distance_to(e.node.position) < p.node.position.distance_to(target.node.position):
-				target = e
-		var destination: Vector3 = target.node.position
-		if i == controlled and auto_mode and p.node.position.distance_to(destination) > 1.3:
-			p.node.look_at(destination,Vector3.UP)
-			p.node.position = p.node.position.move_toward(destination,delta*3.0)
-		if timer >= 0.7 and p.node.position.distance_to(destination)<(1.8 if i == controlled else 4.0):
-			basic_hit(i,target,false,true)
-			p.swing = 0.2
+	if auto_mode and lead.hp>0:
+		var target = closest_living(lead.node.position)
+		if target != null:
+			var destination: Vector3 = target.node.position
+			if lead.node.position.distance_to(destination)>1.3:
+				lead.node.look_at(destination,Vector3.UP)
+				lead.node.position = lead.node.position.move_toward(destination,delta*3.0)
+			if timer>=0.7 and lead.node.position.distance_to(destination)<1.8:
+				basic_hit(controlled,target,false,true)
+				lead.swing = 0.2
 	follow_formation(delta)
 	for e in enemies:
 		var target = team[controlled]
