@@ -271,6 +271,13 @@ func check_coast():
 			var result_species = game.dex.get_species(cooked)
 			check_result(int(result_species.generation) == 1 and game.TYPES[dish] in result_species.types,"Typed Gen 1 recipe")
 	game.ui.toggle_gen(0)
+	var dish_counts = [0,0,0]
+	for roll in range(100):
+		var group = game.cooking_pool([[1],[2],[3]],roll)
+		dish_counts[game.cooking_tier(group[0])] += 1
+	check_result(dish_counts==[90,9,1],"Exactly 90 base, 9 middle and 1 final cooking rolls")
+	check_result(game.cooking_tier(845)==2 and game.cooking_tier(20)==2,"Single-stage and two-stage finals use rare rolls")
+	check_result(game.cooking_pool([[1],[],[3]],94)==[1] and game.cooking_pool([[],[],[]],99).is_empty(),"No promotion on missing middle tier or empty recipe")
 	game.recipe_picker.select(0)
 	game.start_wave()
 	check_result(not game.active,"No expedition behind menu")
@@ -352,7 +359,21 @@ func check_coast():
 	second.start_wave()
 	check_result(second.ui.fight.visible and not second.ui.home.visible,"Battle controls replace camp actions")
 	check_result(second.ui.bars.size() == 3 and second.ui.bars[0].value == second.team[0].hp,"Team health readout")
+	var shortcut = InputEventKey.new()
+	shortcut.pressed = true
+	for slot in [1,2,0]:
+		shortcut.physical_keycode = [KEY_1,KEY_2,KEY_3][slot]
+		second._input(shortcut)
+		second.animate_toys(0.016)
+		check_result(second.controlled==slot,"Party shortcut %d" % (slot+1))
+		for i in range(3):
+			var teammate = second.team[i].node
+			var model_size = teammate.get_node("WobbleVisual").scale
+			check_result(model_size.is_equal_approx(Vector3.ONE*(1.2 if i==slot else 1.0)) and teammate.scale.is_equal_approx(Vector3.ONE),"Only the controlled toy grows")
 	second.team[1].hp = 0
+	shortcut.physical_keycode = KEY_2
+	second._input(shortcut)
+	check_result(second.controlled==0,"Number keys skip fainted allies")
 	check_result(second.enemies.size() == 4,"First encounter")
 	for foe in second.enemies:
 		check_result(int(second.dex.get_species(foe.id).generation) == 1 and not second.restricted_species(second.dex.get_species(foe.id)),"Generation one encounters")
@@ -515,6 +536,7 @@ func check_coast():
 				break
 	check_result(not second.active and second.loot.pending.is_empty(),"All rewards collected")
 	var summary = second.ui.report
+	check_result(summary.choice==summary.REWARDS and summary.tabs[summary.REWARDS].position.x==498,"Stones and recruit previews open first")
 	check_result(summary.visible and summary.splits.size()==3 and summary.foes==15,"Report after last room only")
 	check_result(summary.flavors.reduce(func(a,b): return a+b,0)==19 and summary.gems.size()==1 and summary.gems[0]==second.bag.back(),"Report exact food and stone stats")
 	check_result(summary.recruits.size()==second.run_recruits and summary.boss>0,"Recruits and boss recorded")
@@ -624,6 +646,10 @@ func check_coast():
 	check_result(replay.ui.report.visible and replay.ui.report.stage==226,"Raid report")
 	var report = replay.ui.report
 	check_result(report.recruits.size()==36 and report.shiny_seen==36,"Guaranteed shiny encounters across three raid rooms")
+	check_result(report.choice==report.REWARDS and report.prize_grid.ids.size()==36,"All recruited portraits accessible from first page")
+	report.prize_grid.turn(1)
+	report.prize_grid.choose(0)
+	check_result(report.choice==3 and report.grid.get_selected_id()==report.recruits[9],"Reward portrait opens matching recruit")
 	report.switch_tab(3)
 	report.turn(1)
 	check_result(report.grid.selected==9 and report.grid.get_selected_id()==report.recruits[9],"Second page selects the tenth recruit")
@@ -660,7 +686,9 @@ func check_coast():
 	for flavor in [3,3,3,1,1]:
 		replay.ui.add_fruit(flavor)
 	check_result(replay.blend()==1 and not replay.ui.mix_button.disabled,"Dry and spicy preview water")
+	check_result(replay.ui.pot_icons[0].flavor==3 and replay.ui.pot_icons[4].flavor==1,"Fruit sprites match the pot")
 	replay.ui.take_out(4)
+	check_result(replay.ui.pot_icons[4].flavor==-1,"Removing fruit clears sprite")
 	check_result(replay.ui.mix_button.disabled,"Removing a fruit disables cooking")
 	replay.ui.add_fruit(1)
 	var before_mix = replay.captures.size()
