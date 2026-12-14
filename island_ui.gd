@@ -313,6 +313,7 @@ func mount(game):
 	build_dock()
 	build_editor()
 	build_box()
+	refresh_shortcuts()
 	add_child(g.gallery)
 	style_gallery()
 	put(self,report,0,0,1152,720)
@@ -398,6 +399,7 @@ func build_dock():
 		g.team_cards.append(card)
 		var keycap = label(card,str(i+1),3,1,19,21,13,GOLD,true)
 		keycap.z_index = 1
+		keycaps.append(keycap)
 		shout(keycap,DEEP,2,GOLD)
 		card_icons.append(put(card,Portrait.new(),4,2,52,52))
 		card_names.append(label(card,"",57,5,128,22,14))
@@ -421,10 +423,8 @@ func build_dock():
 	summary.add_theme_constant_override("outline_size",7)
 	put(dock,fight,612,630,522,80)
 	switch_type = action(fight,"",210,-619,310,50,g.swap_attack,MINT)
-	switch_type.tooltip_text = "Tap or press R to change basic attack type. Specials stay the same."
-	g.attack_button = action(fight,"Attack  Space",0,0,151,53,Callable(),GOLD)
+	g.attack_button = action(fight,"Attack  "+g.bindings.title(KEY_SPACE),0,0,151,53,Callable(),GOLD)
 	g.attack_button.button_down.connect(g.strike)
-	g.attack_button.tooltip_text = "Hold Space to chain attacks"
 	g.move_button = action(fight,"Special",159,0,205,53,g.blast,MINT)
 	g.auto_button = action(fight,"Auto",372,0,150,38,g.toggle_auto)
 	dodge_button = action(fight,"Dodge",372,42,150,38,func(): g.dodge(g.movement()))
@@ -517,6 +517,9 @@ func pick_stage(stage):
 	g.refresh()
 
 func back():
+	if bind_panel.visible:
+		bind_panel.close()
+		return
 	if reset_panel.visible:
 		prompt_reset(false)
 		return
@@ -556,6 +559,8 @@ func mode_request():
 		g.notice = "Check the code and try again."
 		g.refresh()
 
+var bind_panel = preload("res://keybind_menu.gd").new()
+var keycaps = []
 var preferences: Control
 var reset_panel: Control
 var reset_code: LineEdit
@@ -618,7 +623,10 @@ func build_settings(page):
 	code_box.visible = not g.sandbox_mode
 	code_box.text_submitted.connect(func(_text): mode_request())
 	action(settings,"Return to regular play" if g.sandbox_mode else "Enter dev mode",340,260,238,48,mode_request,MINT)
-	reset_button = action(settings,"Reset account data",0,325,596,48,prompt_reset.bind(true),CORAL)
+	action(settings,"Keybinds",0,325,287,48,bind_panel.open,MINT)
+	reset_button = action(settings,"Reset account data",299,325,297,48,prompt_reset.bind(true),CORAL)
+	put(page,bind_panel,0,0,596,375)
+	bind_panel.setup(self,g.bindings)
 	reset_panel = put(page,Control.new(),0,0,596,375)
 	plate(reset_panel,0,0,596,375,NAVY)
 	var slot = "developer" if g.sandbox_mode else "regular"
@@ -634,6 +642,17 @@ func build_settings(page):
 	reset_confirm = action(reset_panel,"Erase this save",308,298,269,54,confirm_reset,CORAL)
 	reset_code.text_changed.connect(func(value): reset_confirm.disabled = value != "RESET")
 	prompt_reset(false)
+
+func refresh_shortcuts():
+	last_type = ""
+	for i in range(3):
+		var cap = keycaps[i]
+		cap.text = g.bindings.title([KEY_1,KEY_2,KEY_3][i])
+		cap.size.x = clampf(cap.text.length()*9+10,19,112)
+		cap.add_theme_font_size_override("font_size",11 if cap.text.length()>4 else 13)
+	g.attack_button.tooltip_text = "Hold "+g.bindings.title(KEY_SPACE)+" to chain attacks"
+	switch_type.tooltip_text = "Tap or press "+g.bindings.title(KEY_R)+" to change basic attack type. Specials stay the same."
+	g.auto_button.tooltip_text = "Auto battle   "+g.bindings.title(KEY_F)
 
 func build_box():
 	put(self,overlay,0,0,1152,720)
@@ -925,6 +944,9 @@ func filter_owned(enabled):
 	g.populate_picker()
 
 func switch_page(index):
+	bind_panel.hide()
+	bind_panel.state = ""
+	back_key.text = "‹ Menu"
 	if reset_panel:
 		prompt_reset(false)
 	g.search_box.release_focus()
@@ -1090,13 +1112,16 @@ func redraw():
 		sync_slot()
 		roster_note.text = ["%d recruits  •  %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food  •  %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Gold marks the selected dungeon"][choice]
 		menu_note.text = g.notice if not g.notice.is_empty() else help_text[choice]
+		if bind_panel.visible:
+			roster_note.text = "Keyboard controls"
+			menu_note.text = "Changes save automatically on this device."
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
 	if not g.active:
 		return
 	charge.value = maxf(0.0,0.35-g.attack_cd)
-	dodge_button.text = "Dodge  Shift" if g.dash_cd <= 0 else "Dodge  %.1f" % g.dash_cd
+	dodge_button.text = "Dodge  "+g.bindings.title(KEY_SHIFT) if g.dash_cd <= 0 else "Dodge  %.1f" % g.dash_cd
 	dodge_button.disabled = g.dash_cd > 0
 	if g.animation_clock>=next_refresh:
 		refresh_moves()
@@ -1112,7 +1137,7 @@ func refresh_moves():
 	var signature = strike+profile.kind+alt
 	if signature!=last_type:
 		last_type = signature
-		switch_type.text = "Switch to "+alt.capitalize()+"  R"
+		switch_type.text = "Switch to "+alt.capitalize()+"  "+g.bindings.title(KEY_R)
 		paint(switch_type,MINT)
 		charge.add_theme_stylebox_override("fill",box(g.MoveEffect.profile(strike).color,6))
 		g.special_bar.add_theme_stylebox_override("fill",box(profile.color,6))
@@ -1139,9 +1164,9 @@ func refresh_moves():
 		hit_text += " "+g.factor_text(g.type_multiplier(strike,nearest.id))
 		cast_text += " "+g.factor_text(g.type_multiplier(profile.kind,nearest.id))
 	if nearest!=null:
-		switch_type.text = "Switch to "+alt.capitalize()+"  "+g.factor_text(g.type_multiplier(alt,nearest.id))+"  R"
-	g.attack_button.text = ("Finisher!" if g.chain_hits==2 else "Attack  Space")+"\n"+hit_text
-	g.move_button.text = ("%.1fs" % g.cooldown if g.cooldown>0 else profile.name+"  Q")+"\n"+cast_text
+		switch_type.text = "Switch to "+alt.capitalize()+"  "+g.factor_text(g.type_multiplier(alt,nearest.id))+"  "+g.bindings.title(KEY_R)
+	g.attack_button.text = ("Finisher!" if g.chain_hits==2 else "Attack  "+g.bindings.title(KEY_SPACE))+"\n"+hit_text
+	g.move_button.text = ("%.1fs" % g.cooldown if g.cooldown>0 else profile.name+"  "+g.bindings.title(KEY_Q))+"\n"+cast_text
 	if danger!=null:
 		var incoming = danger.zone.element if danger.zone.element!="" else g.enemy_type(danger)
 		var multiplier = g.type_multiplier(incoming,p.id)
