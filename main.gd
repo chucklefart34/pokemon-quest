@@ -1,6 +1,28 @@
 extends Node3D
 
-const SHINY_ODDS = 1.0 / 500.0
+const DEX_TOTAL = 1025
+const EXPEDITION_DENOMINATOR = 1000
+const COOKING_DENOMINATOR = 500
+
+func has_shiny_charm() -> bool:
+	# Registration survives evolution and duplicate training.
+	return roster.size()==DEX_TOTAL
+
+func shiny_denominator(kitchen: bool) -> int:
+	var base = COOKING_DENOMINATOR if kitchen else EXPEDITION_DENOMINATOR
+	return base >> 1 if has_shiny_charm() else base
+
+func roll_shiny(kitchen: bool) -> bool:
+	return rng.randi_range(1,shiny_denominator(kitchen))==1
+
+func register_species(number: int) -> bool:
+	if number<1 or number>DEX_TOTAL or roster.has(number):
+		return false
+	roster[number] = true
+	return has_shiny_charm()
+
+const CHARM_NOTICE = "Shiny Charm earned! Shiny odds doubled." 
+
 const TYPE_CHART = {"normal":["", "rock steel", "ghost"], "fire":["grass ice bug steel", "fire water rock dragon", ""], "water":["fire ground rock", "water grass dragon", ""], "electric":["water flying", "electric grass dragon", "ground"], "grass":["water ground rock", "fire grass poison flying bug dragon steel", ""], "ice":["grass ground flying dragon", "fire water ice steel", ""], "fighting":["normal ice rock dark steel", "poison flying psychic bug fairy", "ghost"], "poison":["grass fairy", "poison ground rock ghost", "steel"], "ground":["fire electric poison rock steel", "grass bug", "flying"], "flying":["grass fighting bug", "electric rock steel", ""], "psychic":["fighting poison", "psychic steel", "dark"], "bug":["grass psychic dark", "fire fighting poison flying ghost steel fairy", ""], "rock":["fire ice flying bug", "fighting ground steel", ""], "ghost":["psychic ghost", "dark", "normal"], "dragon":["dragon", "steel", "fairy"], "dark":["psychic ghost", "fighting dark fairy", ""], "steel":["ice rock fairy", "fire water electric steel", ""], "fairy":["fighting dragon dark", "fire poison steel", ""]}
 
 var team: Array[Dictionary] = []
@@ -2138,7 +2160,7 @@ func evolve(target=-1):
 		notice = "Select a valid evolution in the species picker."
 		refresh()
 		return
-	roster[target] = true
+	var earned_charm = register_species(target)
 	equip(target,slot,p.shiny,p.level,p.xp,p.stone)
 	if p.has("uid"):
 		team[slot].uid = p.uid
@@ -2148,7 +2170,7 @@ func evolve(target=-1):
 	team[slot].move_style = p.get("move_style",0)
 	apply_stats(team[slot])
 	play_sound("evolution")
-	notice = "Evolved into " + str(candidate.name)
+	notice = CHARM_NOTICE if earned_charm else "Evolved into " + str(candidate.name)
 	save_game()
 	refresh()
 
@@ -2167,7 +2189,7 @@ func equip_selected():
 	if active or picker.selected < 0:
 		return
 	var id = picker.get_selected_id()
-	roster[id] = true
+	register_species(id)
 	equip(id,slot_picker.get_selected_id(),false,Training.CAP if sandbox_mode else 1)
 	save_game()
 	refresh()
@@ -2249,12 +2271,14 @@ func recruit():
 
 func welcome(id,recipe):
 	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
-	roster[id] = true
-	var individual = roll_individual(id,rng.randf()<SHINY_ODDS)
+	var individual = roll_individual(id,roll_shiny(true))
+	var earned_charm = register_species(id)
 	captures.append(individual)
 	play_sound("shiny" if individual.shiny else "cook")
 	refresh_individuals()
-	notice = recipe + " attracted " + str(dex.get_species(id).name)
+	notice = recipe + " attracted " + ("★ " if individual.shiny else "") + str(dex.get_species(id).name)
+	if earned_charm:
+		notice = CHARM_NOTICE
 	save_game()
 	refresh()
 
@@ -2328,7 +2352,7 @@ func load_game():
 			entry.uid = allocate_uid()
 		captures.append(entry)
 	for id in d.get("roster",[]):
-		roster[int(id)] = true
+		register_species(int(id))
 	var saved = d.get("team",[])
 	for i in range(mini(saved.size(),3)):
 		equip(int(saved[i].id),i,bool(saved[i].shiny),clampi(int(saved[i].get("level",1)),1,100),maxi(0,int(saved[i].get("xp",0))),maxi(0,int(saved[i].get("stone",0))))
@@ -2439,7 +2463,7 @@ func spawn_room():
 		if boss and not legendary_pool.is_empty() and book.legendary_boss(wave,rng.randf()):
 			id = legendary_pool[rng.randi_range(0,legendary_pool.size()-1)]
 			reward_line("Legendary boss appeared!",Color.GOLD)
-		var rare = rng.randf() < SHINY_ODDS
+		var rare = roll_shiny(false)
 		if rare:
 			play_sound("shiny")
 		var n = field_model(id,book.spawn_point(i,count,room == 3)+Vector3.BACK*trail_center(),rare)
@@ -2819,7 +2843,9 @@ func cleanup():
 						reward_line("%s unlocked a stone slot!" % dex.get_species(ally.id).name,Color.GOLD)
 			if enemies[i].shiny or rng.randf() < recruit_chance(enemies[i].id,enemies[i].boss):
 				var id = enemies[i].id
-				roster[id] = true
+				if register_species(id):
+					reward_line(CHARM_NOTICE,Color.GOLD)
+					ui.report.unlock = CHARM_NOTICE
 				run_recruits += 1
 				ui.report.recruits.append(captures.size())
 				captures.append(roll_individual(id,enemies[i].shiny))
@@ -2878,8 +2904,10 @@ func finish_room():
 		if wave == book.RAID:
 			notice = "Raid 100%% • +1 Legendary Fruit • +%d food • +%d stones • %d recruits" % [run_food,run_stones,run_recruits]
 			reward_line("100% clear • +1 Legendary Fruit",Color.GOLD)
-		elif newly_cleared and wave % book.PER_GENERATION == 0:
-			ui.report.unlock = "Legendary Raids unlocked!" if wave == book.FINAL_STAGE else "Generation %d unlocked!" % book.unlocked_generation()
+		elif newly_cleared:
+			var dispatch = book.milestone(wave)
+			if dispatch != "":
+				ui.report.unlock = dispatch + ("   •   Shiny Charm earned!" if ui.report.unlock==CHARM_NOTICE else "")
 		save_game()
 		play_sound("clear")
 		ui.report.present()
