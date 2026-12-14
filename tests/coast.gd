@@ -25,7 +25,25 @@ func check_camp_walkers():
 		pool[i].camp = true
 	check_result(life.roster(pool,{}).size() == 30 and life.pick_count(pool) == 17,"At most ten favourites join the twenty newest")
 
+func check_landscape():
+	var kit = preload("res://toy_ground.gd").new()
+	kit.nest(Vector3.ZERO,1.5,0.3)
+	var shade = kit.contact_map(Rect2(-2,-2,4,4),1.0,5,5)
+	check_result(shade[12]>shade[13] and shade[13]>shade[14] and shade[14]==0,"Contact shading falls off locally")
+	kit.put("stone",Vector3.ZERO,Vector3(2,1,0.5),Color.WHITE,PI/2)
+	var axes = kit.groups["stone/solid"].t[0].basis
+	check_result(is_equal_approx(axes.x.length(),2.0) and is_equal_approx(axes.z.length(),0.5),"Local prop scale after rotation")
+	kit.free()
+	for kind in range(4):
+		var zone = preload("res://rumble_stage.gd").new()
+		zone.build(kind,26.0)
+		check_result(zone.pockets.size()>0 and zone.groups.is_empty(),"Baked and batched biome %d" % kind)
+		for z in range(-60,9):
+			check_result(is_zero_approx(zone.height_at(0,z)),"Walkable route between rooms")
+		zone.free()
+
 func check_coast():
+	check_landscape()
 	check_camp_walkers()
 	var training = preload("res://training.gd")
 	var reserve = {"level":4,"xp":25,"stone":2}
