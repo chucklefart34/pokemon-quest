@@ -23,6 +23,7 @@ static func light(tint: Color) -> bool:
 var g
 const Portrait = preload("res://toy_sprite.gd")
 const Grid = preload("res://portrait_grid.gd")
+var leader_arrow = preload("res://leader_arrow.gd").new()
 var report = preload("res://run_report.gd").new()
 var card_icons = []
 var slots = []
@@ -309,6 +310,8 @@ func mount(game):
 	theme.set_stylebox("grabber_area_highlight","HSlider",box(MINT.lightened(0.1),6))
 	theme.set_icon("grabber","HSlider",glyph("knob"))
 	theme.set_icon("grabber_highlight","HSlider",glyph("knob"))
+	put(self,leader_arrow,0,0,1,1)
+	leader_arrow.hide()
 	build_header()
 	build_dock()
 	build_editor()
@@ -397,11 +400,10 @@ func build_dock():
 	for i in range(3):
 		var card = action(dock,"",18+i*197,630,189,80,g.select_fighter.bind(i),NAVY)
 		g.team_cards.append(card)
+		card_icons.append(put(card,Portrait.new(),4,2,52,52))
 		var keycap = label(card,str(i+1),3,1,19,21,13,GOLD,true)
-		keycap.z_index = 1
 		keycaps.append(keycap)
 		shout(keycap,DEEP,2,GOLD)
-		card_icons.append(put(card,Portrait.new(),4,2,52,52))
 		card_names.append(label(card,"",57,5,128,22,14))
 		card_info.append(label(card,"",57,28,128,22,12,MUTED))
 		bars.append(meter(card,12,56,165,8,MINT))
@@ -415,7 +417,7 @@ func build_dock():
 	action(home,"My team",98,0,177,38,g.open_station.bind(6),MINT)
 	action(home,"Build",0,42,131,38,g.build_key.bind(KEY_B))
 	action(home,"Gallery",139,42,136,38,g.open_gallery)
-	var go = action(home,"Expedition ›",284,0,238,50,g.start_wave,GOLD)
+	var go = action(home,"Expedition ›",284,0,238,50,g.open_expeditions,GOLD)
 	go.add_theme_font_override("font",title_font)
 	go.add_theme_font_size_override("font_size",22)
 	summary = label(home,"",284,51,238,27,13,CREAM,true)
@@ -477,7 +479,7 @@ var help_text = [
 	"Select a teammate to change their move style.",
 	"Choose a destination.",
 	"Choose an evolution to see its level requirement.",
-	"Choose an unlocked dungeon, then start your expedition."
+	"Clear each route to unlock the next region."
 ]
 const TITLES = ["Recruits","Species","Kitchen","Power Stones","Mix fruit","Settings","My team","Camp menu","Evolution","Dungeons"]
 
@@ -487,34 +489,76 @@ func map_region(step):
 	region_view = clampi(region_view+step,1,g.book.unlocked_generation())
 	draw_map()
 
+const Atlas = preload("res://region_atlas.gd")
+var map_stage = 1
+var map_tiles = []
+
 func draw_map():
 	var page = pages[9]
+	page.position = Vector2(24,126)
+	page.size = Vector2(944,375)
 	for child in page.get_children():
 		page.remove_child(child)
 		child.queue_free()
-	action(page,"‹",0,0,74,44,map_region.bind(-1)).disabled = region_view==1
-	action(page,"›",522,0,74,44,map_region.bind(1)).disabled = region_view>=g.book.unlocked_generation()
-	var region = ["Kanto","Johto","Hoenn","Sinnoh","Unova","Kalos","Alola","Galar","Paldea"][region_view-1]
-	label(page,region+"  /  Gen "+str(region_view),80,0,436,44,23,MINT,true)
+	map_tiles.clear()
+	var base = (region_view-1)*25
+	if g.book.generation(map_stage)!=region_view:
+		map_stage = g.book.selected if g.book.generation(g.book.selected)==region_view else mini(base+25,g.book.limit())
+	var atlas = put(page,Atlas.new(),0,0,700,375)
+	atlas.clip_contents = true
+	atlas.region = region_view
+	atlas.cleared = clampi(g.book.cleared-base,0,25)
+	atlas.queue_redraw()
 	for i in range(25):
-		var stage = (region_view-1)*25+i+1
-		var title = ("★ " if stage==g.book.selected else "")+str(i+1)
-		var tint = GOLD if stage==g.book.selected else (MINT if stage<=g.book.cleared else SLATE)
-		var tile = action(page,title,i%5*120,55+floori(i/5.0)*53,112,46,pick_stage.bind(stage),tint)
+		var stage = base+i+1
+		var spot = atlas.point(i)
+		var chosen = stage==map_stage
+		var tint = GOLD if chosen else (MINT if stage<=g.book.cleared else CREAM)
+		var tile = action(atlas,str(i+1),spot.x-22,spot.y-22,44,44,pick_stage.bind(stage),tint)
+		map_tiles.append(tile)
 		tile.disabled = stage>g.book.limit()
-		if g.book.best.has(str(stage)):
+		for state in ["normal","hover","pressed","disabled"]:
+			var face = tile.get_theme_stylebox(state).duplicate()
+			face.set_corner_radius_all(22)
+			face.content_margin_left = 1
+			face.content_margin_right = 1
+			face.set_border_width_all(4 if chosen else 2)
+			face.border_color = CREAM if chosen else DEEP
+			tile.add_theme_stylebox_override(state,face)
+		tile.add_theme_color_override("font_disabled_color",MUTED)
+		if tile.disabled:
+			tile.tooltip_text = "Clear dungeon %d to unlock" % i
+		elif g.book.best.has(str(stage)):
 			tile.tooltip_text = "Best  %.2fs" % g.book.best[str(stage)]
+	var info = put(page,Control.new(),712,0,232,375)
+	plate(info,0,0,232,375,NAVY)
+	action(info,"‹",7,8,45,46,map_region.bind(-1)).disabled = region_view==1
+	action(info,"›",180,8,45,46,map_region.bind(1)).disabled = region_view>=g.book.unlocked_generation()
+	label(info,Atlas.REGIONS[region_view-1],53,8,126,44,19,MINT,true)
+	label(info,"%d / 25 cleared" % atlas.cleared,4,61,224,29,15,MUTED,true)
+	var raid = map_stage==g.book.RAID
+	label(info,"Legendary Raid" if raid else "Dungeon %d" % (map_stage-base),4,110,224,35,20,GOLD,true)
+	label(info,"Random terrain" if raid else g.biome_names[(map_stage-1)%g.biome_names.size()],4,149,224,29,16,CREAM,true)
+	var record = g.book.best.get(str(map_stage),0.0)
+	label(info,"Best  %.2fs" % record if record>0 else "First attempt",4,181,224,29,14,MUTED,true)
 	if g.book.limit()==g.book.RAID:
-		action(page,"Legendary Raid",0,326,596,46,pick_stage.bind(g.book.RAID),GOLD)
+		action(info,"Legendary Raid",10,236,212,45,pick_stage.bind(g.book.RAID),MINT)
 	else:
-		label(page,"Cleared  %d / 25" % clampi(g.book.cleared-(region_view-1)*25,0,25),0,325,596,46,18,CREAM,true)
+		label(info,"Gold  /  Selected\nMint  /  Cleared",4,229,224,59,14,CREAM,true)
+	action(info,"Start expedition",9,305,214,58,launch_map,GOLD)
 
 func pick_stage(stage):
-	g.book.selected = stage
+	if stage>=1 and stage<=g.book.limit():
+		map_stage = stage
+		draw_map()
+
+func launch_map():
+	if not g.collection_open or choice!=9 or map_stage<1 or map_stage>g.book.limit():
+		return
+	g.book.selected = map_stage
 	g.toggle_collection()
-	g.notice = g.book.stage_name(stage)+"  •  Ready to explore"
 	g.save_game()
-	g.refresh()
+	g.start_wave()
 
 func back():
 	if bind_panel.visible:
@@ -962,7 +1006,8 @@ func switch_page(index):
 	for i in range(pages.size()):
 		pages[i].visible = i==index
 	if index==9:
-		region_view = g.book.generation(g.book.selected)
+		map_stage = g.book.selected
+		region_view = g.book.generation(map_stage)
 		draw_map()
 	if g.collection_open:
 		g.refresh()
@@ -1110,7 +1155,7 @@ func redraw():
 		refresh_moves()
 	if g.collection_open:
 		sync_slot()
-		roster_note.text = ["%d recruits  •  %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food  •  %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Gold marks the selected dungeon"][choice]
+		roster_note.text = ["%d recruits  •  %d shiny" % [g.captures.size(),g.shiny_count],"Select a target for Species stew","%d food  •  %d Legendary Fruit" % [g.food,g.book.fruits],"%d spare stones" % g.bag.size(),"Fruit basket","Sound and display","Party of three","Base camp","Evolution paths","Choose a stop on the route"][choice]
 		menu_note.text = g.notice if not g.notice.is_empty() else help_text[choice]
 		if bind_panel.visible:
 			roster_note.text = "Keyboard controls"
@@ -1118,6 +1163,12 @@ func redraw():
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
+	leader_arrow.visible = not g.collection_open and not g.plots.editing and not g.team.is_empty()
+	if leader_arrow.visible:
+		var lead = g.team[g.controlled].node
+		var top_point = lead.global_position+Vector3.UP*(lead.get_meta("field_top",1.5)*g.LEAD_SCALE+0.14)
+		var projected = g.camera_rig.unproject_position(top_point)
+		leader_arrow.position = Vector2(projected.x,maxf(HUD_TOP+33,projected.y-5+sin(g.animation_clock*4)*3)).round()
 	if not g.active:
 		return
 	charge.value = maxf(0.0,0.35-g.attack_cd)
