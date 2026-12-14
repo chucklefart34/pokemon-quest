@@ -1,5 +1,90 @@
 extends Node3D
 
+const Rules = preload("res://journey.gd")
+var rules = Rules.new()
+var journey_slot = 1
+
+func return_title():
+	if active:
+		return
+	save_game()
+	get_tree().root.set_meta("dev_session",false)
+	get_tree().change_scene_to_file("res://title.tscn")
+
+func run_over():
+	return rules.mode==Rules.NUZLOCKE and not captures.is_empty() and captures.all(func(entry): return entry.get("retired",false))
+
+func limited():
+	return rules.tier>0 or rules.mode==Rules.NUZLOCKE
+
+func first_ready():
+	for i in range(team.size()):
+		if team[i].hp>0 and not team[i].get("retired",false):
+			return i
+	return -1
+
+func rules_summary():
+	var line = Rules.TIERS[rules.tier]+"   /   "+Rules.MODES[rules.mode]
+	if rules.mode==Rules.NUZLOCKE:
+		if run_over():
+			return line+"   •   Run ended"
+		if rules.available(book.cleared):
+			return line+"   •   1 recruit available"
+		if rules.last_block==22:
+			return line+"   •   Final recruit taken"
+		return line+"   •   Next recruit after stage %d" % ((rules.last_block+1)*10)
+	return line
+
+func matching_fruit(p):
+	return rules.flavors(dex.get_species(p.id).get("types",["normal"]))
+
+func heal_fruit(index):
+	if active or rules.tier==0 or not collection_open or ui.choice!=6:
+		return
+	var p = team[slot_picker.get_selected_id()]
+	if p.get("retired",false) or p.hp>=p.max_hp or index not in matching_fruit(p):
+		return
+	if pantry[index]<1:
+		# A wiped team must still have a way back into a dungeon.
+		if first_ready()<0 and not run_over():
+			pantry[index] = 1
+			notice = "Gathered one emergency fruit. Tap again to heal."
+			save_game()
+			refresh()
+		return
+	pantry[index] -= 1
+	pot.clear()
+	p.hp = minf(p.max_hp,p.hp+0.2*p.max_hp)
+	play_sound("cook")
+	notice = "%s fruit   •   %d / %d HP" % [FLAVORS[index],ceili(p.hp),ceili(p.max_hp)]
+	save_game()
+	refresh()
+
+func restore_health(member,record):
+	member.retired = bool(record.get("retired",false))
+	if member.retired:
+		member.hp = 0.0
+	elif rules.tier>0:
+		member.hp = clampf(float(record.get("hp",member.max_hp)),0.0,member.max_hp)
+
+func retire(member):
+	member.retired = true
+	member.hp = 0.0
+	member.node.visible = false
+	reward_line(str(dex.get_species(member.id).name)+" retired",Color.CORAL)
+	save_game()
+
+func can_cook():
+	if run_over() or not rules.available(book.cleared):
+		notice = rules_summary()
+		refresh()
+		return false
+	return true
+
+func _notification(what):
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_PAUSED] and active and limited():
+		save_game()
+
 const DEX_TOTAL = 1025
 const EXPEDITION_DENOMINATOR = 1000
 const COOKING_DENOMINATOR = 500
@@ -69,7 +154,7 @@ func blend():
 
 func mix_fruit():
 	var dish = blend()
-	if not dish or active:
+	if not dish or active or not can_cook():
 		return
 	for i in range(5):
 		if pot.count(i)>pantry[i]:
@@ -167,7 +252,8 @@ func reset_account() -> bool:
 		return false
 	get_tree().root.set_meta("reset_edges",rounded_edges)
 	if get_tree().current_scene == self:
-		if get_tree().reload_current_scene() != OK:
+		var result = get_tree().reload_current_scene() if sandbox_mode else get_tree().change_scene_to_file("res://title.tscn")
+		if result != OK:
 			get_tree().root.remove_meta("reset_edges")
 			save_game()
 			return false
@@ -282,6 +368,10 @@ func _ready():
 			legendary_pool.append(int(entry.id))
 	sandbox_mode = get_tree().root.get_meta("dev_session","--sandbox" in OS.get_cmdline_user_args()) or not has_data
 	dex.testing = sandbox_mode
+	journey_slot = clampi(int(get_tree().root.get_meta("journey_slot",1)),1,3)
+	if not sandbox_mode and save_path==Rules.path(1):
+		save_path = Rules.path(journey_slot)
+		rules.restore(get_tree().root.get_meta("new_rules",{}))
 	if sandbox_mode:
 		save_path = "user://progress.json" if has_data else "user://offline_test.json"
 	var camera = Camera3D.new()
@@ -360,7 +450,7 @@ func sync_party():
 			continue
 		for record in captures:
 			if int(record.uid) == int(member.uid):
-				for key in ["id","shiny","level","xp","stone","iv","potential","move_style","gems","wins"]:
+				for key in ["hp","retired","id","shiny","level","xp","stone","iv","potential","move_style","gems","wins"]:
 					if member.has(key):
 						record[key] = member[key]
 				break
@@ -368,10 +458,11 @@ func sync_party():
 func apply_training_floor():
 	var minimum = Training.minimum_level(book.cleared)
 	for member in team:
-		if Training.catch_up(member,minimum):
+		if not member.get("retired",false) and Training.catch_up(member,minimum):
 			apply_stats(member)
 	for record in captures:
-		Training.catch_up(record,minimum)
+		if not record.get("retired",false):
+			Training.catch_up(record,minimum)
 
 func roll_individual(id: int, rare: bool) -> Dictionary:
 	var iv = {}
@@ -419,6 +510,8 @@ func refresh_individuals():
 		indices.sort_custom(func(a,b): return rating(captures[a],key)>rating(captures[b],key))
 	for i in indices:
 		var p = captures[i]
+		if p.get("retired",false):
+			continue
 		if shiny_filter.button_pressed and not p.shiny:
 			continue
 		filtered.append(i)
@@ -478,6 +571,10 @@ func train_recruit():
 	var index = individual_picker.get_selected_id()
 	var material = captures[index]
 	var p = team[slot_picker.get_selected_id()]
+	if p.get("retired",false) or material.get("retired",false):
+		notice = "Retired teammates cannot train."
+		refresh()
+		return
 	if in_party(int(material.uid)):
 		notice = "Switch this recruit out before training."
 		refresh()
@@ -506,6 +603,8 @@ func equip_individual():
 		return
 	var p = captures[individual_picker.get_selected_id()]
 	var slot = slot_picker.get_selected_id()
+	if p.get("retired",false):
+		return
 	if in_party(int(p.uid)):
 		notice = "Already on your team."
 		refresh()
@@ -521,6 +620,7 @@ func equip_individual():
 	restore_gear(team[slot],p)
 	team[slot].iv = p.get("iv",{}).duplicate()
 	apply_stats(team[slot])
+	restore_health(team[slot],p)
 	save_game()
 	refresh()
 
@@ -2079,13 +2179,19 @@ func equip(id: int, slot: int, is_shiny: bool, level: int = 1, xp: int = 0, ston
 	old.queue_free()
 	team[slot] = {"node":field_model(id,pos,is_shiny),"hp":stats.hp,"max_hp":stats.hp,"attack":stats.attack,"id":id,"shiny":is_shiny,"level":level,"xp":xp,"stone":stone}
 	apply_stats(team[slot])
+	team[slot].hp = team[slot].max_hp
 
 func apply_stats(p: Dictionary):
 	var base = dex.battle_stats(p.id)
 	normalize_gems(p)
 	p.max_hp = base.hp * individual_factor(p,"hp") + (p.level-1)*35 + bonus(p,0)
 	p.attack = base.attack * individual_factor(p,"attack") + (p.level-1)*5 + bonus(p,1)
-	p.hp = p.max_hp
+	if p.get("retired",false):
+		p.hp = 0.0
+	elif rules.tier>0:
+		p.hp = minf(p.hp,p.max_hp)
+	else:
+		p.hp = p.max_hp
 
 func remove_stone():
 	if active:
@@ -2109,6 +2215,8 @@ func remove_stone():
 	refresh()
 
 func equip_stone():
+	if team[slot_picker.get_selected_id()].get("retired",false):
+		return
 	if active or bag.is_empty() or selected_gem<0 or selected_gem>=bag.size():
 		return
 	var p = team[slot_picker.get_selected_id()]
@@ -2140,6 +2248,10 @@ func evolve(target=-1):
 		return
 	var slot = slot_picker.get_selected_id()
 	var p = team[slot]
+	if p.get("retired",false) or rules.mode==Rules.LITTLE:
+		notice = "Evolution unavailable for this teammate."
+		refresh()
+		return
 	var required = 24 if dex.depth(p.id)>0 else 12
 	if p.level < required:
 		notice = "Evolution needs Lv.%d." % required
@@ -2147,6 +2259,10 @@ func evolve(target=-1):
 		return
 	if target<0:
 		target = picker.get_selected_id()
+	if rules.mode==Rules.SPECIES and roster.has(target):
+		notice = "Species Clause • Already registered."
+		refresh()
+		return
 	var candidate = dex.get_species(target)
 	if not sandbox_mode and not candidate.is_empty() and restricted_species(candidate):
 		notice = "Special species cannot be acquired by ordinary evolution."
@@ -2169,6 +2285,7 @@ func evolve(target=-1):
 	team[slot].potential = p.get("potential",100)
 	team[slot].move_style = p.get("move_style",0)
 	apply_stats(team[slot])
+	restore_health(team[slot],p)
 	play_sound("evolution")
 	notice = CHARM_NOTICE if earned_charm else "Evolved into " + str(candidate.name)
 	save_game()
@@ -2179,6 +2296,8 @@ func clear_xp() -> int:
 
 func award_xp():
 	for p in team:
+		if p.get("retired",false):
+			continue
 		var gained = Training.grant(p,clear_xp())
 		if gained > 0:
 			reward_line("%s  →  Lv.%d" % [dex.get_species(p.id).get("name","Ally"),p.level],Color("#b4ffc8"))
@@ -2186,7 +2305,7 @@ func award_xp():
 	apply_training_floor()
 
 func equip_selected():
-	if active or picker.selected < 0:
+	if not sandbox_mode or active or picker.selected < 0:
 		return
 	var id = picker.get_selected_id()
 	register_species(id)
@@ -2226,7 +2345,7 @@ func recipe_target() -> int:
 	if recipe == FRUIT_RECIPE:
 		if legendary_pool.is_empty() or book.cleared < book.FINAL_STAGE:
 			return 0
-		var pool = legendary_pool.filter(func(key): return eligible_gen(int(dex.get_species(key).generation)))
+		var pool = legendary_pool.filter(func(key): return eligible_gen(int(dex.get_species(key).generation)) and rules.eligible(key,true,self))
 		return 0 if pool.is_empty() else pool[rng.randi_range(0,pool.size()-1)]
 	if dex.species.is_empty():
 		return 845
@@ -2236,6 +2355,8 @@ func recipe_target() -> int:
 	var pools = [[],[],[]]
 	for species in dex.species:
 		if restricted_species(species) or not eligible_gen(int(species.generation)):
+			continue
+		if not rules.eligible(int(species.id),true,self):
 			continue
 		if recipe == 0 or kind in species.get("types",[]):
 			pools[cooking_tier(int(species.id))].append(int(species.id))
@@ -2247,7 +2368,7 @@ func recipe_target() -> int:
 	return candidates[rng.randi_range(0,candidates.size()-1)]
 
 func recruit():
-	if active:
+	if active or not can_cook():
 		return
 	var feast = recipe_picker.selected == FRUIT_RECIPE
 	if feast and book.cleared < book.FINAL_STAGE:
@@ -2270,8 +2391,17 @@ func recruit():
 	welcome(id,recipe_picker.get_item_text(recipe_picker.selected))
 
 func welcome(id,recipe):
+	if not can_cook():
+		return
 	recipe_book[recipe] = int(recipe_book.get(recipe,0))+1
 	var individual = roll_individual(id,roll_shiny(true))
+	if not rules.eligible(id,individual.shiny,self):
+		notice = "No shiny this time. Ingredients used."
+		play_sound("cook")
+		save_game()
+		refresh()
+		return
+	rules.claim(book.cleared)
 	var earned_charm = register_species(id)
 	captures.append(individual)
 	play_sound("shiny" if individual.shiny else "cook")
@@ -2328,6 +2458,8 @@ func load_game():
 	if not d is Dictionary:
 		return
 	book.restore(d)
+	if not sandbox_mode:
+		rules.restore(d.get("rules",{}))
 	rounded_edges = bool(d.get("rounded_edges",true))
 	gallery.beveled = rounded_edges
 	wave = book.cleared
@@ -2374,8 +2506,14 @@ func load_game():
 		team[i].iv = saved[i].get("iv",{})
 		team[i].move_style = int(saved[i].get("move_style",0))
 		apply_stats(team[i])
+		restore_health(team[i],saved[i])
 
 func refresh():
+	if not active and rules.mode==Rules.NUZLOCKE and not team.is_empty():
+		if team[controlled].get("retired",false) and first_ready()>=0:
+			controlled = first_ready()
+		for member in team:
+			member.node.visible = not member.get("retired",false)
 	update_recipe_cost()
 	if camp:
 		camp.visible = not active
@@ -2386,6 +2524,14 @@ func refresh():
 func start_wave():
 	walking = false
 	if active or collection_open or ui.report.visible:
+		return
+	if rules.tier==0:
+		for p in team:
+			if not p.get("retired",false):
+				p.hp = p.max_hp
+	if first_ready()<0:
+		notice = "Run ended. Reset this slot in Settings." if run_over() else "Heal in Team options or equip a living recruit."
+		refresh()
 		return
 	if book.selected == book.RAID and legendary_pool.is_empty():
 		notice = "Raid unavailable: species database missing."
@@ -2407,13 +2553,11 @@ func start_wave():
 	active = true
 	build_terrain()
 	for i in range(team.size()):
-		team[i].node.visible = true
+		team[i].node.visible = team[i].hp>0
 		team[i].assist_cd = 0.25+0.15*i
 		team[i].node.position = Vector3(-1.5 if i==1 else 1.5,0,6.3) if i else Vector3(0,0,5)
 	active = true
-	controlled = 0
-	for p in team:
-		p.hp = p.max_hp
+	controlled = first_ready()
 	soundtrack.track(true)
 	play_sound("start")
 	type_changes.clear()
@@ -2503,7 +2647,7 @@ func spawn_room():
 			speed = 3.35
 			toughness = 0.8
 			n.scale = Vector3.ONE*0.82
-		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+difficulty()*100)*toughness,"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
+		enemies.append({"speed":speed,"role":role,"zone":null,"endpoint":n.position,"node":n,"hp":float(250+difficulty()*100)*toughness*rules.hp_scale(),"boss":boss,"id":id,"shiny":rare,"ailment":"","ailment_time":0.0,"windup":0.0,"attack_wait":rng.randf_range(0.2,0.8)})
 		if boss:
 			enemies[0].step = 0
 			enemies[0].max_hp = enemies[0].hp
@@ -2775,13 +2919,17 @@ func enemy_impact(e,target):
 	if factor==0:
 		damage_popup(target.node.position,0,0,true)
 		return
-	var damage: float = (35+difficulty()*8)*(3 if e.boss else 1)*factor
+	var damage: float = (35+difficulty()*8)*(3 if e.boss else 1)*factor*rules.damage_scale()
 	if e.boss:
 		damage *= 100.0/(50.0+float(dex.get_species(target.id).get("special_defense",50)))/individual_factor(target,"special_defense")
 	else:
 		damage *= defense_factor(target.id)/individual_factor(target,"defense")
 	ui.report.members[controlled].taken += minf(target.hp,damage)
 	target.hp = maxf(0,target.hp-damage)
+	if target.hp<=0 and rules.mode==Rules.NUZLOCKE:
+		retire(target)
+	elif target.hp<=0 and rules.tier>0:
+		save_game()
 	invulnerable = 0.38
 	play_sound("hurt")
 	impact(target,0.13 if e.boss else 0.075)
@@ -2841,7 +2989,8 @@ func cleanup():
 					ally.wins = int(ally.get("wins",0))+1
 					if stone_slots(ally) > prior:
 						reward_line("%s unlocked a stone slot!" % dex.get_species(ally.id).name,Color.GOLD)
-			if enemies[i].shiny or rng.randf() < recruit_chance(enemies[i].id,enemies[i].boss):
+			if (enemies[i].shiny or rng.randf() < recruit_chance(enemies[i].id,enemies[i].boss)) and rules.eligible(enemies[i].id,enemies[i].shiny,self):
+				rules.claim(book.cleared)
 				var id = enemies[i].id
 				if register_species(id):
 					reward_line(CHARM_NOTICE,Color.GOLD)
@@ -2849,6 +2998,8 @@ func cleanup():
 				run_recruits += 1
 				ui.report.recruits.append(captures.size())
 				captures.append(roll_individual(id,enemies[i].shiny))
+				if rules.mode==Rules.NUZLOCKE:
+					save_game()
 				play_sound("recruit")
 				refresh_individuals()
 				notice = "Recruited " + str(dex.get_species(id).get("name","Pokemon"))
@@ -2914,16 +3065,17 @@ func finish_room():
 	refresh()
 
 func cook():
-	if active or food < 3:
+	if active or rules.tier>0 or food < 3:
 		return
 	food -= 3
 	for p in team:
-		p.hp = p.max_hp
+		if not p.get("retired",false):
+			p.hp = p.max_hp
 	save_game()
 	refresh()
 
 func toggle_shiny():
-	if active:
+	if not sandbox_mode or active:
 		return
 	var p = team[0]
 	equip(p.id,0,not p.shiny,p.level,p.xp,p.stone)
@@ -2940,8 +3092,8 @@ func save_game():
 	if f:
 		var saved: Array = []
 		for p in team:
-			saved.append({"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
-		f.store_string(JSON.stringify({"version":8,"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"camp_bonuses":legacy_bonuses,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
+			saved.append({"hp":p.hp,"retired":p.get("retired",false),"uid":p.get("uid",0),"id":p.id,"shiny":p.shiny,"level":p.level,"xp":p.xp,"stone":p.stone,"gems":p.get("gems",[]),"wins":p.get("wins",0),"potential":p.get("potential",100),"iv":p.get("iv",{}),"move_style":p.get("move_style",0)})
+		f.store_string(JSON.stringify({"version":8,"rules":rules.snapshot(),"rounded_edges":rounded_edges,"pantry":pantry,"bag":bag,"generations":generations,"legendary_fruits":book.fruits,"camp_bonuses":legacy_bonuses,"next_uid":next_uid,"wave":book.cleared,"selected_wave":book.selected,"best_times":book.best,"stage_clears":book.clears,"food":food,"team":saved,"roster":roster.keys(),"stones":stones,"captures":captures,"recipes":recipe_book}))
 
 func dodge(direction: Vector3):
 	var perfect = false
@@ -3340,7 +3492,7 @@ func _process(delta):
 			wave = book.cleared
 			save_game()
 			play_sound("defeat")
-			notice = "Team defeated. Loot and recruits kept."
+			notice = "Nuzlocke ended. Reset this slot in Settings." if run_over() else "Team defeated. Loot and recruits kept."
 			refresh()
 			return
 	if timer >= 0.7 or enemies.any(func(enemy): return enemy.hp <= 0):
