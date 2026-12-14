@@ -594,7 +594,7 @@ func interact_camp():
 			match station.name:
 				"Cooking pot": open_station(4)
 				"Training stone": open_station(3)
-				"Expedition gate": start_wave()
+				"Expedition gate": open_expeditions()
 			return
 	notice = "Move closer to a camp station."
 	refresh()
@@ -673,6 +673,15 @@ func follow_formation(delta: float):
 				member.assist_cd = ASSIST_INTERVAL
 		follower.rotation.y = lerp_angle(follower.rotation.y,facing,minf(1.0,delta*15.0))
 
+var gate_inside = false
+
+func open_expeditions():
+	if active or collection_open or plots.editing:
+		return
+	walking = false
+	gate_inside = team[controlled].node.position.distance_to(Coast.GATE)<1.8
+	open_station(9)
+
 func camp_walk(delta: float):
 	var p = team[controlled]
 	var direction = movement()
@@ -680,6 +689,11 @@ func camp_walk(delta: float):
 		p.node.look_at(p.node.position+direction,Vector3.UP)
 		p.node.position += direction*delta*5.0
 		clamp_position(p.node)
+	var distance_to_gate = p.node.position.distance_to(Coast.GATE)
+	if distance_to_gate>1.8:
+		gate_inside = false
+	elif distance_to_gate<1.18 and not gate_inside:
+		open_expeditions()
 	follow_formation(delta)
 
 const SPAN = 26.0
@@ -2898,7 +2912,11 @@ func _input(event):
 					toggle_collection()
 				get_viewport().set_input_as_handled()
 			return
-		if nav==KEY_ESCAPE:
+		if ui.choice==9 and nav in [KEY_LEFT,KEY_RIGHT]:
+			ui.map_region(-1 if nav==KEY_LEFT else 1)
+		elif ui.choice==9 and bindings.resolve("play",code)==KEY_ENTER and nav==0:
+			ui.launch_map()
+		elif nav==KEY_ESCAPE:
 			ui.back()
 		elif nav==KEY_C and not ui.reset_panel.visible:
 			toggle_collection()
@@ -2934,7 +2952,7 @@ func _input(event):
 			if not active:
 				build_key(KEY_B)
 		KEY_E: interact_camp()
-		KEY_ENTER: start_wave()
+		KEY_ENTER: open_expeditions()
 		KEY_C: toggle_collection()
 		KEY_SPACE:
 			if active:
@@ -2969,7 +2987,7 @@ func _unhandled_input(event):
 				match station.name:
 					"Cooking pot": open_station(4)
 					"Training stone": open_station(3)
-					"Expedition gate": start_wave()
+					"Expedition gate": open_expeditions()
 				return
 	var ground = Plane(Vector3.UP,0).intersects_ray(camera_rig.project_ray_origin(point),camera_rig.project_ray_normal(point))
 	if ground == null:
@@ -3005,6 +3023,33 @@ func clamp_position(n: Node3D):
 
 const LEAD_SCALE = 1.2
 
+# Keep the smallest creatures readable and the biggest inside the combat camera.
+func field_extent(id: int) -> float:
+	var meters = float(dex.get_species(id).get("height_dm",10))*0.1
+	return clampf(1.55*pow(meters,0.40),0.70,3.15)
+
+func measure_parts(node: Node3D, parent_pose: Transform3D, bounds: AABB) -> AABB:
+	for part in node.get_children():
+		if not part is Node3D or not part.visible:
+			continue
+		var pose = parent_pose*part.transform
+		if part is MeshInstance3D and part.mesh:
+			bounds = bounds.merge(pose*part.get_aabb())
+		if part.get_child_count():
+			bounds = measure_parts(part,pose,bounds)
+	return bounds
+
+func fit_field_toy(n: Node3D, visual: Node3D, id: int):
+	# Measure once, before wobble. Long or winged toys keep their proportions.
+	var bounds = measure_parts(visual,Transform3D.IDENTITY,AABB())
+	var span = maxf(bounds.size.y,maxf(bounds.size.x,bounds.size.z)*0.82)
+	var factor = field_extent(id)/span if span>0.001 else 1.0
+	n.set_meta("field_scale",factor)
+	n.set_meta("field_top",bounds.end.y*factor)
+	for child in n.get_children():
+		if child is Label3D:
+			child.position.y = maxf(child.position.y,bounds.end.y*factor+(0.65 if child.text=="★" else 0.25))
+
 func animate_toys(delta: float):
 	animation_clock += delta
 	var roaming = camp_life.list if camp_life and not active else []
@@ -3021,6 +3066,7 @@ func animate_toys(delta: float):
 			for child in n.get_children():
 				if child is Node3D and child != visual and child != p.get("chest") and not child is Label3D and not child.has_meta("type_ring") and not child.has_meta("camp_alert"):
 					child.reparent(visual,false)
+			fit_field_toy(n,visual,p.id)
 		var phase = animation_clock*10.0+float(p.id)
 		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z,target,minf(1.0,delta*18.0))
@@ -3033,7 +3079,7 @@ func animate_toys(delta: float):
 		# Ease into the windup and release through the strike without moving the hitbox.
 		var swing = sin(PI*p.swing/0.2)
 		var brace = wind*0.12+squash*0.21
-		var size_factor = LEAD_SCALE if n==team[controlled].node else 1.0
+		var size_factor = n.get_meta("field_scale",1.0)*(LEAD_SCALE if n==team[controlled].node else 1.0)
 		visual.scale = Vector3(1+brace*0.53,1-brace,1+brace*0.53)*size_factor
 		visual.rotation.x = -0.32*swing+0.16*squash+wind*0.2
 		visual.position.z = wind*0.12-swing*0.19
