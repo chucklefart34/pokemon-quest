@@ -75,6 +75,8 @@ func retire(member):
 	save_game()
 
 func can_cook():
+	if ui.reveal.visible:
+		return false
 	if run_over() or not rules.available(book.cleared):
 		notice = rules_summary()
 		refresh()
@@ -2402,15 +2404,16 @@ func welcome(id,recipe):
 		refresh()
 		return
 	rules.claim(book.cleared)
+	var first = not roster.has(id)
 	var earned_charm = register_species(id)
 	captures.append(individual)
-	play_sound("shiny" if individual.shiny else "cook")
 	refresh_individuals()
 	notice = recipe + " attracted " + ("★ " if individual.shiny else "") + str(dex.get_species(id).name)
 	if earned_charm:
 		notice = CHARM_NOTICE
 	save_game()
 	refresh()
+	ui.reveal.present(individual,first,earned_charm)
 
 # Idempotent on existing dev saves. Preserve individual IDs, gear and best times.
 func unlock_developer_save():
@@ -3128,6 +3131,11 @@ func dodge(direction: Vector3):
 	pulse(p.node.position,Color.WHITE)
 
 func _input(event):
+	if ui.reveal.visible and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:
+			ui.reveal.advance()
+		return
 	if not event is InputEventKey or not event.pressed:
 		return
 	var code = event.physical_keycode if event.physical_keycode else event.keycode
@@ -3204,7 +3212,7 @@ func _input(event):
 				toggle_auto()
 
 func _unhandled_input(event):
-	if ui.report.visible or collection_open or gallery.visible or traveling:
+	if ui.reveal.visible or ui.report.visible or collection_open or gallery.visible or traveling:
 		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.index != 0:
@@ -3371,7 +3379,7 @@ func update_battle_hud():
 		boss_caption.text = phase + "   %s   %d%%" % [boss.display_name,ceili(boss_meter.ratio*100)] + warning
 
 func _process(delta):
-	if gallery.visible or ui.report.visible:
+	if ui.reveal.visible or gallery.visible or ui.report.visible:
 		return
 	update_battle_hud()
 	animate_toys(delta)
