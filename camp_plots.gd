@@ -68,11 +68,11 @@ func commit(upgrade: bool) -> String:
 func benefit(rank: int) -> String:
 	return ["+%d food per clear" % (3*rank),"+%d XP per clear" % (15*rank),"Dodge cooldown −%.1fs" % (0.1*rank)][selected]
 
-func prompt() -> String:
+func prompt(place_key="Enter",upgrade_key="U") -> String:
 	var rank = level(selected)
-	var action = "Enter build • 12 food" if rank == 0 else "Enter move • free"
+	var action = place_key+" build • 12 food" if rank == 0 else place_key+" move • free"
 	if rank == 1:
-		action += "   U upgrade • 24 food"
+		action += "   "+upgrade_key+" upgrade • 24 food"
 	if occupied(plot):
 		action = "Plot occupied"
 	return "%s  Lv.%d   %s   |   %s" % [NAMES[selected],rank,benefit(mini(2,rank+1)),action]
