@@ -831,6 +831,17 @@ func check_coast():
 	check_result(replay.book.fruits == 0 and replay.food == food_before,"Feast consumes only five fruits")
 	replay.recruit()
 	check_result(replay.captures.size() == count_before+1,"No second free summon")
+	var reveal = replay.ui.reveal
+	check_result(reveal.visible and not reveal.sounded and reveal.species.text==str(replay.dex.get_species(replay.captures.back().id).name),"Feast opens on the saved recruit")
+	reveal._process(0.62)
+	check_result(reveal.sounded and reveal.model.modulate.a>0,"Lid opens with sound and toy")
+	reveal.advance()
+	check_result(reveal.visible and reveal.details.modulate.a==1.0,"Skip lands on the result")
+	var confirm = InputEventKey.new()
+	confirm.pressed = true
+	confirm.keycode = KEY_ENTER
+	replay._input(confirm)
+	check_result(not reveal.visible,"Enter dismisses cooking reveal")
 	var touch = InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = Vector2(576,360)
@@ -855,6 +866,14 @@ func check_coast():
 	replay.ui.add_fruit(1)
 	var before_mix = replay.captures.size()
 	replay.mix_fruit()
+	check_result(replay.ui.reveal.visible and not replay.can_cook(),"Custom pot locks while revealing")
+	replay.ui.reveal._process(2.1)
+	replay.ui.reveal.advance()
+	check_result(replay.ui.pages[4].visible and not replay.ui.reveal.visible,"Return to fruit mixing")
+	replay.ui.reveal.present(replay.roll_individual(4,true),true,false)
+	replay.ui.reveal.advance()
+	check_result(replay.ui.reveal.rare and replay.ui.reveal.sounded and replay.ui.reveal.headline.text.contains("Shiny"),"Shiny presentation")
+	replay.ui.reveal.advance()
 	check_result(replay.captures.size()==before_mix+1 and replay.pantry==[3,1,3,0,3] and replay.pot.is_empty(),"Custom pot charges exactly five fruit")
 	for num in range(1,1026):
 		check_result(replay.dex.get_species(num).get("height_dm",0)>0,"Imported species height %d" % num)
