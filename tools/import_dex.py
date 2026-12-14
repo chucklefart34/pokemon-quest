@@ -33,3 +33,5 @@ def main():
     out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
 if __name__=="__main__":
     main()
+    from render_audio import render
+    render()
