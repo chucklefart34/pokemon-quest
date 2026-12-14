@@ -94,6 +94,8 @@ var plots = preload("res://camp_plots.gd").new()
 var build_help = Label.new()
 var camp: Node3D
 var camp_hint: Label3D
+var camp_life
+var camp_button: Button
 var stations: Array[Dictionary] = []
 var special_bar: ProgressBar
 var perfect_feedback = 0.0
@@ -346,7 +348,7 @@ func roll_individual(id: int, rare: bool) -> Dictionary:
 	var iv = {}
 	for key in ["hp","attack","defense","special_attack","special_defense","speed"]:
 		iv[key] = rng.randi_range(80,120)
-	return {"uid":allocate_uid(),"level":Training.minimum_level(book.cleared),"xp":0,"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv}
+	return {"uid":allocate_uid(),"level":Training.minimum_level(book.cleared),"xp":0,"id":id,"shiny":rare,"potential":rng.randi_range(80,120),"iv":iv,"seen":false}
 
 func individual_factor(p: Dictionary,key: String) -> float:
 	return float(p.get("iv",{}).get(key,p.get("potential",100)))/100.0
@@ -369,6 +371,9 @@ func show_individual():
 	var p = captures[individual_picker.get_selected_id()]
 	stat_details.text = "%s%s   •   Lv.%d%s\n%d%% potential   •   %s   •   %d stones\n" % ["★ " if p.shiny else "",dex.get_species(p.id).get("name","Visitor"),p.get("level",1),"  Locked" if p.get("locked",false) else "",p.get("potential",100),Training.progress(p),p.get("stone",0)]
 	stat_details.text += "HP %d   ATK %d   DEF %d\nSpA %d   SpD %d   SPD %d" % [rating(p,"hp"),rating(p,"attack"),rating(p,"defense"),rating(p,"special_attack"),rating(p,"special_defense"),rating(p,"speed")]
+	if camp_button:
+		camp_button.text = "Camp ✓" if p.get("camp",false) else "Camp walk"
+		ui.paint(camp_button,ui.MINT if p.get("camp",false) else ui.SLATE)
 
 func refresh_individuals():
 	var filtered = []
@@ -390,6 +395,8 @@ func refresh_individuals():
 		filtered.append(i)
 	individual_picker.replace_ids(filtered)
 	show_individual()
+	if camp_life:
+		camp_life.sync()
 
 func set_move_style(index: int):
 	if active:
@@ -397,6 +404,35 @@ func set_move_style(index: int):
 	team[slot_picker.get_selected_id()].move_style = index
 	save_game()
 	refresh()
+
+# Up to ten favourites can be picked to roam camp on top of the twenty newest.
+func toggle_camp_walker():
+	if active or individual_picker.selected < 0:
+		return
+	var p = captures[individual_picker.get_selected_id()]
+	if p.get("camp",false):
+		p.erase("camp")
+	elif camp_life.pick_count(captures) >= camp_life.PICKS:
+		notice = "Camp is full: unpick one of your %d favourites first." % camp_life.PICKS
+		refresh()
+		return
+	else:
+		p.camp = true
+	save_game()
+	show_individual()
+	camp_life.sync()
+	refresh()
+
+# Called when recruit tiles are drawn on the Recruits screen.
+func mark_seen(records: Array):
+	var changed = false
+	for p in records:
+		if not p.get("seen",true):
+			p.seen = true
+			changed = true
+	if changed and camp_life:
+		camp_life.refresh_marks()
+		save_game()
 
 func lock_recruit():
 	if active or individual_picker.selected < 0:
@@ -487,7 +523,10 @@ func create_camp():
 	add_child(camp)
 	plots.host_game = self
 	camp.add_child(plots)
-	for entry in [["Cooking pot",Vector3(-5,0,1),Color.SADDLE_BROWN],["Training stone",Vector3(5,0,1),Color.SLATE_GRAY],["Expedition gate",Vector3(0,0,-5),Color.GOLD]]:
+	camp_life = preload("res://camp_life.gd").new()
+	camp.add_child(camp_life)
+	camp_life.setup(self)
+	for entry in [["Cooking pot",Coast.POT,Color.SADDLE_BROWN],["Training stone",Coast.STONE,Color.SLATE_GRAY],["Expedition gate",Coast.GATE,Color.GOLD]]:
 		var station = Node3D.new()
 		camp.add_child(station)
 		station.position = entry[1]
@@ -543,7 +582,7 @@ func create_camp():
 	camp_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	camp_hint.font_size = 40
 	camp.add_child(camp_hint)
-	camp_hint.position = Vector3(0,2,3)
+	camp_hint.position = Vector3(0,2,Coast.PLAZA.z+2)
 
 func interact_camp():
 	if active:
@@ -580,8 +619,12 @@ func follow_formation(delta: float):
 		var offset = Vector3(-1.35 if rank == 0 else 1.35,0,1.85)
 		rank += 1
 		var target: Vector3 = leader.position + leader.basis * offset
-		target.x = clampf(target.x,-9,9)
-		target.z = clampf(target.z,-7,7)
+		if active:
+			target.x = clampf(target.x,-9,9)
+			target.z = clampf(target.z,-7,7)
+		else:
+			target.x = clampf(target.x,Coast.BOUNDS.position.x,Coast.BOUNDS.end.x)
+			target.z = clampf(target.z,Coast.BOUNDS.position.y,Coast.BOUNDS.end.y)
 		follower.position = follower.position.move_toward(target,delta*10.0)
 		follower.rotation.y = lerp_angle(follower.rotation.y,leader.rotation.y,minf(1.0,delta*15.0))
 
@@ -619,9 +662,9 @@ func trail():
 	world_env.background_color = stage.sky()
 	world_env.fog_enabled = true
 	world_env.fog_light_color = stage.fog()
-	world_env.fog_density = 0.0045
+	world_env.fog_density = 0.003
 	world_env.fog_sky_affect = 0.0
-	world_env.adjustment_enabled = true
+	world_env.adjustment_enabled = false
 	world_env.adjustment_saturation = 1.12
 	world_env.adjustment_contrast = 1.06
 
@@ -811,10 +854,11 @@ func set_edges(enabled: bool):
 	refresh()
 
 const TypeRing = preload("res://type_ring.gd")
+const Coast = preload("res://coast.gd")
 
 # Models that stand in the world get a glowing ring in their type colours.
-func field_model(id: int, pos: Vector3, is_shiny: bool):
-	var n = make_model(id,pos,is_shiny)
+func field_model(id: int, pos: Vector3, is_shiny: bool, parent: Node = null):
+	var n = make_model(id,pos,is_shiny,parent)
 	TypeRing.attach(n,dex.get_species(id).get("types",["normal"]))
 	return n
 
@@ -2839,8 +2883,10 @@ func _unhandled_input(event):
 	var ground = Plane(Vector3.UP,0).intersects_ray(camera_rig.project_ray_origin(point),camera_rig.project_ray_normal(point))
 	if ground == null:
 		return
-	var center = trail_center() if active else 0.0
-	walk_goal = Vector3(clampf(ground.x,-9,9),0,clampf(ground.z,center-7,center+7))
+	if active:
+		walk_goal = Vector3(clampf(ground.x,-9,9),0,clampf(ground.z,trail_center()-7,trail_center()+7))
+	else:
+		walk_goal = Vector3(clampf(ground.x,Coast.BOUNDS.position.x,Coast.BOUNDS.end.x),0,clampf(ground.z,Coast.BOUNDS.position.y,Coast.BOUNDS.end.y))
 	walking = true
 	if active and auto_mode:
 		toggle_auto()
@@ -2859,12 +2905,17 @@ func movement() -> Vector3:
 	return keys
 
 func clamp_position(n: Node3D):
+	if not active:
+		n.position.x = clampf(n.position.x,Coast.BOUNDS.position.x,Coast.BOUNDS.end.x)
+		n.position.z = clampf(n.position.z,Coast.BOUNDS.position.y,Coast.BOUNDS.end.y)
+		return
 	n.position.x = clampf(n.position.x,-9,9)
-	n.position.z = clampf(n.position.z,trail_center()-7 if active else -7,trail_center()+7 if active else 7)
+	n.position.z = clampf(n.position.z,trail_center()-7,trail_center()+7)
 
 func animate_toys(delta: float):
 	animation_clock += delta
-	for p in team + enemies:
+	var roaming = camp_life.list if camp_life and not active else []
+	for p in team + enemies + roaming:
 		var n: Node3D = p.node
 		var previous: Vector3 = n.get_meta("last_position",n.position)
 		var moving = Vector2(n.position.x-previous.x,n.position.z-previous.z).length() > 0.001
@@ -2875,7 +2926,7 @@ func animate_toys(delta: float):
 			visual.name = "WobbleVisual"
 			n.add_child(visual)
 			for child in n.get_children():
-				if child is Node3D and child != visual and child != p.get("chest") and not child is Label3D:
+				if child is Node3D and child != visual and child != p.get("chest") and not child is Label3D and not child.has_meta("type_ring") and not child.has_meta("camp_alert"):
 					child.reparent(visual,false)
 		var phase = animation_clock*10.0+float(p.id)
 		var target = sin(phase)*deg_to_rad(22.0) if moving else 0.0
@@ -2932,8 +2983,14 @@ func _process(delta):
 		special_bar.value = special_bar.max_value-cooldown
 	ui.tick()
 	if not active:
-		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13),minf(1,delta*5))
-		camera_rig.look_at(Vector3.ZERO)
+		var spot = team[controlled].node.position
+		if plots.editing:
+			spot = plots.PLOTS[plots.plot]
+		var look = Vector3(clampf(spot.x*0.75,-7.5,7.5),0,clampf(spot.z*0.75,-6.5,5.5))
+		camera_rig.position = camera_rig.position.lerp(Vector3(0,11,13)+look,minf(1,delta*5))
+		camera_rig.look_at(camera_rig.position-Vector3(0,11,13))
+		if camp_life:
+			camp_life.tick(delta,team[controlled].node)
 		if not plots.editing and not collection_open:
 			camp_walk(delta)
 		return

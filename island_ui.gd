@@ -685,7 +685,9 @@ func build_box():
 	plate(recruits,311,48,285,177,NAVY)
 	portrait = put(recruits,Portrait.new(),405,50,98,74)
 	g.stat_details = label(recruits,"",315,126,277,96,12,CREAM,true)
-	action(recruits,"Lock / unlock",311,232,285,43,g.lock_recruit)
+	action(recruits,"Lock",311,232,140,43,g.lock_recruit)
+	g.camp_button = action(recruits,"Camp walk",456,232,140,43,g.toggle_camp_walker)
+	g.camp_button.tooltip_text = "Pick up to 10 favourites to roam camp. Your 20 newest recruits always do."
 	action(recruits,"Train with duplicate",311,281,285,43,g.train_recruit,CORAL).tooltip_text = "Consumes one unlocked, non-shiny duplicate for 150 XP."
 	action(recruits,"Equip in selected slot",311,330,285,45,g.equip_individual,MINT)
 	var evolution = pages[1]
@@ -963,7 +965,9 @@ func redraw():
 		card.tooltip_text = "%s  •  %d HP  •  %d attack" % [species,member.hp,member.attack]
 		card_icons[i].show_toy(g,member.id,member.shiny)
 		slots[i].tooltip_text = species
-	g.status.text = g.notice if not g.notice.is_empty() else "Tap to walk  •  Open Menu to explore camp"
+	var fresh = g.camp_life.unseen() if g.camp_life else 0
+	var idle = "%d new recruit%s in camp  •  Open Recruits to meet them" % [fresh,"" if fresh == 1 else "s"] if fresh > 0 else "Tap to walk  •  Open Menu to explore camp"
+	g.status.text = g.notice if not g.notice.is_empty() else idle
 	g.status.tooltip_text = g.status.text
 	g.status.add_theme_color_override("font_color",CREAM)
 	g.status.visible = not compact or not g.notice.is_empty()

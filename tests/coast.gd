@@ -10,7 +10,23 @@ func check_result(ok: bool, detail: String):
 		failed = true
 		push_error(detail)
 
+func check_camp_walkers():
+	var life = preload("res://camp_life.gd")
+	var pool: Array = []
+	for i in range(40):
+		pool.append({"uid":i+1,"id":1+i,"shiny":false})
+	for uid in [2,5,9,13,17,19,21,30]:
+		pool[uid-1].camp = true
+	var walkers = life.roster(pool,{40:true})
+	var uids = walkers.map(func(r): return int(r.uid))
+	check_result(uids.slice(0,20) == range(39,19,-1),"Twenty newest recruits roam camp, party excluded")
+	check_result(uids.slice(20) == [19,17,13,9,5,2],"Favourites outside the newest twenty also roam")
+	for i in range(12):
+		pool[i].camp = true
+	check_result(life.roster(pool,{}).size() == 30 and life.pick_count(pool) == 17,"At most ten favourites join the twenty newest")
+
 func check_coast():
+	check_camp_walkers()
 	var training = preload("res://training.gd")
 	var reserve = {"level":4,"xp":25,"stone":2}
 	check_result(training.minimum_level(0) == 1 and training.minimum_level(225) == 71,"Training endpoints")

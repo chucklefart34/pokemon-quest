@@ -1,7 +1,7 @@
 extends Node3D
 
 const NAMES = ["Berry garden","Training yard","Windmill"]
-const PLOTS = [Vector3(-5,0,-3),Vector3(-2.5,0,-3),Vector3(2.5,0,-3),Vector3(5,0,-3),Vector3(-3,0,3),Vector3(3,0,3)]
+const PLOTS = [Vector3(-13,0,-8),Vector3(-10,0,-8),Vector3(10,0,-8),Vector3(13,0,-8),Vector3(-12.5,0,7.5),Vector3(12.5,0,7.5)]
 var records: Dictionary = {}
 var selected = 0
 var plot = 0

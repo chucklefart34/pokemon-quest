@@ -4,4 +4,10 @@
 
 The UI uses the seafoam palette (deep teal panels, mint and gold buttons with a pressable lip, stitched panel borders and full-width HUD bars). Text is set in **Cubeworks**, the game's own voxel block font: two-block strokes with bevelled corners to match the toy models, with small-capital lowercase. Rebuild it from the pixel art in `tools/build_block_font.py`. Fredoka (SIL OFL, `fonts/Fredoka-OFL.txt`) is kept only as a fallback for rare symbols.
 
-In the field every Pokémon stands on a glowing ring in its type colour (split in two for dual types) instead of floating type text. Dungeons are built by `rumble_stage.gd` as Pokémon Rumble-style dioramas: a tiled play mat with a painted arena circle, raised turf ledges, fences and biome props (round trees and flowers, cacti and mesas, snowy pines and ice crystals, basalt spires and lava).
+In the field every Pokémon stands on a glowing ring in its type colour (split in two for dual types) instead of floating type text.
+
+Backgrounds follow Pokémon Rumble's soft toy look: `toy_ground.gd` builds one smooth heightfield with hand-painted colour blending (no tiles) plus rounded props (puffy trees and bushes, capsules, cones). `rumble_stage.gd` uses it for the dungeon trails, with painted stage circles in each clearing, rolling banks and biome props. `coast.gd` uses it for the base camp island.
+
+## Camp
+
+The camp is a larger island with a central plaza and dirt paths to the Expedition gate, Cooking pot and Training stone, with build plots around the edges. Your 20 most recently obtained recruits always roam it, and you can pick up to 10 more with **Camp walk** on the Recruits page (`camp_life.gd`). Recruits you haven't seen on the Recruits screen yet wear a bobbing gold **!** and show "NEW!" on their name tag when you walk up; the mark clears once their tile has been shown.

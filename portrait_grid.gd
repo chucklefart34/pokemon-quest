@@ -69,6 +69,7 @@ func redraw():
 	prev.disabled = ids.size()<=9
 	following.disabled = prev.disabled
 	counter.text = "%d / %d" % [page+1,ceili(ids.size()/9.0)] if not ids.is_empty() else "0 / 0"
+	var shown = []
 	for i in range(9):
 		var at = page*9+i
 		var tile = tiles[i]
@@ -80,6 +81,7 @@ func redraw():
 		var caption = "#%04d" % id
 		if mode!="species":
 			var p = ui.g.captures[id]
+			shown.append(p)
 			id = p.id
 			rare = p.shiny
 			caption = ("★ " if rare else "")+"Lv.%d" % p.get("level",1)
@@ -91,3 +93,5 @@ func redraw():
 		captions[i].add_theme_color_override("font_color",ui.tone(ui.GOLD) if rare else ui.CREAM)
 		tile.tooltip_text = str(ui.g.dex.get_species(id).get("name","Visitor"))
 		images[i].show_toy(ui.g,id,rare)
+	if mode == "recruits" and not shown.is_empty():
+		ui.g.mark_seen(shown)
