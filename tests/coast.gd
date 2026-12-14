@@ -231,6 +231,8 @@ func check_coast():
 	check_result(body.mesh is ArrayMesh and marking.mesh is BoxMesh,"Only bevel solid parts")
 	fixture.free()
 	check_result(game.ui.home.visible and not game.ui.fight.visible,"Camp actions at startup")
+	game.strike()
+	check_result(game.team[game.controlled].get("stroke_left",0)>0 and game.enemies.is_empty(),"Practice attack without enemies")
 	game.toggle_collection()
 	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
@@ -524,7 +526,21 @@ func check_coast():
 	var old_hp = dummy.hp
 	var old_pos = dummy.node.position
 	second.update_attack(0.01,true)
-	check_result(second.attack_cd == 0 and second.chain_hits == 0,"No cooldown out of reach")
+	check_result(second.attack_cd==0 and second.chain_hits==0 and dummy.hp==old_hp,"An empty swing neither damages nor advances the combo")
+	var whiff = second.lead_trail
+	var starting_side = p.stroke_side
+	var anchor_before = p.node.position
+	second.animate_toys(0.12)
+	whiff.draw_frame(0.42)
+	var pivot = p.node.get_node("WobbleVisual")
+	check_result(whiff.count>0 and pivot.position.z < -0.25 and p.node.position==anchor_before,"Sweep and body lunge leave combat root fixed")
+	second.update_attack(0.01,true)
+	check_result(second.lead_trail==whiff,"Held attack does not spam trails")
+	second.animate_toys(0.20)
+	check_result(p.stroke_left==0 and is_zero_approx(pivot.position.z),"Miss returns to rest")
+	second.update_attack(0.01,true)
+	check_result(p.stroke_side==-starting_side and second.chain_hits==0,"Held practice swings alternate")
+
 	dummy.node.position = p.node.position+Vector3.FORWARD
 	dummy.hp = 100000.0
 	second.update_attack(0.01,true)
@@ -540,7 +556,7 @@ func check_coast():
 	dummy.windup = 0.35
 	second.attack_cd = 0
 	second.update_attack(0.35,true)
-	check_result(dummy.windup == 0 and dummy.zone == null and dummy.attack_wait > 1.0,"Finisher cancels windup")
+	check_result(p.stroke_heavy and dummy.windup == 0 and dummy.zone == null and dummy.attack_wait > 1.0,"Finisher cancels windup")
 	check_result(second.chain_hits == 0 and absf(dummy.hp-(100000.0-3.5*first_hit)) < 0.001,"Third hit reach and bonus damage")
 	second.attack_cd = 0
 	dummy.node.position = p.node.position+Vector3.FORWARD
