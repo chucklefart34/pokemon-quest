@@ -17,7 +17,7 @@ var avoid: Array = []
 static func roster(captures: Array, party: Dictionary) -> Array:
 	var pool = []
 	for record in captures:
-		if not party.has(int(record.get("uid",0))):
+		if not record.get("retired",false) and not party.has(int(record.get("uid",0))):
 			pool.append(record)
 	pool.sort_custom(func(a,b): return int(a.uid) > int(b.uid))
 	var chosen = pool.slice(0,RECENT)
