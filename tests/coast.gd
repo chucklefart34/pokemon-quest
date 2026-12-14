@@ -57,6 +57,8 @@ func check_coast():
 		check_result(progress.unlocked_generation() == expected_gen and progress.selected == stage_id,"Sequential generation access")
 		check_result(not progress.legendary_boss(stage_id,0.0),"No campaign legendary bosses")
 		progress.finish(stage_id)
+		check_result(progress.seals()==floori(stage_id/25.0),"Regional seals follow campaign wins")
+		check_result((progress.milestone(stage_id)!="")==((stage_id%25) in [0,12]),"Letter at midpoint and victory")
 	check_result(progress.selected == 226 and progress.fruits == 0,"Raid unlock after all nine generations")
 	check_result(progress.legendary_boss(226,0.09999) and not progress.legendary_boss(226,0.10),"Raid roll cutoff")
 	progress.finish(226)
@@ -242,6 +244,13 @@ func check_coast():
 	check_result(game.ui.overlay.visible and game.ui.pages[0].visible,"Recruits open first")
 	check_result(game.ui.portrait.visible and not game.gallery.visible,"Embedded recruit viewer")
 	game.ui.switch_page(9)
+	check_result(game.shiny_denominator(false)==1000 and game.shiny_denominator(true)==500,"Base shiny rates")
+	var chime = game.soundtrack.players.shiny.stream
+	check_result(chime is AudioStreamMP3 and chime.data.size()==141825 and not chime.loop,"Supplied shiny cue")
+	game.ui.toggle_journal()
+	check_result(game.ui.reading and game.ui.menu_note.text.contains("seal"),"Read League challenge")
+	game.ui.back()
+	check_result(not game.ui.reading and game.ui.choice==9,"Back to route map")
 	check_result(game.ui.map_tiles.size()==25 and not game.ui.map_tiles[0].disabled and game.ui.map_tiles[1].disabled and not game.ui.party_panel.visible,"Map renders 25 dungeons and region navigation")
 	var routes_seen = []
 	var atlas = game.ui.pages[9].get_child(0)
@@ -832,6 +841,11 @@ func check_coast():
 	var form_ids = {}
 	for entry in fresh.captures:
 		form_ids[int(entry.id)*2+int(entry.shiny)] = true
+	check_result(fresh.has_shiny_charm() and fresh.book.seals()==9,"Full save earns charm and championship")
+	check_result(fresh.shiny_denominator(false)==500 and fresh.shiny_denominator(true)==250,"Shiny Charm doubles both rates")
+	fresh.roster.erase(1025)
+	check_result(not fresh.has_shiny_charm() and not fresh.register_species(1026),"No early completion")
+	check_result(fresh.register_species(1025) and not fresh.register_species(1025),"Final registration awards charm once")
 	check_result(form_ids.size()==2050 and fresh.roster.size()==1025 and fresh.stone_slots(fresh.team[0])==9,"Both forms and sockets available")
 	fresh.save_game()
 	fresh.unlock_developer_save()
