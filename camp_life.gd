@@ -41,8 +41,6 @@ func setup(host):
 	game = host
 	for spot in [Coast.POT,Coast.STONE,Coast.GATE]:
 		avoid.append([Vector2(spot.x,spot.z),2.8])
-	for spot in game.plots.PLOTS:
-		avoid.append([Vector2(spot.x,spot.z),1.9])
 	for spot in [Vector3(-5.2,0,4.6),Vector3(5.2,0,4.6),Vector3(2.9,0,-1.2)]:
 		avoid.append([Vector2(spot.x,spot.z),1.6])
 
