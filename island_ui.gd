@@ -455,7 +455,7 @@ var help_text = [
 	"Choose a teammate on the left, then tap a recruit.",
 	"Search by name or number to set a stew target.",
 	"Choose a dish and the regions it can attract.",
-	"Tap a teammate to see their available slots.",
+	"Select a stone in your bag. Tap an equipped stone to swap or remove it.",
 	"Tap five fruits, then cook. Tap a fruit in the pot to remove it.",
 	"Choose your sound, display and save options.",
 	"Select a teammate to change their move style.",
@@ -463,7 +463,7 @@ var help_text = [
 	"Choose an evolution to see its level requirement.",
 	"Choose an unlocked dungeon, then start your expedition."
 ]
-const TITLES = ["Recruits","Species","Kitchen","Training stones","Mix fruit","Settings","My team","Camp menu","Evolution","Dungeons"]
+const TITLES = ["Recruits","Species","Kitchen","Power Stones","Mix fruit","Settings","My team","Camp menu","Evolution","Dungeons"]
 
 var region_view = 1
 
@@ -657,7 +657,7 @@ func build_box():
 	g.move_picker.item_selected.connect(g.set_move_style)
 	action(team_page,"Recruits",0,110,288,57,switch_page.bind(0))
 	action(team_page,"Evolution",306,110,290,57,switch_page.bind(8))
-	action(team_page,"Training stones",0,186,288,57,switch_page.bind(3))
+	action(team_page,"Power Stones",0,186,288,57,switch_page.bind(3))
 	action(team_page,"Heal team  •  3 food",306,186,290,57,g.cook,GOLD)
 	if g.sandbox_mode:
 		action(team_page,"Toggle shiny lead",0,267,596,54,g.toggle_shiny)
@@ -732,15 +732,7 @@ func build_box():
 		gen_keys.append(action(kitchen,str(i+1),12+i*57,130,50,44,toggle_gen.bind(i+1)))
 	action(kitchen,"All",527,130,55,44,toggle_gen.bind(0),GOLD)
 	label(kitchen,"5 food for a random recruit of the selected type.\nLegendary Feast costs 5 fruits after clearing Gen 9.",12,178,572,58,16)
-	var stones_page = pages[3]
-	progress_text = label(stones_page,"",0,0,596,34,16,GOLD)
-	for i in range(9):
-		sockets.append(action(stones_page,"",i%3*200,42+int(i/3)*58,194,51,pick_socket.bind(i)))
-	stone_bag = options(stones_page,0,228,596,[])
-	stone_bag.item_selected.connect(func(i): g.selected_gem = i)
-	action(stones_page,"Equip in free slot",0,284,290,52,g.equip_stone,MINT)
-	action(stones_page,"Remove selected",300,284,296,52,g.remove_stone,CORAL)
-	label(stones_page,"Every 10 defeated foes unlock a slot for each surviving teammate.",0,340,596,34,15,MUTED)
+	build_stones(pages[3])
 	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
 	menu_note = label(body,"",26,525,942,54,17,GOLD,true)
 	menu_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -781,7 +773,15 @@ func show_mix():
 	mix_result.text = (g.recipe_picker.get_item_text(dish) if dish else "%d / 5 fruit" % g.pot.size())+"  •  "+region
 
 var gen_keys = []
-var stone_bag: OptionButton
+var bag_keys = []
+var bag_page: Label
+var bag_prev: Button
+var bag_next: Button
+var stone_apply: Button
+var stone_remove: Button
+var stone_delta: Label
+var slot_meter: ProgressBar
+const GemArt = preload("res://stone_tile.gd")
 var sockets = []
 var progress_text: Label
 
@@ -795,9 +795,100 @@ func toggle_gen(id):
 	g.save_game()
 	update_target()
 
-func pick_socket(index):
-	g.socket = index
+func build_stones(page):
+	for side in range(2):
+		var x = side*304
+		plate(page,x,0,292,248,NAVY)
+		if side==0:
+			progress_text = label(page,"",7,4,278,35,16,GOLD,true)
+		else:
+			bag_prev = action(page,"‹",x+5,2,47,41,turn_bag.bind(-1))
+			bag_page = label(page,"",x+53,4,186,35,16,MINT,true)
+			bag_next = action(page,"›",x+240,2,47,41,turn_bag.bind(1))
+		for i in range(9):
+			var click = pick_socket.bind(i) if side==0 else pick_gem.bind(i)
+			var key = action(page,"",x+8+i%3*94,46+int(i/3)*66,88,61,click)
+			var art = put(key,GemArt.new(),0,0,88,61)
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if side==0:
+				sockets.append(key)
+			else:
+				bag_keys.append(key)
+	slot_meter = put(page,ProgressBar.new(),6,256,280,9)
+	label(page,"Blue HP    Red ATK    Purple both",304,247,292,25,12,MUTED,true)
+	slot_meter.show_percentage = false
+	slot_meter.max_value = 10
+	slot_meter.add_theme_stylebox_override("background",box(NAVY,4))
+	slot_meter.add_theme_stylebox_override("fill",box(GOLD,4))
+	stone_delta = label(page,"",0,267,596,44,16,CREAM,true)
+	stone_remove = action(page,"Remove",0,316,292,54,g.remove_stone,CORAL)
+	stone_apply = action(page,"Equip",304,316,292,54,g.equip_stone,MINT)
+
+func turn_bag(direction):
+	g.selected_gem = clampi((int(g.selected_gem/9)+direction)*9,0,maxi(0,g.bag.size()-1))
+	g.notice = ""
 	sync_slot()
+
+func pick_gem(index):
+	var target = int(g.selected_gem/9)*9+index
+	if target < g.bag.size():
+		g.selected_gem = target
+		g.notice = ""
+		sync_slot()
+
+func pick_socket(index):
+	var member = g.team[g.slot_picker.selected]
+	if index>=g.stone_slots(member):
+		return
+	g.socket = index if index<member.stone and index!=g.socket else -1
+	g.notice = ""
+	sync_slot()
+
+func stone_tile(key,gem,mode,selected,goal=0):
+	key.disabled = mode in ["locked","empty"]
+	paint(key,GOLD if selected else (SLATE if mode=="gem" else INK))
+	key.get_child(0).display(gem,mode,selected,goal,ui_font)
+	if mode=="gem":
+		key.tooltip_text = "+%d HP   +%d ATK" % gem
+	elif mode=="locked":
+		key.tooltip_text = "Unlock at %d victories" % goal
+	else:
+		key.tooltip_text = "Use next free slot" if mode=="open" else ""
+
+func refresh_board(member):
+	g.normalize_gems(member)
+	var capacity = g.stone_slots(member)
+	var count = g.bag.size()
+	g.selected_gem = clampi(g.selected_gem,0,maxi(0,count-1))
+	if g.socket>=member.stone:
+		g.socket = -1
+	var filled = g.socket>=0
+	var free = member.stone<capacity
+	var page = int(g.selected_gem/9)
+	var pages_total = maxi(1,ceili(count/9.0))
+	bag_page.text = "Bag   %d / %d" % [page+1,pages_total]
+	bag_prev.disabled = page==0
+	bag_next.disabled = page+1>=pages_total
+	progress_text.text = "Power Charm    %d / %d" % [member.stone,capacity]
+	slot_meter.value = 10 if capacity==9 else member.wins%10
+	detail.text = "%s   Lv.%d\nHP %d      ATK %d\n%d wins   •   %s" % [g.dex.get_species(member.id).name,member.level,member.max_hp,member.attack,member.wins,"All slots open" if capacity==9 else "%d to unlock" % (capacity*10-member.wins)]
+	for i in range(9):
+		var mode = "gem" if i<member.stone else ("open" if i<capacity else "locked")
+		var selected = i==g.socket or (not filled and free and i==member.stone)
+		stone_tile(sockets[i],member.gems[i] if i<member.stone else [],mode,selected,i*10)
+		var j = page*9+i
+		stone_tile(bag_keys[i],g.bag[j] if j<count else [],"gem" if j<count else "empty",j==g.selected_gem and j<count)
+	stone_remove.disabled = not filled
+	stone_apply.disabled = count==0 or (not filled and not free)
+	stone_apply.text = "Swap stones" if filled else "Equip stone"
+	var current = member.gems[g.socket] if filled else [0,0]
+	if count==0:
+		stone_delta.text = "Remove    −%d HP    −%d ATK" % current if filled else "Empty bag   •   Find Power Stones in dungeons"
+	elif not filled and not free:
+		stone_delta.text = "Charm full   •   Choose an equipped stone to swap"
+	else:
+		var gem = g.bag[g.selected_gem]
+		stone_delta.text = "HP  %d  →  %d       ATK  %d  →  %d" % [member.max_hp,member.max_hp+gem[0]-current[0],member.attack,member.attack+gem[1]-current[1]]
 
 func filter_owned(enabled):
 	g.owned_only = enabled
@@ -809,6 +900,7 @@ func switch_page(index):
 	g.search_box.release_focus()
 	code_box.release_focus()
 	choice = index
+	g.socket = -1
 	g.notice = ""
 	heading.text = TITLES[index]
 	back_key.visible = index!=directory
@@ -858,6 +950,7 @@ func update_target():
 
 func choose_slot(i):
 	g.slot_picker.select(i)
+	g.notice = ""
 	g.socket = -1
 	sync_slot()
 
@@ -898,21 +991,7 @@ func sync_slot():
 
 	if choice != 3:
 		return
-	g.normalize_gems(member)
-	var capacity = g.stone_slots(member)
-	progress_text.text = "%d / %d slots filled   •   %d foes defeated   •   %s" % [member.stone,capacity,member.wins,"Max slots" if capacity >= 9 else "%d to next slot" % (capacity*10-member.wins)]
-	for i in range(9):
-		var key = sockets[i]
-		key.disabled = i >= member.stone
-		key.text = ("+%d HP  +%d ATK" % member.gems[i]) if i < member.stone else ("Free slot" if i < capacity else "Locked  /  %d wins" % (i*10))
-		paint(key,GOLD if i == g.socket else SLATE)
-	stone_bag.clear()
-	for gem in g.bag:
-		stone_bag.add_item("Power stone    +%d HP    +%d ATK" % gem)
-	if g.bag.is_empty():
-		stone_bag.add_item("No spare stones  •  Clear a dungeon to earn one")
-	else:
-		stone_bag.select(clampi(g.selected_gem,0,g.bag.size()-1))
+	refresh_board(member)
 
 func redraw():
 	var building = g.plots.editing
@@ -959,6 +1038,8 @@ func redraw():
 		bars[i].max_value = member.max_hp
 		bars[i].value = member.hp
 		var lead = i == g.controlled and g.active
+		if g.active and not lead:
+			card_info[i].text = "Support  30%" if member.hp>0 else "Fainted"
 		card.add_theme_stylebox_override("normal",card(Color("#155f6c") if lead else INK,16,MINT if lead else EDGE,6))
 		card.add_theme_stylebox_override("hover",card(Color("#13505c"),16,MINT if lead else SKY,6))
 		card.modulate = Color.WHITE if member.hp > 0 or not g.active else Color("#98a5ac")
