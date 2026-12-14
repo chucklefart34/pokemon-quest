@@ -1,7 +1,7 @@
 extends RefCounted
 
 # The default key also identifies the command passed to the original handlers.
-# Physical keys are unique inside a context. Build and gallery controls can
+# Physical keys are unique inside a context. Menu and gallery controls can
 # reuse gameplay keys because they take over input while open.
 const PAGES = [
 	["Movement & combat","play",[
@@ -11,15 +11,10 @@ const PAGES = [
 		[KEY_1,"Leader 1"],[KEY_KP_1,"Leader 1 alt"],[KEY_2,"Leader 2"],[KEY_KP_2,"Leader 2 alt"],
 		[KEY_3,"Leader 3"],[KEY_KP_3,"Leader 3 alt"],[KEY_TAB,"Cycle lead"],[KEY_F,"Auto battle"]]],
 	["Base camp","play",[
-		[KEY_E,"Interact"],[KEY_C,"Recruits"],[KEY_V,"Gallery"],[KEY_B,"Build mode"],
+		[KEY_E,"Interact"],[KEY_C,"Recruits"],[KEY_V,"Gallery"],
 		[KEY_BRACKETLEFT,"Prev. stage"],[KEY_BRACKETRIGHT,"Next stage"],[KEY_ENTER,"Expedition"]]],
 	["Menus & results","menu",[
 		[KEY_ESCAPE,"Back"],[KEY_C,"Close menu"],[KEY_LEFT,"Prev. page"],[KEY_RIGHT,"Next page"]]],
-	["Building","build",[
-		[KEY_1,"Garden"],[KEY_2,"Yard"],[KEY_3,"Windmill"],[KEY_R,"Rotate"],
-		[KEY_LEFT,"Prev. plot"],[KEY_RIGHT,"Next plot"],[KEY_U,"Upgrade"],[KEY_ENTER,"Place"]]],
-	["Building shortcuts","build",[
-		[KEY_KP_ENTER,"Place alt"],[KEY_B,"Exit build"],[KEY_ESCAPE,"Cancel"]]],
 	["Model gallery","gallery",[
 		[KEY_LEFT,"Previous"],[KEY_RIGHT,"Next"],[KEY_A,"Turn left"],[KEY_D,"Turn right"],
 		[KEY_SPACE,"Spin"],[KEY_G,"Grid"],[KEY_S,"Shiny"],[KEY_H,"Edges"]]],
