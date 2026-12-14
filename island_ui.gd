@@ -35,7 +35,6 @@ var top = Control.new()
 var dock = Control.new()
 var home = Control.new()
 var fight = Control.new()
-var construction = Control.new()
 var overlay = ColorRect.new()
 var pages = []
 
@@ -50,7 +49,6 @@ var summary: Label
 var detail: Label
 var roster_note: Label
 var room_info: Label
-var build_buttons = []
 var previous: Button
 var following: Button
 var dodge_button: Button
@@ -58,7 +56,6 @@ var switch_type: Button
 var last_type = ""
 var next_refresh = 0.0
 var choice = 0
-var guide: Label
 var portrait: TextureRect
 var stew_target: Label
 
@@ -314,7 +311,6 @@ func mount(game):
 	leader_arrow.hide()
 	build_header()
 	build_dock()
-	build_editor()
 	build_box()
 	refresh_shortcuts()
 	add_child(g.gallery)
@@ -415,8 +411,7 @@ func build_dock():
 	previous = action(home,"‹",0,0,42,38,change_stage.bind(-1))
 	following = action(home,"›",48,0,42,38,change_stage.bind(1))
 	action(home,"My team",98,0,177,38,g.open_station.bind(6),MINT)
-	action(home,"Build",0,42,131,38,g.build_key.bind(KEY_B))
-	action(home,"Gallery",139,42,136,38,g.open_gallery)
+	action(home,"Gallery",0,42,275,38,g.open_gallery)
 	var go = action(home,"Expedition ›",284,0,238,50,g.open_expeditions,GOLD)
 	go.add_theme_font_override("font",title_font)
 	go.add_theme_font_size_override("font_size",22)
@@ -439,22 +434,6 @@ func change_stage(step):
 	g.book.select(step)
 	g.notice = ""
 	g.refresh()
-
-func build_editor():
-	put(self,construction,0,0,1152,720)
-	bar(construction,HUD_BOTTOM,720-HUD_BOTTOM,false)
-	guide = label(construction,"",18,553,1116,32,15,GOLD,true)
-	shout(guide,DEEP,8,GOLD)
-	plate(construction,18,595,1116,115)
-	put(construction,g.build_help,30,600,1092,44)
-	g.build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	g.build_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	g.build_help.hide()
-	var keys = [KEY_1,KEY_2,KEY_3,KEY_LEFT,KEY_RIGHT,KEY_R,KEY_U,KEY_ENTER,KEY_ESCAPE]
-	var titles = ["Garden","Yard","Windmill","‹ Plot","Plot ›","Rotate","Upgrade","Place","Close"]
-	for i in range(keys.size()):
-		build_buttons.append(action(construction,titles[i],32+i*122,650,112,46,g.build_key.bind(keys[i]),GOLD if i == 7 else SLATE))
-	construction.hide()
 
 var heading: Label
 var party_panel
@@ -1091,7 +1070,6 @@ func sync_slot():
 	refresh_board(member)
 
 func redraw():
-	var building = g.plots.editing
 	top.visible = not g.collection_open
 	for item in top.get_children():
 		if item.has_meta("resource"):
@@ -1099,19 +1077,16 @@ func redraw():
 	overlay.visible = g.collection_open
 	show_preview()
 	g.collection_panel.visible = g.collection_open
-	dock.visible = not building and not g.collection_open
-	construction.visible = building
-	if building:
-		guide.text = g.notice
+	dock.visible = not g.collection_open
 	camp_tools.visible = not g.active and not g.collection_open
 	home.visible = not g.active
 	fight.visible = g.active
 	previous.disabled = g.book.selected <= 1
 	following.disabled = g.book.selected >= g.book.limit()
 	summary.text = g.book.summary()
-	context.text = "CAMP  /  BUILD" if building else ("TEST CAMP" if g.sandbox_mode else "BASE CAMP")
+	context.text = ("TEST CAMP" if g.sandbox_mode else "BASE CAMP")
 	g.stage_label.visible = not g.active
-	g.stage_label.text = g.book.stage_name(g.book.selected) if not building else "Choose a plot"
+	g.stage_label.text = g.book.stage_name(g.book.selected)
 	room_info.visible = g.active
 	if g.active:
 		context.text = g.book.stage_name(g.wave).to_upper()
@@ -1119,8 +1094,6 @@ func redraw():
 	for i in range(3):
 		step_marks[i].visible = g.active
 		step_marks[i].color = MINT if i < g.room-1 else (GOLD if i == g.room-1 else EDGE)
-		if building:
-			paint(build_buttons[i],MINT if i == g.plots.selected else SLATE)
 	var counts = [str(g.food),str(g.stones),str(g.book.fruits),"%d / 1025" % g.roster.size()]
 	for i in range(4):
 		resources[i].text = counts[i]
@@ -1163,7 +1136,7 @@ func redraw():
 		menu_note.tooltip_text = menu_note.text
 
 func tick():
-	leader_arrow.visible = not g.collection_open and not g.plots.editing and not g.team.is_empty()
+	leader_arrow.visible = not g.collection_open and not g.team.is_empty()
 	if leader_arrow.visible:
 		var lead = g.team[g.controlled].node
 		var top_point = lead.global_position+Vector3.UP*(lead.get_meta("field_top",1.5)*g.LEAD_SCALE+0.14)
