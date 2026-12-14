@@ -11,3 +11,11 @@ Backgrounds follow Pokémon Rumble's soft toy look: `toy_ground.gd` builds one s
 ## Camp
 
 The camp is a larger island with a central plaza and dirt paths to the Expedition gate, Cooking pot and Training stone, with build plots around the edges. Your 20 most recently obtained recruits always roam it, and you can pick up to 10 more with **Camp walk** on the Recruits page (`camp_life.gd`). Recruits you haven't seen on the Recruits screen yet wear a bobbing gold **!** and show "NEW!" on their name tag when you walk up; the mark clears once their tile has been shown.
+
+## Power Stones
+
+Pick a teammate at the Training stone. The Power Charm holds up to nine stones. The first slot is open and every ten enemies defeated while that teammate survives unlocks another. Browse the bag nine at a time. Blue hearts boost HP, red arrows boost ATK, and purple stars boost both. Check the stat preview, then equip in the next opening or select an equipped tile to swap or remove it.
+
+## Dungeon support
+
+The two teammates follow the lead and close in on nearby enemies, even with Auto off. Each support hit deals 30% of its normal damage with type matchups and stone bonuses included. Switch leaders to put the new lead at full strength immediately. HP and permanent stats stay unchanged.
