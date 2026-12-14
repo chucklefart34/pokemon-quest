@@ -73,6 +73,7 @@ var walking = false
 
 var cooldown = 0.0
 var gallery = preload("res://model_gallery.gd").new()
+var sculpt_catalog = preload("res://sculpt_catalog.gd").new()
 var model_catalog = {}
 var rounded_edges = true
 var toy_finish = preload("res://toy_finish.gd").new()
@@ -884,6 +885,9 @@ func make_johto(parent,id,shiny):
 func make_kanto(parent,id,shiny):
 	KantoToys.new().build(self,parent,id,shiny)
 
+func make_revised(parent,id,shiny):
+	sculpt_catalog.build(self,parent,id,shiny)
+
 func register_models():
 	for group in [
 		[quest_signature,[1,25,845]],
@@ -904,6 +908,9 @@ func register_models():
 		for key in group[1]:
 			assert(not model_catalog.has(key))
 			model_catalog[key] = group[0]
+	for key in sculpt_catalog.catalog:
+		assert(model_catalog.has(key))
+		model_catalog[key] = make_revised
 
 func set_edges(enabled: bool):
 	if active or enabled == rounded_edges:
