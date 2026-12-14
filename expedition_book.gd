@@ -113,3 +113,65 @@ func spawn_point(i: int, count: int, boss_room: bool) -> Vector3:
 	if boss_room and formation == 2 and absf(pos.x) < 2.6:
 		pos.z = -3.0
 	return pos
+
+
+# The League log is reconstructed from the campaign frontier, so old saves
+# can reread any unlocked entry without marking replays as new victories.
+const REGIONS = preload("res://region_atlas.gd").REGIONS
+const LETTERS = [
+	["The empty chair",
+	"The League sends you a brass key and a challenge. Win all nine regions and take the vacant World Champion seat.",
+	"Your rival Ren has the same key. Both are stamped with the initials of the champion who vanished last winter.",
+	"The Kanto chief presses a seal into your map. A tiny radio inside the key crackles. Someone is calling from Johto."],
+	["A voice in the bells",
+	"Between the bells in Ecruteak you hear a child asking for a battle. The voice gives the old champion's call sign.",
+	"Ren finds a box of letters from trainers too far from a Gym to compete. Every envelope is still sealed.",
+	"With Johto won, the radio clears. The child is on a boat to Hoenn. The champion bought her ticket."],
+	["The floating arena",
+	"A fishing boat has a battle court painted across its deck. Every island it visits adds a name to the rail.",
+	"The captain hands you a notice. The League has struck every one of those battles from its records.",
+	"You win Hoenn aboard the boat. Ren signs the result as witness and sends it to the archive in Sinnoh."],
+	["The ninth rule",
+	"The archivist pulls out the original League charter. A page has been sewn into the spine.",
+	"Rule nine gives the World Champion one vote worth all nine regions. It can change who gets to challenge the title.",
+	"Sinnoh stamps your fourth seal. Ren takes the night train to Unova to find out who hid the rule."],
+	["A rival on the air",
+	"Ren is on every screen in Castelia. The League offers a direct title match if Ren will disown the boat battles.",
+	"Midway through the broadcast Ren reads the names on the rail instead. The cameras cut out.",
+	"Unova accepts your fifth seal. A package from Ren holds a cracked key and a ticket to a workshop in Kalos."],
+	["Two halves",
+	"The locksmith fits both keys together. Inside is a recording of the missing champion losing a match to a child.",
+	"The League erased her win because the deck of a fishing boat was not a sanctioned court.",
+	"Your Kalos seal powers the last few seconds. The champion asks you to bring the recording to Alola."],
+	["The rematch",
+	"At sunrise the missing champion is painting lines on a pier. The child from the radio is already warming up.",
+	"This time the whole island watches her win. The champion kneels to pin a paper crown to her cap.",
+	"Alola awards your seventh seal. The old champion stays to teach. You carry the paper crown to Galar."],
+	["The open stands",
+	"Ren has filled the stadium with challengers from the islands. Each holds a copy of the ninth rule.",
+	"The League agrees to a vote if you can claim the title. Ren volunteers to captain the last defense in Paldea.",
+	"Galar falls. A familiar voice comes over the radio. Bring your best team. I want that crown too."],
+	["The last defense",
+	"Ren waits at the end of Paldea's route. Twenty-five victories stand between your team and the champion's vote.",
+	"The stadium goes silent as Ren plays the recording. Then one child starts tapping the rhythm of a boat engine.",
+	"You defeat Ren's last defense and become Pokémon World Champion. Your first vote opens the League to every shore. The first challenge arrives on a paper boat."]
+]
+
+func seals() -> int:
+	return floori(cleared/float(PER_GENERATION))
+
+func chapter_progress(region: int) -> int:
+	return clampi(cleared-(region-1)*PER_GENERATION,0,PER_GENERATION)
+
+func milestone(stage: int) -> String:
+	if stage<1 or stage>FINAL_STAGE:
+		return ""
+	var region = generation(stage)
+	var stop = 1+(stage-1)%PER_GENERATION
+	if stop==12:
+		return "New letter   •   "+LETTERS[region-1][0]+"   •   Read at the gate"
+	if stage==FINAL_STAGE:
+		return "World Champion   •   All 9 seals won   •   Legendary Raids unlocked!"
+	if stop==PER_GENERATION:
+		return "%s seal won   •   %s unlocked   •   New letter at the gate" % [REGIONS[region-1],REGIONS[region]]
+	return ""
