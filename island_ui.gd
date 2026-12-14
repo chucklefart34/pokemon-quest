@@ -330,91 +330,107 @@ func style_gallery():
 		item.custom_minimum_size.y = 46
 		paint(item,MINT if item.text == "Close" else (NAVY if gallery.region_buttons.values().has(item) else SLATE))
 
+const HUD_TOP = 78
+const HUD_BOTTOM = 584
+const FruitSprite = preload("res://fruit_sprite.gd")
+
+func fruit_sprite(parent,index,x,y,side):
+	var icon = put(parent,FruitSprite.new(),x,y,side,side)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_flavor(index)
+	return icon
+
 func build_header():
 	put(self,top,0,0,1152,720)
-	top_bar = bar(top,0,104,true)
-	plate(top,18,16,474,76)
-	sew(top,25,22,460,60,13)
-	context = label(top,"",36,23,420,21,13,MINT)
-	put(top,g.stage_label,36,44,450,36)
-	g.stage_label.add_theme_font_size_override("font_size",23)
+	top_bar = bar(top,0,HUD_TOP,true)
+	plate(top,18,6,474,60)
+	sew(top,25,11,460,45,13)
+	context = label(top,"",36,10,420,18,12,MINT)
+	put(top,g.stage_label,36,26,450,30)
+	g.stage_label.add_theme_font_size_override("font_size",20)
 	g.stage_label.add_theme_font_override("font",title_font)
 	g.stage_label.add_theme_color_override("font_color",CREAM)
 	g.stage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	room_info = label(top,"",36,44,322,35,19)
+	room_info = label(top,"",36,26,322,29,17)
 	for i in range(3):
-		var mark = put(top,ColorRect.new(),368+35*i,57,29,8)
+		var mark = put(top,ColorRect.new(),368+35*i,37,29,6)
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		step_marks.append(mark)
 	var colors = [CORAL,SKY,GOLD,MINT]
 	for i in range(4):
 		var x = 536+150*i
-		plate(top,x,16,144,63).set_meta("resource",true)
-		var icon = preload("res://resource_icon.gd").new()
-		icon.kind = i
+		plate(top,x,6,144,58).set_meta("resource",true)
+		var icon = FruitSprite.new() if i==2 else preload("res://resource_icon.gd").new()
+		if i==2:
+			icon.set_flavor(5)
+		else:
+			icon.kind = i
 		icon.set_meta("resource",true)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		put(top,icon,x+9,34,28,28)
-		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,20,102,21,11,colors[i]).set_meta("resource",true)
-		resources.append(label(top,"",x+42,39,100,33,18))
+		put(top,icon,x+9,18,28,28)
+		label(top,["FOOD","POWER STONES","RAID FRUIT","COLLECTED"][i],x+42,10,102,18,11,colors[i]).set_meta("resource",true)
+		resources.append(label(top,"",x+42,27,100,28,17))
 		resources.back().set_meta("resource",true)
-	put(top,g.dash_hint,27,96,350,30)
+	put(top,g.dash_hint,27,78,350,27)
 	g.dash_hint.add_theme_color_override("font_outline_color",INK)
 	g.dash_hint.add_theme_constant_override("outline_size",5)
 	g.dash_hint.hide()
-	put(top,g.boss_meter,388,102,376,30)
+	put(top,g.boss_meter,388,80,376,24)
 	g.boss_meter.show_percentage = false
 	g.boss_meter.add_theme_stylebox_override("background",box(DEEP,15,MINT))
 	g.boss_meter.add_theme_stylebox_override("fill",box(Color("#ff6f5e"),15,MINT))
-	put(g.boss_meter,g.boss_caption,0,0,376,30)
+	put(g.boss_meter,g.boss_caption,0,0,376,24)
 	g.boss_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.boss_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	shout(g.boss_caption,DEEP,6)
+	shout(g.boss_caption,DEEP,3)
 	g.boss_meter.hide()
-	put(top,g.reward_feed,782,93,346,20)
+	put(top,g.reward_feed,782,78,346,20)
 	g.reward_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func build_dock():
 	put(self,dock,0,0,1152,720)
-	bar(dock,548,172,false)
-	var banner = plate(dock,18,560,1116,40)
+	bar(dock,HUD_BOTTOM,720-HUD_BOTTOM,false)
+	var banner = plate(dock,18,594,1116,31)
 	banner.name = "Banner"
-	g.status = label(dock,"",32,562,1088,37,16,CREAM,true)
+	g.status = label(dock,"",32,594,1088,26,14,CREAM,true)
 	for i in range(3):
-		var card = action(dock,"",18+i*197,609,189,95,g.select_fighter.bind(i),NAVY)
+		var card = action(dock,"",18+i*197,630,189,80,g.select_fighter.bind(i),NAVY)
 		g.team_cards.append(card)
-		card_icons.append(put(card,Portrait.new(),4,4,54,54))
-		card_names.append(label(card,"",59,6,126,25,15))
-		card_info.append(label(card,"",57,34,128,23,12,MUTED))
-		bars.append(meter(card,12,68,165,10,MINT))
-	put(dock,camp_tools,18,110,148,172)
+		var keycap = label(card,str(i+1),3,1,19,21,13,GOLD,true)
+		keycap.z_index = 1
+		shout(keycap,DEEP,2,GOLD)
+		card_icons.append(put(card,Portrait.new(),4,2,52,52))
+		card_names.append(label(card,"",57,5,128,22,14))
+		card_info.append(label(card,"",57,28,128,22,12,MUTED))
+		bars.append(meter(card,12,56,165,8,MINT))
+	put(dock,camp_tools,18,85,148,172)
 	action(camp_tools,"Menu",0,0,146,52,g.open_station.bind(7),MINT)
 	action(camp_tools,"Dungeons",0,62,146,48,g.open_station.bind(9))
 	action(camp_tools,"Settings",0,120,146,48,g.open_station.bind(5))
-	put(dock,home,612,609,522,95)
-	previous = action(home,"‹",0,0,42,42,change_stage.bind(-1))
-	following = action(home,"›",48,0,42,42,change_stage.bind(1))
-	action(home,"My team",98,0,177,42,g.open_station.bind(6),MINT)
-	action(home,"Build",0,51,131,44,g.build_key.bind(KEY_B))
-	action(home,"Gallery",139,51,136,44,g.open_gallery)
-	var go = action(home,"Expedition ›",284,0,238,57,g.start_wave,GOLD)
+	put(dock,home,612,630,522,80)
+	previous = action(home,"‹",0,0,42,38,change_stage.bind(-1))
+	following = action(home,"›",48,0,42,38,change_stage.bind(1))
+	action(home,"My team",98,0,177,38,g.open_station.bind(6),MINT)
+	action(home,"Build",0,42,131,38,g.build_key.bind(KEY_B))
+	action(home,"Gallery",139,42,136,38,g.open_gallery)
+	var go = action(home,"Expedition ›",284,0,238,50,g.start_wave,GOLD)
 	go.add_theme_font_override("font",title_font)
 	go.add_theme_font_size_override("font_size",22)
-	summary = label(home,"",284,60,238,32,14,CREAM,true)
+	summary = label(home,"",284,51,238,27,13,CREAM,true)
 	summary.add_theme_color_override("font_outline_color",INK)
 	summary.add_theme_constant_override("outline_size",7)
-	put(dock,fight,612,609,522,95)
-	switch_type = action(fight,"",210,-584,310,57,g.swap_attack,MINT)
+	put(dock,fight,612,630,522,80)
+	switch_type = action(fight,"",210,-619,310,50,g.swap_attack,MINT)
 	switch_type.tooltip_text = "Tap or press R to change basic attack type. Specials stay the same."
-	g.attack_button = action(fight,"Attack  Space",0,0,151,63,Callable(),GOLD)
+	g.attack_button = action(fight,"Attack  Space",0,0,151,53,Callable(),GOLD)
 	g.attack_button.button_down.connect(g.strike)
 	g.attack_button.tooltip_text = "Hold Space to chain attacks"
-	g.move_button = action(fight,"Special",159,0,205,63,g.blast,MINT)
-	g.auto_button = action(fight,"Auto",372,0,150,42,g.toggle_auto)
-	dodge_button = action(fight,"Dodge",372,50,150,45,func(): g.dodge(g.movement()))
-	g.special_bar = meter(fight,159,75,205,10,SKY)
+	g.move_button = action(fight,"Special",159,0,205,53,g.blast,MINT)
+	g.auto_button = action(fight,"Auto",372,0,150,38,g.toggle_auto)
+	dodge_button = action(fight,"Dodge",372,42,150,38,func(): g.dodge(g.movement()))
+	g.special_bar = meter(fight,159,63,205,8,SKY)
 	g.special_bar.max_value = 3
-	charge = meter(fight,0,75,151,10,MINT)
+	charge = meter(fight,0,63,151,8,MINT)
 	fight.hide()
 
 func change_stage(step):
@@ -424,18 +440,18 @@ func change_stage(step):
 
 func build_editor():
 	put(self,construction,0,0,1152,720)
-	bar(construction,552,168,false)
-	guide = label(construction,"",18,521,1116,38,17,GOLD,true)
+	bar(construction,HUD_BOTTOM,720-HUD_BOTTOM,false)
+	guide = label(construction,"",18,553,1116,32,15,GOLD,true)
 	shout(guide,DEEP,8,GOLD)
-	plate(construction,18,565,1116,139)
-	put(construction,g.build_help,30,574,1092,56)
+	plate(construction,18,595,1116,115)
+	put(construction,g.build_help,30,600,1092,44)
 	g.build_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.build_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	g.build_help.hide()
 	var keys = [KEY_1,KEY_2,KEY_3,KEY_LEFT,KEY_RIGHT,KEY_R,KEY_U,KEY_ENTER,KEY_ESCAPE]
 	var titles = ["Garden","Yard","Windmill","‹ Plot","Plot ›","Rotate","Upgrade","Place","Close"]
 	for i in range(keys.size()):
-		build_buttons.append(action(construction,titles[i],32+i*122,638,112,48,g.build_key.bind(keys[i]),GOLD if i == 7 else SLATE))
+		build_buttons.append(action(construction,titles[i],32+i*122,650,112,46,g.build_key.bind(keys[i]),GOLD if i == 7 else SLATE))
 	construction.hide()
 
 var heading: Label
@@ -711,8 +727,14 @@ func build_box():
 	var mixing = pages[4]
 	label(mixing,"FRUIT BASKET   /   Tap a flavor to add one",0,0,594,28,15,MINT)
 	for i in range(5):
-		fruit_keys.append(action(mixing,"",i*120,36,114,56,add_fruit.bind(i),TINTS[i]))
-		portions.append(action(mixing,"",i*120,145,114,50,take_out.bind(i)))
+		var basket = action(mixing,"",i*120,32,114,70,add_fruit.bind(i),TINTS[i])
+		fruit_keys.append(basket)
+		fruit_sprite(basket,i,5,11,40)
+		label(basket,g.FLAVORS[i],45,9,66,21,13,INK,true)
+		fruit_counts.append(label(basket,"",45,30,66,26,15,INK,true))
+		var portion = action(mixing,"",i*120,141,114,58,take_out.bind(i))
+		portions.append(portion)
+		pot_icons.append(fruit_sprite(portion,-1,37,6,40))
 	label(mixing,"YOUR POT   /   Tap an ingredient to remove it",0,108,594,28,15,MINT)
 	mix_result = label(mixing,"",0,202,594,40,18,GOLD,true)
 	label(mixing,"The two strongest flavors decide the type. Find fruit in dungeons.",0,246,594,38,15,MUTED,true)
@@ -731,7 +753,7 @@ func build_box():
 	for i in range(9):
 		gen_keys.append(action(kitchen,str(i+1),12+i*57,130,50,44,toggle_gen.bind(i+1)))
 	action(kitchen,"All",527,130,55,44,toggle_gen.bind(0),GOLD)
-	label(kitchen,"5 food for a random recruit of the selected type.\nLegendary Feast costs 5 fruits after clearing Gen 9.",12,178,572,58,16)
+	label(kitchen,"5 food   •   90% base   /   9% middle   /   1% final or solo\nLegendary Feast costs 5 fruits after clearing Gen 9.",12,178,572,58,16)
 	build_stones(pages[3])
 	g.cook_button = action(kitchen,"Cook & recruit",0,260,596,58,g.recruit,GOLD)
 	menu_note = label(body,"",26,525,942,54,17,GOLD,true)
@@ -745,6 +767,8 @@ var soft: Button
 var sharp: Button
 var camp_tools = Control.new()
 var fruit_keys = []
+var fruit_counts = []
+var pot_icons = []
 var portions = []
 var mix_result: Label
 var mix_button: Button
@@ -762,10 +786,16 @@ func take_out(i):
 
 func show_mix():
 	for i in range(5):
-		fruit_keys[i].text = "%s  ×%d" % [g.FLAVORS[i],g.pantry[i]-g.pot.count(i)]
+		fruit_counts[i].text = "×%d" % (g.pantry[i]-g.pot.count(i))
 		fruit_keys[i].disabled = g.pot.size() == 5 or g.pot.count(i) >= g.pantry[i]
 		var filled = i < g.pot.size()
-		portions[i].text = g.FLAVORS[g.pot[i]]+"  ×" if filled else "+ "
+		pot_icons[i].set_flavor(g.pot[i] if filled else -1)
+		portions[i].text = "" if filled else "+"
+		portions[i].tooltip_text = "Remove "+g.FLAVORS[g.pot[i]] if filled else ""
+		portions[i].disabled = not filled
+		for item in fruit_keys[i].get_children():
+			if item is Label:
+				item.add_theme_color_override("font_color",MUTED if fruit_keys[i].disabled else INK)
 		paint(portions[i],TINTS[g.pot[i]] if filled else NAVY)
 	var dish = g.blend()
 	mix_button.disabled = not dish
