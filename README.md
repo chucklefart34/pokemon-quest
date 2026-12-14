@@ -25,3 +25,9 @@ The two teammates follow the lead and close in on nearby enemies, even with Auto
 Normal cooking and the five-fruit pot roll 90% base forms, 9% middle evolutions and 1% final or single-stage species. If a tier is unavailable within your selected types and generations, the least-evolved available group takes its place. Species stew favors your selection within the rolled tier. Legendary Feast keeps its own pool.
 
 Press **1**, **2** or **3** in camp or during combat to take control of a living teammate. The lead model is 20% larger. Build mode keeps its building shortcuts. The clear screen opens with Power Stones and recruits together. Select a portrait for details.
+
+## Keyboard controls
+
+Open **Settings → Keybinds**, select a key, and press its replacement. Use the arrows to change pages. Each action takes one physical key, including modifiers and Escape. Tap Cancel to leave a binding unchanged. Some keys are reserved by the operating system.
+
+A conflict within the same control group offers a swap. Gameplay, building, gallery and menu controls can reuse keys independently. Changes save on this device. **Restore all defaults** resets just the keyboard controls. F toggles Auto in battle and Enter starts the selected expedition from camp by default.
