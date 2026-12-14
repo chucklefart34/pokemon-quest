@@ -297,7 +297,36 @@ func check_coast():
 	game.slot_picker.select(1)
 	game.equip_individual()
 	check_result(game.team[1].id == 4,"Block duplicate equip")
+	var binding_file = game.save_path+".keys"
+	game.bindings.path = binding_file
+	game.bindings.load_keys()
 	game.open_station(5)
+	var editor = game.ui.bind_panel
+	editor.open()
+	editor.capture(4)
+	var press = InputEventKey.new()
+	press.pressed = true
+	press.physical_keycode = KEY_F8
+	game._input(press)
+	check_result(game.bindings.resolve("play",KEY_F8)==KEY_SPACE and game.bindings.resolve("play",KEY_SPACE)==0,"Attack rebind releases old key")
+	editor.capture(4)
+	press.physical_keycode = KEY_Q
+	game._input(press)
+	check_result(editor.state=="swap" and game.bindings.resolve("play",KEY_Q)==KEY_Q,"Duplicate key waits for confirmation")
+	editor.confirm()
+	editor.capture(0)
+	press.physical_keycode = KEY_ESCAPE
+	game._input(press)
+	var other_keys = preload("res://keybinds.gd").new()
+	other_keys.path = binding_file
+	other_keys.load_keys()
+	check_result(other_keys.resolve("play",KEY_Q)==KEY_SPACE and other_keys.resolve("play",KEY_F8)==KEY_Q,"Swap survives reload")
+	check_result(other_keys.resolve("play",KEY_ESCAPE)==KEY_W and other_keys.resolve("menu",KEY_ESCAPE)==KEY_ESCAPE,"Escape binding stays in context")
+	editor.confirm_defaults()
+	editor.confirm()
+	check_result(game.bindings.mapping==game.bindings.defaults(),"Restore keyboard defaults")
+	editor.close()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(binding_file))
 	check_result(game.ui.soft.is_visible_in_tree() and game.rounded_edges,"Rounded setting defaults on")
 	game.ui.sharp.pressed.emit()
 	check_result(not game.rounded_edges and not game.gallery.beveled,"Sharp setting updates camp and previews")
@@ -361,6 +390,14 @@ func check_coast():
 	check_result(second.ui.bars.size() == 3 and second.ui.bars[0].value == second.team[0].hp,"Team health readout")
 	var shortcut = InputEventKey.new()
 	shortcut.pressed = true
+	second.bindings.path = binding_file
+	second.bindings.load_keys()
+	second.bindings.assign("play",KEY_2,KEY_F9)
+	shortcut.physical_keycode = KEY_F9
+	second._input(shortcut)
+	check_result(second.controlled==1,"Custom shortcut switches leader during battle")
+	second.bindings.save_keys(second.bindings.defaults())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(binding_file))
 	for slot in [1,2,0]:
 		shortcut.physical_keycode = [KEY_1,KEY_2,KEY_3][slot]
 		second._input(shortcut)
