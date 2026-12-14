@@ -81,6 +81,10 @@ func launch(element,origin,target,strong,enemy,full,pattern="",radius=0.0,inner=
 	zone_inner = inner
 	reach = 1.07 if strong else 0.63
 	duration = 0.52 if strong else 0.31
+	if pattern=="dash":
+		duration = 0.24
+	elif pattern in ["finish","cast","perfect"]:
+		duration = 0.61
 	draw_frame(0.0)
 
 func prepare(element):
@@ -153,6 +157,63 @@ func footprint(t):
 	elif path=="cast":
 		arc(center,zone_radius*(1.0-pow(1.0-t,4)),0,TAU,0,w,tint,24)
 
+# A cast has a recognisable silhouette even when it catches no targets.
+func cast_frame(t,r,w):
+	var rise = sin(PI*t)
+	var radius = r*(0.65+0.75*rise)
+	match kind:
+		"fire","dragon","ghost":
+			for i in range(3):
+				var start = i*TAU/3+t*5
+				var prev = radial(start)*radius+Vector3.UP*0.12
+				for j in range(1,11):
+					var u = j/10.0
+					var p = radial(start+u*2.3)*radius*(1.0-u*0.45)+Vector3.UP*(0.12+u*2.1*rise)
+					line(prev,p,w*(1.2-u*0.7),hot if j>7 else tint)
+					prev = p
+		"rock","ground","steel","ice":
+			for i in range(9):
+				var v = radial(TAU*i/9)
+				var foot = v*radius+Vector3.UP*0.12
+				var peak = foot+v*rise*0.32+Vector3.UP*(0.2+rise*(0.75+i%3*0.27))
+				line(foot,peak,w*2.2,tint)
+				chip(peak,Vector3.ONE*w*1.65,hot,PI/4)
+		"electric","fighting","dark":
+			for i in range(7):
+				var v = radial(i*TAU/7+t*0.6)
+				var edge = v*(radius+0.35)+Vector3.UP*0.2
+				var elbow = edge+v.rotated(Vector3.UP,1.25)*0.46+Vector3.UP*rise
+				line(edge,elbow,w,tint)
+				line(elbow,edge+Vector3.UP*(0.24+rise*1.9),w*0.64,hot)
+		"water","flying","psychic":
+			for i in range(3):
+				arc(Vector3.UP*(0.22+i*0.52*rise),radius*(1.0-i*0.17),t*6+i*2,4.5,0.24*sin(i*2+t*4),w,hot if i==1 else tint,12)
+		_:
+			for i in range(9):
+				var a = i*TAU/9+t*3
+				var p = radial(a)*radius+Vector3.UP*(0.15+rise*(0.7+0.32*(i%3)))
+				chip(p,Vector3(w*1.6,w*3,w),tint,a)
+				line(p,p-radial(a-1.3)*0.34,w*0.52,hot)
+
+func flourish(t,r,w):
+	var lift = sin(t*PI)
+	if path in ["dash","perfect"]:
+		var side = Vector3.UP.cross(source).normalized()
+		for i in [-1,0,1]:
+			var trail = side*i*0.31+Vector3.UP*(0.24+0.19*abs(i))
+			line(trail+source*pow(1.0-t,2),trail+source*0.04,w,hot if i==0 else tint)
+		if path=="perfect":
+			arc(point,0.45+r,PI*t,TAU,0.15,w,Color("#fff1aa"),18)
+			arc(point,0.32+r,PI*t,TAU,1.2,w*0.55,hot,18)
+	elif path=="knockout":
+		for i in range(9):
+			var p = radial(i*2.4)*r*1.45+Vector3.UP*(0.24+lift*(0.6+0.4*(i%3)))
+			chip(p,Vector3.ONE*w*1.75,tint if i%2 else hot,t*6+i)
+		arc(Vector3.UP*0.15,r,0,TAU,0,w,tint,14)
+	elif path=="switch":
+		for i in range(2):
+			arc(Vector3.UP*(0.16+1.3*t),0.82-0.42*t,i*PI+5*t,2.5,0.2,w,hot if i else tint,12)
+
 func draw_frame(t):
 	count = 0
 	fade = 1.0-smoothstep(0.35,1.0,t)
@@ -164,10 +225,23 @@ func draw_frame(t):
 	if path=="ring":
 		point = radial(t*2.0)*(zone_inner+zone_radius)*0.5+Vector3.UP*0.49
 	if path=="cast":
-		for i in range(7):
-			chip(point+radial(i*TAU/7+t)*r+Vector3.UP*t,Vector3(w,w*3,w),hot,t*PI+i)
+		cast_frame(t,r,w)
 		batch.visible_instance_count = count
 		return
+	if path in ["dash","perfect","switch","knockout"]:
+		flourish(t,r,w)
+		batch.visible_instance_count = count
+		return
+	if detail and path in ["cut","return","finish"]:
+		var sign_dir = -1 if path=="return" else 1
+		var yaw = atan2(source.z,source.x)
+		var sweep = sign_dir*2.35*(1.0-t)
+		arc(point,r*1.35,yaw+sign_dir*t*3.4,sweep,sign_dir*0.62,w*1.35,hot,9)
+		if path=="finish":
+			arc(point,r*1.48,yaw-t*3.4,-sweep,-0.72,w,Color("#ffce53"),9)
+			for i in range(5):
+				var v = radial(i*TAU/5)
+				line(point+v*r,point+v*r*(1.8-t*0.6),w*0.85,hot)
 	if source.length_squared()>0.08 and path!="lob" and path!="cross":
 		var start = source+Vector3.UP*0.85
 		if kind=="electric":
@@ -178,6 +252,17 @@ func draw_frame(t):
 					next += Vector3.UP*(0.27 if j%2 else -0.17)*fade
 				line(prior,next,w,hot if j%2 else tint)
 				prior = next
+		elif detail and path=="surge":
+			var axis = (point-start).normalized()
+			var side = axis.cross(Vector3.UP).normalized()
+			for i in range(2):
+				var prior = start
+				for j in range(1,9):
+					var u = j/8.0
+					var a = u*TAU+t*8+i*PI
+					var next = start.lerp(point,u)+(side*cos(a)+Vector3.UP*sin(a))*sin(u*PI)*fade*0.35
+					line(prior,next,w*0.58,hot if i else tint)
+					prior = next
 		elif detail:
 			line(start.lerp(point,ease),point,w*0.7,tint)
 	if not detail:
