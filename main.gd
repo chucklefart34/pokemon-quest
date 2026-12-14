@@ -673,7 +673,7 @@ func follow_formation(delta: float):
 				facing = atan2(-aim.x,-aim.z)
 			if member.assist_cd<=0.0 and aim.length()<=SUPPORT_REACH and follower.position.distance_to(leader.position)<=4.5:
 				basic_hit(i,foe,false,true)
-				member.swing = 0.2
+				begin_swing(member)
 				member.assist_cd = ASSIST_INTERVAL
 		follower.rotation.y = lerp_angle(follower.rotation.y,facing,minf(1.0,delta*15.0))
 
@@ -2571,19 +2571,45 @@ func update_attack(delta: float, held: bool):
 	if held and not auto_mode and attack_cd <= 0:
 		strike()
 
+var lead_trail: Node3D
+
+func begin_swing(actor,heavy=false):
+	actor.stroke_side = -actor.get("stroke_side",-1.0)
+	actor.stroke_length = 0.34 if heavy else 0.29
+	actor.stroke_left = actor.stroke_length
+	actor.stroke_heavy = heavy
+	actor.swing = 0.0
+	if actor.node==team[controlled].node:
+		if is_instance_valid(lead_trail):
+			lead_trail.queue_free()
+		var trail = MoveEffect.new()
+		lead_trail = trail
+		bursts.add_child(trail)
+		trail.sweep(basic_type(controlled) if active else primary_type(actor.id),actor.node,actor.stroke_side,heavy)
+
 func strike():
-	if attack_cd > 0 or not active or enemies.is_empty():
+	if attack_cd > 0 or collection_open or gallery.visible or ui.report.visible:
 		return
 	var p = team[controlled]
 	if p.hp <= 0:
 		return
 	var finisher = chain_hits == 2
 	var reach = 3.0 if finisher else 2.5
-	var connected = false
+	# A miss paces only the animation. Entering reach can still connect immediately.
+	var nearest = closest_living(p.node.position,reach) if active else null
+	if nearest==null:
+		if p.get("stroke_left",0.0)<=0:
+			begin_swing(p)
+			play_sound("slice")
+		return
+	var aim = nearest.node.position-p.node.position
+	aim.y = 0.0
+	if aim.length_squared()>0.001:
+		p.node.look_at(p.node.position+aim,Vector3.UP)
+	begin_swing(p,finisher)
 	for e in enemies:
 		if e.hp <= 0 or p.node.position.distance_to(e.node.position) >= reach:
 			continue
-		connected = true
 		if not basic_hit(controlled,e,finisher,false):
 			continue
 		if finisher and e.windup > 0 and not e.boss and e.hp > 0:
@@ -2597,11 +2623,7 @@ func strike():
 			var knockback = 0.9 if finisher else 0.22
 			e.node.position += p.node.position.direction_to(e.node.position)*knockback
 			clamp_position(e.node)
-	# Holding attack while approaching should never waste the first hit.
-	if not connected:
-		return
 	attack_cd = 0.35
-	p.swing = 0.2
 	play_sound("finish" if finisher else ("combo" if chain_hits==1 else "hit"))
 	if finisher:
 		ui.report.members[controlled].finishers += 1
@@ -2747,6 +2769,7 @@ func blast():
 	var profile = elemental_profile(team[controlled].id)
 	soundtrack.element(profile.kind)
 	notice = profile.name
+	team[controlled].stroke_left = 0.0
 	team[controlled].swing = 0.2
 	var origin = team[controlled].node.position
 	burst(profile.kind,origin,origin,true,false,"cast",profile.range)
@@ -2984,9 +3007,7 @@ func _input(event):
 		KEY_E: interact_camp()
 		KEY_ENTER: open_expeditions()
 		KEY_C: toggle_collection()
-		KEY_SPACE:
-			if active:
-				strike()
+		KEY_SPACE: strike()
 		KEY_Q: blast()
 		KEY_R: swap_attack()
 		KEY_TAB: switch_fighter()
@@ -3080,6 +3101,26 @@ func fit_field_toy(n: Node3D, visual: Node3D, id: int):
 		if child is Label3D:
 			child.position.y = maxf(child.position.y,bounds.end.y*factor+(0.65 if child.text=="★" else 0.25))
 
+# Animate only the mesh pivot. The root, collision range and movement stay fixed.
+func pose_strike(p,visual,delta):
+	visual.position.x = 0.0
+	visual.rotation.y = 0.0
+	if p.get("stroke_left",0.0)<=0.0:
+		return
+	p.stroke_left = maxf(0.0,p.stroke_left-delta)
+	var t = 1.0-p.stroke_left/p.stroke_length
+	var gather = smoothstep(0.0,0.16,t)*(1.0-smoothstep(0.16,0.36,t))
+	var drive = smoothstep(0.15,0.43,t)*(1.0-smoothstep(0.43,1.0,t))
+	var follow = smoothstep(0.32,0.59,t)*(1.0-smoothstep(0.59,1.0,t))
+	var side = p.stroke_side
+	var heavy = p.stroke_heavy
+	visual.rotation.y = side*(0.54*gather-0.78*follow)
+	visual.rotation.x += 0.19*gather-drive*(0.54 if heavy else 0.32)
+	visual.position.x = side*(0.11*follow-0.08*gather)
+	visual.position.z += 0.12*gather-drive*(0.66 if heavy else 0.43)
+	visual.position.y += drive*(0.39 if heavy else 0.15)
+	visual.scale *= Vector3(1.0+0.09*gather,1.0-0.14*gather+0.06*drive,1.0+0.11*drive)
+
 func animate_toys(delta: float):
 	animation_clock += delta
 	var roaming = camp_life.list if camp_life and not active else []
@@ -3114,6 +3155,11 @@ func animate_toys(delta: float):
 		visual.rotation.x = -0.32*swing+0.16*squash+wind*0.2
 		visual.position.z = wind*0.12-swing*0.19
 		visual.position.y = absf(sin(visual.rotation.z))*0.32+swing*0.07
+		pose_strike(p,visual,delta)
+		if n==team[controlled].node and p.recoil>0:
+			# A short backward flinch distinguishes taking a hit from striking.
+			visual.position.z += squash*0.24
+			visual.rotation.y += squash*0.22
 
 func update_battle_hud():
 	dash_hint.visible = active and not enemies.is_empty()
@@ -3161,17 +3207,22 @@ func _process(delta):
 			camp_life.tick(delta,team[controlled].node)
 		if not collection_open:
 			camp_walk(delta)
+			if bindings.held(KEY_SPACE):
+				strike()
 		return
 	var lead = team[controlled]
 	book.elapsed += delta
 	var focus = Vector3(lead.node.position.x*0.32,0,lead.node.position.z-2 if traveling else trail_center()+lead.node.position.z*0.32-trail_center()*0.32)
 	camera_rig.position = camera_rig.position.lerp(Vector3(0,14,11)+focus,minf(1.0,delta*6.0))
 	camera_rig.look_at(focus)
+	var holding = bindings.held(KEY_SPACE) or attack_button.button_pressed
 	if traveling:
+		update_attack(delta,holding)
 		walk_trail(delta)
 		return
 	credit_loot(loot.tick(delta,lead.node.position,enemies.is_empty()))
 	if enemies.is_empty():
+		update_attack(delta,holding)
 		follow_formation(delta)
 		if loot.pending.is_empty():
 			finish_room()
@@ -3182,7 +3233,7 @@ func _process(delta):
 		lead.node.look_at(lead.node.position+direction,Vector3.UP)
 		lead.node.position += direction*delta*clampf(3.5+float(dex.get_species(lead.id).get("speed",70))*individual_factor(lead,"speed")*0.035,4.0,9.0)
 		clamp_position(lead.node)
-	update_attack(delta,bindings.held(KEY_SPACE) or attack_button.button_pressed)
+	update_attack(delta,holding)
 	if enemies.is_empty():
 		return
 	if auto_mode and lead.hp>0:
@@ -3194,7 +3245,7 @@ func _process(delta):
 				lead.node.position = lead.node.position.move_toward(destination,delta*3.0)
 			if timer>=0.7 and lead.node.position.distance_to(destination)<1.8:
 				basic_hit(controlled,target,false,true)
-				lead.swing = 0.2
+				begin_swing(lead)
 	follow_formation(delta)
 	for e in enemies:
 		var target = team[controlled]
