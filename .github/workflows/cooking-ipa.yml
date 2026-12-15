@@ -1,0 +1,65 @@
+name: Package iOS cooking release
+on:
+  push:
+    branches: [ios-cooking-release-721df45]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49321130543
+          name: QuestUltimate-iOS-unsigned
+          path: ../native
+      - name: Export iOS resource pack and run game tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/import_dex.py
+          cd ..
+          curl -fsSL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+          chmod +x godot
+          cd "$GITHUB_WORKSPACE"
+          ../godot --headless --editor --import
+          ../godot --headless --script res://tests/coast.gd 2>&1 | tee ../tests.log
+          ! grep -E 'ERROR:|SCRIPT ERROR' ../tests.log || exit 1
+          ../godot --headless --export-pack "iOS" ../game.pck
+          cd ..
+          grep -aq 'cook_reveal.gd' game.pck
+          ./godot --headless --main-pack game.pck --quit-after 20 2>&1 | tee smoke.log
+          ! grep -E 'ERROR:|SCRIPT ERROR' smoke.log || exit 1
+      - name: Keep native files unchanged and verify the IPA
+        run: |
+          python - <<'PY'
+          import zipfile, pathlib, hashlib
+          pack = pathlib.Path('../game.pck').read_bytes()
+          with zipfile.ZipFile('../native/QuestUltimate-unsigned.ipa') as old:
+              names = old.namelist()
+              packs = [n for n in names if n.lower().endswith('.pck')]
+              print(packs, len(pack))
+              assert len(packs)==1 and pack[:4]==b'GDPC'
+              assert old.read(packs[0])[:8]==pack[:8]
+              with zipfile.ZipFile('QuestUltimate-unsigned.ipa','w') as new:
+                  for item in old.infolist():
+                      new.writestr(item,pack if item.filename in packs else old.read(item))
+          with zipfile.ZipFile('../native/QuestUltimate-unsigned.ipa') as old, zipfile.ZipFile('QuestUltimate-unsigned.ipa') as new:
+              assert new.testzip() is None and new.namelist()==names
+              for n in names:
+                  assert new.read(n)==(pack if n in packs else old.read(n))
+                  assert new.getinfo(n).external_attr==old.getinfo(n).external_attr
+          print(hashlib.sha256(pathlib.Path('QuestUltimate-unsigned.ipa').read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuestUltimate-iOS-unsigned
+          path: QuestUltimate-unsigned.ipa
